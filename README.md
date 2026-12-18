@@ -21,6 +21,8 @@ Every meter is tracked per article and per rack. Counter sales, purchases, marke
 **Customers, suppliers and invoices**
 - Sale bills with automatic GST: CGST + SGST inside the shop's state, IGST across states, rounded to the rupee. Numbering `INV/2026-27/0001`, restarting each financial year. Printable tax invoice with amount in words.
 - Purchase bills from suppliers (duplicate bill numbers are caught). Purchases add meters to the rack you choose.
+- Rates per supplier and grade: each supplier's last rate for an article is remembered, per grade when grades were priced apart, and fills in the next bill from that supplier.
+- Hand-written bills can list their rolls under each line (roll no., meters, grade, weight). The line's meters become the rolls' total.
 - Mill bill details: PO no., transporter, LR no., e-way bill no., packages and weights, and freight/insurance, which is added to the taxable value and taxed at the bill's GST rate, as mills do.
 - Import a mill packing list (XLS, XLSX or CSV) to enter all its bills and rolls at once. See "Importing mill packing lists" below.
 - A sale can't take more meters from a rack than are on it.
@@ -115,7 +117,7 @@ Mills send a packing list (delivery note) with each dispatch: one or more bills,
 
 1. Go to **Purchases › Import packing list** and choose the file. `.xls`, `.xlsx` and `.csv` all work.
 2. The preview shows each bill with its roll count and meters, checked against the list's own totals. It warns about duplicate rolls and totals that don't match, and marks bills that were already entered.
-3. Pick the supplier (found by GSTIN, or created from the letterhead), match each design to an article or create a new one, enter the purchase rate per meter, and choose the rack for each design.
+3. Pick the supplier (found by GSTIN, or created from the letterhead), match each design to an article or create a new one, enter the purchase rate per meter, and choose the rack for each design. Tick **Rate by grade** when the supplier charges grades differently. Rates start from what that supplier charged last time.
 4. Save. Each bill becomes a purchase bill with its rolls on the racks you chose. Saving the same list again skips the bills already entered.
 
 Columns are found by their names (e.g. Design No, Than No, Mtrs, Challan No also work), not by position, so lists from other mills can be read too. `samples/mill-packing-list.csv` is an invented example.
@@ -144,6 +146,4 @@ These were decided to get the first version working and are easy to change:
 3. **The shop ships marketplace orders itself** from one dispatch rack per channel (set on the SKU mapping page). Amazon FBA stock isn't tracked.
 4. **Report uploads are enough at the current order volume**, with API sync ready for when it's worth setting up.
 5. **GST bills for counter sales are made in this app**, and the sales register exports as CSV for the accountant or Tally. Marketplaces issue their own invoices for online orders.
-6. **Every roll of a design gets the same purchase rate**, whatever its grade. The import lets you change the rate per design on each bill, but not per grade yet.
-7. **Rolls are recorded from packing list imports.** Hand-entered purchase bills add meters to the rack but don't create roll records yet.
-8. **The seller account owner registers for Amazon and Flipkart API access** when the shop wants live sync; nothing here signs up for anything.
+6. **The seller account owner registers for Amazon and Flipkart API access** when the shop wants live sync; nothing here signs up for anything.

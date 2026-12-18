@@ -144,3 +144,59 @@ test("packing list bills become purchases with their rolls, once", { skip: !run 
   assert.equal(await prisma.roll.count({ where: { supplierId: first.supplierId } }), 10);
   assert.equal((await metersOnRack(art.id, rA.id)).toNumber(), 247);
 });
+
+test("grades priced apart, rates remembered per supplier, rolls on a hand-entered bill", { skip: !run && "set RUN_DB_TESTS=1" }, async () => {
+  const { readFileSync } = await import("node:fs");
+  const path = await import("node:path");
+  const { readGrid } = await import("../src/lib/purchases/grid");
+  const { parsePackingList, groupByDesign } = await import("../src/lib/purchases/packingList");
+  const { commitPackingList } = await import("../src/lib/services/packing");
+  const g = `${tag}G`;
+  const list = parsePackingList(await readGrid("x.csv", readFileSync(path.join(__dirname, "..", "samples", "mill-packing-list.csv"))));
+  const doc = list.docs[0];
+  doc.invoiceNo = `${g}-${doc.invoiceNo}`;
+  for (const r of doc.rolls) { r.designRef = `${g}-${r.designRef}`; r.rollNo = `${g}-${r.rollNo}`; }
+  const graded = `${g}-SW3105-01`;
+  const mat = await prisma.materialType.upsert({ where: { name: "Test cloth" }, create: { name: "Test cloth" }, update: {} });
+  const rack = await prisma.rack.create({ data: { rackNo: `${g}-R` } });
+  const refs = [...new Set(doc.rolls.map((r) => r.designRef))];
+
+  // SW3105-01 has a grade 2 roll (41 m) that the mill charges less for.
+  const res = await commitPackingList({
+    fileName: "x.csv",
+    supplier: { create: { name: `${g} Mills`, gstin: null, state: "Gujarat" } },
+    designs: refs.map((ref) => ({ designRef: ref, articleId: null, create: { name: ref, materialTypeId: mat.id, saleRatePerM: 150, blend: null } })),
+    docs: [{
+      invoiceNo: doc.invoiceNo, date: doc.date, orderNo: doc.orderNo, include: true, rolls: doc.rolls,
+      rows: groupByDesign(doc.rolls).flatMap((x) => x.designRef === graded
+        ? [{ designRef: x.designRef, grade: "1", ratePerM: 120, rackId: rack.id }, { designRef: x.designRef, grade: "2", ratePerM: 80, rackId: rack.id }]
+        : [{ designRef: x.designRef, ratePerM: 120, rackId: rack.id }]),
+    }],
+  }, null);
+  assert.equal(res.results[0].status, "created");
+  const bill = await prisma.invoice.findFirstOrThrow({ where: { id: res.results[0].invoiceId }, include: { lines: true } });
+  assert.equal(bill.subtotal.toNumber(), (442 - 41) * 120 + 41 * 80);
+  assert.equal(bill.lines.length, 4);
+  assert.deepEqual(bill.lines.filter((l) => l.grade).map((l) => [l.grade, l.ratePerM.toNumber()]).sort(), [["1", 120], ["2", 80]]);
+
+  const art = await prisma.article.findFirstOrThrow({ where: { articleNo: graded } });
+  const rates = await prisma.supplierRate.findMany({ where: { partyId: res.supplierId, articleId: art.id }, orderBy: { grade: "asc" } });
+  assert.deepEqual(rates.map((r) => [r.grade, r.ratePerM.toNumber()]), [["1", 120], ["2", 80]]);
+
+  // A hand-written bill with rolls: the rolls are recorded and must add up to the line.
+  await createPurchase({
+    partyId: res.supplierId, supplierInvoiceNo: `${g}/HAND`,
+    lines: [{ articleId: art.id, rackId: rack.id, meters: 70.5, ratePerM: 118, lotNo: "L9", grade: "1" }],
+    rolls: [
+      { rollNo: `${g}-H1`, articleId: art.id, rackId: rack.id, lotNo: "L9", grade: "1", meters: 40 },
+      { rollNo: `${g}-H2`, articleId: art.id, rackId: rack.id, lotNo: "L9", grade: "1", meters: 30.5 },
+    ],
+  });
+  assert.equal(await prisma.roll.count({ where: { rollNo: { in: [`${g}-H1`, `${g}-H2`] } } }), 2);
+  assert.equal((await prisma.supplierRate.findFirstOrThrow({ where: { partyId: res.supplierId, articleId: art.id, grade: "1" } })).ratePerM.toNumber(), 118);
+  await assert.rejects(createPurchase({
+    partyId: res.supplierId, supplierInvoiceNo: `${g}/BAD`,
+    lines: [{ articleId: art.id, rackId: rack.id, meters: 50, ratePerM: 118 }],
+    rolls: [{ rollNo: `${g}-H3`, articleId: art.id, rackId: rack.id, meters: 40 }],
+  }), /add up to 40 m but the line says 50 m/);
+});

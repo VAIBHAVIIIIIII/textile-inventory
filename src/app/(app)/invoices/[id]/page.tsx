@@ -89,7 +89,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
                 <td className="text-slate-500">{i + 1}</td>
                 <td>
                   <div className="font-medium">{l.article.articleNo} · {l.article.name}</div>
-                  <div className="text-xs text-slate-500">{l.article.blend ? `${l.article.blend} · ` : ""}{l.article.colour}{l.lotNo ? ` · lot ${l.lotNo}` : ""}<span className="no-print"> · rack {l.rack.rackNo}</span></div>
+                  <div className="text-xs text-slate-500">{l.article.blend ? `${l.article.blend} · ` : ""}{l.article.colour}{l.lotNo ? ` · lot ${l.lotNo}` : ""}{l.grade ? ` · grade ${l.grade}` : ""}<span className="no-print"> · rack {l.rack.rackNo}</span></div>
                 </td>
                 <td>{l.article.hsnCode}</td>
                 <td className="num">{fmtNum(l.meters)}</td>

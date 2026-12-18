@@ -62,13 +62,26 @@ export async function POST(req: Request) {
       })).map((i) => i.invoiceNo.replace(/ \(\d+\)$/, ""))
     : [];
 
+  // Rates each supplier charged before, per article and grade, to fill in the rate boxes.
+  const known = await prisma.supplierRate.findMany({ where: { articleId: { in: articles.map((a) => a.id) } } });
+
   const all = list.docs.flatMap((d) => d.rolls);
   const designs = groupByDesign(all).map((g) => {
     const a = findArticle(g.designRef);
+    const grades = new Map<string, { grade: string; rolls: number; meters: number }>();
+    for (const r of g.rolls) {
+      const k = r.grade ?? "";
+      const e = grades.get(k) ?? { grade: k, rolls: 0, meters: 0 };
+      e.rolls += 1; e.meters = Math.round((e.meters + r.meters) * 100) / 100;
+      grades.set(k, e);
+    }
     return {
       designRef: g.designRef, meters: g.meters, rolls: g.rolls.length,
       articleId: a?.id ?? null, articleLabel: a ? `${a.articleNo} · ${a.name}` : null,
       purchaseRate: a ? num(a.purchaseRatePerM ?? 0) || null : null,
+      grades: [...grades.values()].sort((x, y) => x.grade.localeCompare(y.grade)),
+      // "partyId|grade" → last rate that supplier charged for this article
+      knownRates: a ? Object.fromEntries(known.filter((k) => k.articleId === a.id).map((k) => [`${k.partyId}|${k.grade}`, num(k.ratePerM)])) : {},
     };
   });
 

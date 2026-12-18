@@ -9,14 +9,17 @@ import { Field } from "./ui";
 import { SubmitButton } from "./SubmitButton";
 
 export async function BillForm({ mode, defaultPartyId }: { mode: "sale" | "purchase"; defaultPartyId?: number }) {
-  const [articles, racks, parties, stock] = await Promise.all([
+  const [articles, racks, parties, stock, rates] = await Promise.all([
     prisma.article.findMany({ where: { active: true }, include: { materialType: true }, orderBy: { articleNo: "asc" } }),
     prisma.rack.findMany({ orderBy: { rackNo: "asc" } }),
     prisma.party.findMany({
       where: { type: { in: mode === "sale" ? ["CUSTOMER", "BOTH"] : ["SUPPLIER", "BOTH"] } }, orderBy: { name: "asc" },
     }),
     stockByArticleRack(),
+    mode === "purchase" ? prisma.supplierRate.findMany() : Promise.resolve([]),
   ]);
+  // "partyId|articleId|grade" → the rate that supplier charged last time
+  const supplierRates = Object.fromEntries(rates.map((r) => [`${r.partyId}|${r.articleId}|${r.grade}`, num(r.ratePerM)]));
   const stockMap = Object.fromEntries(stock.map((s) => [`${s.articleId}:${s.rackId}`, num(s.meters)]));
   return (
     <form action={mode === "sale" ? saleAction : purchaseAction} className="card card-pad space-y-5">
@@ -49,6 +52,7 @@ export async function BillForm({ mode, defaultPartyId }: { mode: "sale" | "purch
         stock={stockMap}
         shopState={shop.state}
         defaultPartyId={defaultPartyId}
+        supplierRates={supplierRates}
       />
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label={mode === "sale" ? "Amount received now (₹)" : "Amount paid now (₹)"}><input name="paidAmount" inputMode="decimal" className="input" placeholder="0" /></Field>

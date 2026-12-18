@@ -9,10 +9,11 @@ export type LineInput = {
   meters: number | string;
   ratePerM: number | string;
   lotNo?: string | null;
+  grade?: string | null;
 };
 
 type Totals = {
-  lines: { articleId: number; rackId: number; lotNo: string | null; meters: Dec; ratePerM: Dec; gstRate: Dec; amount: Dec }[];
+  lines: { articleId: number; rackId: number; lotNo: string | null; grade: string | null; meters: Dec; ratePerM: Dec; gstRate: Dec; amount: Dec }[];
   subtotal: Dec; freight: Dec; cgst: Dec; sgst: Dec; igst: Dec; roundOff: Dec; total: Dec; interState: boolean;
 };
 
@@ -60,7 +61,7 @@ export async function computeTotals(
     const tax = amount.times(a.gstRate).div(100);
     if (interState) igst = igst.plus(tax);
     else { cgst = cgst.plus(tax.div(2)); sgst = sgst.plus(tax.div(2)); }
-    out.push({ articleId: a.id, rackId: l.rackId, lotNo: l.lotNo || null, meters, ratePerM: rate, gstRate: d(a.gstRate), amount });
+    out.push({ articleId: a.id, rackId: l.rackId, lotNo: l.lotNo || null, grade: l.grade?.trim() || null, meters, ratePerM: rate, gstRate: d(a.gstRate), amount });
   }
   const freight = r2(freightIn || 0);
   if (freight.lt(0)) throw new StockError("Freight can't be negative");
@@ -191,6 +192,18 @@ export async function createPurchaseTx(tx: Tx, input: PurchaseInput) {
     if (nos.some((n) => !n)) throw new StockError("Every roll needs a roll number");
     const dup = nos.find((n, i) => nos.indexOf(n) !== i);
     if (dup) throw new StockError(`Roll ${dup} is listed twice on this bill`);
+    // Rolls must add up to the meters of the lines they belong to (same article, rack and lot).
+    const group = (x: { articleId: number; rackId: number; lotNo?: string | null }) => `${x.articleId}|${x.rackId}|${x.lotNo?.trim() || ""}`;
+    const lineM = new Map<string, Dec>(), rollM = new Map<string, Dec>();
+    for (const l of totals.lines) lineM.set(group(l), (lineM.get(group(l)) ?? new Decimal(0)).plus(l.meters));
+    for (const r of rolls) rollM.set(group(r), (rollM.get(group(r)) ?? new Decimal(0)).plus(r2(r.meters)));
+    for (const [k, m] of rollM) {
+      const want = lineM.get(k);
+      if (!want) throw new StockError("A roll doesn't match any line on the bill (article, rack and lot)");
+      if (!want.minus(m).abs().lte(0.01)) {
+        throw new StockError(`The rolls add up to ${m.toString()} m but the line says ${want.toString()} m`);
+      }
+    }
     const existing = await tx.roll.findMany({ where: { supplierId: party.id, rollNo: { in: nos } }, select: { rollNo: true } });
     if (existing.length) {
       throw new StockError(`Roll ${existing.map((r) => r.rollNo).slice(0, 3).join(", ")} from ${party.name} is already in stock records`);
@@ -218,6 +231,15 @@ export async function createPurchaseTx(tx: Tx, input: PurchaseInput) {
     await recordMovement(tx, {
       articleId: line.articleId, rackId: line.rackId, meters: line.meters, type: "PURCHASE",
       refType: "invoice", refId: invoice.id, lotNo: line.lotNo, userId: input.userId, at: date,
+    });
+  }
+  // Remember what this supplier charged, per article and grade, as the default for the next bill.
+  for (const line of invoice.lines) {
+    const grade = line.grade ?? "";
+    await tx.supplierRate.upsert({
+      where: { partyId_articleId_grade: { partyId: party.id, articleId: line.articleId, grade } },
+      create: { partyId: party.id, articleId: line.articleId, grade, ratePerM: line.ratePerM },
+      update: { ratePerM: line.ratePerM },
     });
   }
   if (rolls.length) {

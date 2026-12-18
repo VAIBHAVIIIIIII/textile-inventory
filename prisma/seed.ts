@@ -274,7 +274,14 @@ async function main() {
     })),
     docs: list.docs.map((doc, i) => ({
       invoiceNo: doc.invoiceNo, date: doc.date, orderNo: doc.orderNo, include: true, rolls: doc.rolls,
-      rows: groupByDesign(doc.rolls).map((g) => ({ designRef: g.designRef, ratePerM: i === 0 ? (g.designRef.startsWith("SW31") ? 168 : 148) : 110, rackId: racks[i === 0 ? 5 : 6].id })),
+      // The first bill prices the Oxford's grade 2 roll lower, as mills often do.
+      rows: groupByDesign(doc.rolls).flatMap((g) => {
+        const rackId = racks[i === 0 ? 5 : 6].id;
+        if (i === 0 && g.designRef.startsWith("SW31")) {
+          return [{ designRef: g.designRef, grade: "1", ratePerM: 168, rackId }, { designRef: g.designRef, grade: "2", ratePerM: 140, rackId }];
+        }
+        return [{ designRef: g.designRef, ratePerM: i === 0 ? 148 : 110, rackId }];
+      }),
     })),
   }, owner.id);
   const firstRolls = await prisma.roll.findMany({ where: { supplierId: mill.supplierId }, orderBy: { id: "asc" }, take: 2 });

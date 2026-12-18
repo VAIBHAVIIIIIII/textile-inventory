@@ -3,19 +3,55 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { str, optStr, int, dateOrNow, fail, done } from "@/lib/form";
-import { createPurchase, createSale, recordPayment, type LineInput } from "@/lib/services/invoices";
+import { createPurchase, createSale, recordPayment, type LineInput, type RollInput } from "@/lib/services/invoices";
 import { StockError } from "@/lib/services/stock";
 import { d } from "@/lib/decimal";
 import { GSTIN_RE, stateFromGstin } from "@/lib/gst";
 
-function readLines(form: FormData): LineInput[] {
+const text = (v: unknown) => (v === undefined || v === null ? "" : String(v).trim());
+
+function readRawLines(form: FormData): Record<string, unknown>[] {
   let raw: unknown;
   try { raw = JSON.parse(str(form, "lines") || "[]"); } catch { throw new StockError("Couldn't read the bill lines"); }
   if (!Array.isArray(raw) || !raw.length) throw new StockError("Add at least one line with an article, rack and meters");
-  return raw.map((l: Record<string, unknown>) => ({
-    articleId: Number(l.articleId), rackId: Number(l.rackId), meters: String(l.meters ?? ""), ratePerM: String(l.ratePerM ?? "0"),
-    lotNo: l.lotNo ? String(l.lotNo) : null,
+  return raw as Record<string, unknown>[];
+}
+
+function readLines(form: FormData): LineInput[] {
+  return readRawLines(form).map((l) => ({
+    articleId: Number(l.articleId), rackId: Number(l.rackId), meters: text(l.meters), ratePerM: text(l.ratePerM) || "0",
+    lotNo: text(l.lotNo) || null, grade: text(l.grade) || null,
   }));
+}
+
+/**
+ * A hand-written bill can list rolls under a line. The line's meters then have to be
+ * the rolls' total, so the stock on the rack and the roll register always agree.
+ */
+function readPurchaseLines(form: FormData): { lines: LineInput[]; rolls: RollInput[] } {
+  const raw = readRawLines(form);
+  const lines = readLines(form);
+  const rolls: RollInput[] = [];
+  raw.forEach((l, i) => {
+    const list = Array.isArray(l.rolls) ? (l.rolls as Record<string, unknown>[]) : [];
+    if (!list.length) return;
+    const line = lines[i];
+    let total = 0;
+    for (const r of list) {
+      const meters = Number(text(r.meters));
+      if (!text(r.rollNo)) throw new StockError(`Line ${i + 1}: every roll needs its roll no.`);
+      if (!(meters > 0)) throw new StockError(`Line ${i + 1}: enter the meters of roll ${text(r.rollNo)}`);
+      const wt = text(r.netWtKg);
+      if (wt && !(Number(wt) >= 0)) throw new StockError(`Line ${i + 1}: the weight of roll ${text(r.rollNo)} isn't a number`);
+      total += meters;
+      rolls.push({
+        rollNo: text(r.rollNo), articleId: line.articleId, rackId: line.rackId, lotNo: line.lotNo,
+        grade: text(r.grade) || line.grade || null, meters, netWtKg: wt || null,
+      });
+    }
+    line.meters = String(Math.round(total * 100) / 100);
+  });
+  return { lines, rolls };
 }
 
 export async function saleAction(form: FormData) {
@@ -40,8 +76,9 @@ export async function purchaseAction(form: FormData) {
   try {
     const partyId = int(form, "partyId");
     if (!partyId) throw new StockError("Choose a supplier");
+    const { lines, rolls } = readPurchaseLines(form);
     const inv = await createPurchase({
-      partyId, supplierInvoiceNo: str(form, "supplierInvoiceNo"), date: dateOrNow(form, "date"), lines: readLines(form),
+      partyId, supplierInvoiceNo: str(form, "supplierInvoiceNo"), date: dateOrNow(form, "date"), lines, rolls,
       notes: optStr(form, "notes"), paidAmount: str(form, "paidAmount") || 0, paymentMode: str(form, "paymentMode"), userId: user.uid,
       poNo: optStr(form, "poNo"), transporter: optStr(form, "transporter"), lrNo: optStr(form, "lrNo"), ewayBillNo: optStr(form, "ewayBillNo"),
       packages: int(form, "packages"), netWtKg: str(form, "netWtKg") || null, grossWtKg: str(form, "grossWtKg") || null,

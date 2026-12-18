@@ -13,16 +13,46 @@ type Doc = {
   supplierName: string | null; supplierGstin: string | null; invoiceNo: string; date: string | null; orderNo: string | null;
   rolls: Roll[]; totalMeters: number; statedMeters: number | null; warnings: string[]; alreadyEntered: boolean; designs: DocDesign[];
 };
-type Design = { designRef: string; meters: number; rolls: number; articleId: number | null; articleLabel: string | null; purchaseRate: number | null };
+type GradeStat = { grade: string; rolls: number; meters: number };
+type Design = {
+  designRef: string; meters: number; rolls: number; articleId: number | null; articleLabel: string | null; purchaseRate: number | null;
+  grades: GradeStat[]; knownRates: Record<string, number>;
+};
 type Preview = {
   fileName: string; docs: Doc[]; designs: Design[]; warnings: string[];
   supplier: { partyId: number; name: string } | null;
   supplierGuess: { name: string; gstin: string | null; state: string | null };
 };
-type Choice = { articleId: number | "new"; name: string; materialTypeId: number | ""; saleRate: string; blend: string; rate: string };
+type Choice = {
+  articleId: number | "new"; name: string; materialTypeId: number | ""; saleRate: string; blend: string;
+  rate: string; byGrade: boolean; gradeRates: Record<string, string>;
+};
 type Result = { invoiceNo: string; status: "created" | "skipped" | "error"; message: string; invoiceId?: number };
 
 const fmt = (n: number) => n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+const gradeName = (g: string) => (g ? `Grade ${g}` : "No grade");
+
+/** Rates to start from: what this supplier charged last time (per grade if it priced grades apart), else the article's rate. */
+function startingRates(d: Design, supplierId: number | "new"): Pick<Choice, "rate" | "byGrade" | "gradeRates"> {
+  const known = (g: string) => (supplierId === "new" ? undefined : d.knownRates[`${supplierId}|${g}`]);
+  const base = known("") ?? d.purchaseRate ?? null;
+  const graded = d.grades.filter((g) => g.grade && known(g.grade) !== undefined);
+  const gradeRates = Object.fromEntries(d.grades.map((g) => [g.grade, String(known(g.grade) ?? base ?? "")]));
+  return { rate: base ? String(base) : "", byGrade: graded.length > 0 && d.grades.length > 1, gradeRates };
+}
+
+/** The bill's rolls of one design, split by grade. */
+function gradesOn(doc: Doc, ref: string): GradeStat[] {
+  const m = new Map<string, GradeStat>();
+  for (const r of doc.rolls) {
+    if (r.designRef !== ref) continue;
+    const g = r.grade ?? "";
+    const e = m.get(g) ?? { grade: g, rolls: 0, meters: 0 };
+    e.rolls += 1; e.meters = Math.round((e.meters + r.meters) * 100) / 100;
+    m.set(g, e);
+  }
+  return [...m.values()].sort((a, b) => a.grade.localeCompare(b.grade));
+}
 
 export function PackingListImport({ racks, materialTypes, suppliers, articles }: {
   racks: Rack[]; materialTypes: Opt[]; suppliers: Opt[]; articles: { id: number; label: string }[];
@@ -50,11 +80,12 @@ export function PackingListImport({ racks, materialTypes, suppliers, articles }:
       if (!res.ok) throw new Error(body.error || "Couldn't read the file");
       const p = body as Preview;
       setPreview(p);
-      setSupplierId(p.supplier?.partyId ?? "new");
+      const sid = p.supplier?.partyId ?? "new";
+      setSupplierId(sid);
       setNewSupplier({ name: p.supplierGuess.name, gstin: p.supplierGuess.gstin ?? "", state: p.supplierGuess.state ?? "" });
       setChoices(Object.fromEntries(p.designs.map((d) => [d.designRef, {
         articleId: d.articleId ?? "new", name: d.designRef, materialTypeId: materialTypes[0]?.id ?? "",
-        saleRate: "", blend: "", rate: d.purchaseRate ? String(d.purchaseRate) : "",
+        saleRate: "", blend: "", ...startingRates(d, sid),
       }])));
       setInclude(Object.fromEntries(p.docs.map((d) => [d.invoiceNo, !d.alreadyEntered])));
       setOverrides({});
@@ -66,15 +97,30 @@ export function PackingListImport({ racks, materialTypes, suppliers, articles }:
   }
 
   const setChoice = (ref: string, patch: Partial<Choice>) => setChoices((c) => ({ ...c, [ref]: { ...c[ref], ...patch } }));
+  function changeSupplier(id: number | "new") {
+    setSupplierId(id);
+    // Each supplier charges its own rates, so start again from what this one charged last time.
+    if (preview) setChoices((c) => Object.fromEntries(preview.designs.map((d) => [d.designRef, { ...c[d.designRef], ...startingRates(d, id) }])));
+  }
   const key = (inv: string, ref: string) => `${inv}|${ref}`;
-  const rateFor = (inv: string, ref: string) => overrides[key(inv, ref)]?.rate ?? choices[ref]?.rate ?? "";
+  // When a design is priced by grade, each grade gets its own rate (and its own row on the bill).
+  const rowGrade = (ref: string, grade: string | null) => (choices[ref]?.byGrade ? grade ?? "" : null);
+  const rateKey = (inv: string, ref: string, grade: string | null) => `${inv}|${ref}|${rowGrade(ref, grade) ?? "*"}`;
+  const baseRate = (ref: string, grade: string | null) => {
+    const c = choices[ref];
+    if (!c) return "";
+    return c.byGrade ? c.gradeRates[grade ?? ""] ?? c.rate : c.rate;
+  };
+  const rateFor = (inv: string, ref: string, grade: string | null) => overrides[rateKey(inv, ref, grade)]?.rate ?? baseRate(ref, grade);
   const rackFor = (inv: string, ref: string) => overrides[key(inv, ref)]?.rackId ?? defaultRack;
+  const rowsOf = (d: Doc) => d.designs.flatMap((g) =>
+    choices[g.designRef]?.byGrade ? gradesOn(d, g.designRef).map((s) => ({ ...s, designRef: g.designRef, priced: s.grade as string | null })) : [{ designRef: g.designRef, grade: g.grades.join(", "), rolls: g.rolls, meters: g.meters, priced: null as string | null }]);
 
   const chosen = useMemo(() => (preview ? preview.docs.filter((d) => include[d.invoiceNo]) : []), [preview, include]);
   const totals = useMemo(() => {
     let meters = 0, rolls = 0, value = 0;
     for (const d of chosen) for (const r of d.rolls) {
-      meters += r.meters; rolls += 1; value += r.meters * (parseFloat(rateFor(d.invoiceNo, r.designRef)) || 0);
+      meters += r.meters; rolls += 1; value += r.meters * (parseFloat(rateFor(d.invoiceNo, r.designRef, r.grade)) || 0);
     }
     return { meters, rolls, value };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -90,8 +136,9 @@ export function PackingListImport({ racks, materialTypes, suppliers, articles }:
       const c = choices[ref];
       if (c?.articleId === "new" && (!c.name.trim() || !c.materialTypeId)) out.push(`Name and material for new article ${ref}`);
     }
-    for (const d of chosen) for (const g of d.designs) {
-      if (!(parseFloat(rateFor(d.invoiceNo, g.designRef)) > 0)) { out.push(`Rate for ${g.designRef} on bill ${d.invoiceNo}`); }
+    for (const d of chosen) for (const g of rowsOf(d)) {
+      const what = g.priced !== null ? `${g.designRef} ${gradeName(g.priced).toLowerCase()}` : g.designRef;
+      if (!(parseFloat(rateFor(d.invoiceNo, g.designRef, g.priced)) > 0)) out.push(`Rate for ${what} on bill ${d.invoiceNo}`);
       if (!rackFor(d.invoiceNo, g.designRef)) out.push(`Rack for ${g.designRef} on bill ${d.invoiceNo}`);
     }
     return out;
@@ -118,7 +165,10 @@ export function PackingListImport({ racks, materialTypes, suppliers, articles }:
       }),
       docs: preview.docs.map((d) => ({
         invoiceNo: d.invoiceNo, date: d.date, orderNo: d.orderNo, include: !!include[d.invoiceNo], rolls: d.rolls,
-        rows: d.designs.map((g) => ({ designRef: g.designRef, ratePerM: parseFloat(rateFor(d.invoiceNo, g.designRef)) || 0, rackId: Number(rackFor(d.invoiceNo, g.designRef)) })),
+        rows: rowsOf(d).map((g) => ({
+          designRef: g.designRef, grade: g.priced, ratePerM: parseFloat(rateFor(d.invoiceNo, g.designRef, g.priced)) || 0,
+          rackId: Number(rackFor(d.invoiceNo, g.designRef)),
+        })),
       })),
     };
     try {
@@ -192,7 +242,7 @@ export function PackingListImport({ racks, materialTypes, suppliers, articles }:
             <div className="grid gap-4 sm:grid-cols-4">
               <label className="block sm:col-span-1">
                 <span className="label">Supplier</span>
-                <select className="input" value={supplierId} onChange={(e) => setSupplierId(e.target.value === "new" ? "new" : Number(e.target.value))}>
+                <select className="input" value={supplierId} onChange={(e) => changeSupplier(e.target.value === "new" ? "new" : Number(e.target.value))}>
                   <option value="new">Add as a new supplier</option>
                   {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
@@ -206,12 +256,13 @@ export function PackingListImport({ racks, materialTypes, suppliers, articles }:
               )}
             </div>
             {preview.supplier && <p className="text-xs text-slate-500">Matched to {preview.supplier.name} by GSTIN or name.</p>}
+            {supplierId !== "new" && <p className="text-xs text-slate-500">Rates start from what this supplier charged on its last bill, per grade where it priced grades apart.</p>}
           </div>
 
           <div className="card overflow-x-auto">
             <div className="card-pad pb-2">
               <h2 className="font-semibold">Designs</h2>
-              <p className="text-xs text-slate-500">Each mill design ref becomes an article. The rate here fills every bill; change it on a bill if a grade costs less.</p>
+              <p className="text-xs text-slate-500">Each mill design ref becomes an article. The rate here fills every bill. Tick "Rate by grade" when the supplier charges each grade differently, and you can still change any rate on a bill below.</p>
             </div>
             <table className="tbl">
               <thead><tr><th>Design ref</th><th className="num">Rolls</th><th className="num">Meters</th><th>Article</th><th>New article details</th><th className="num">Purchase rate / m*</th></tr></thead>
@@ -241,7 +292,30 @@ export function PackingListImport({ racks, materialTypes, suppliers, articles }:
                           </div>
                         ) : <span className="text-xs text-slate-500">Already in your articles</span>}
                       </td>
-                      <td className="num"><input className="input w-28 text-right" inputMode="decimal" placeholder="₹" value={c.rate} onChange={(e) => setChoice(d.designRef, { rate: e.target.value })} /></td>
+                      <td className="num">
+                        {c.byGrade ? (
+                          <div className="ml-auto grid w-max gap-1">
+                            {d.grades.map((g) => (
+                              <label key={g.grade} className="flex items-center justify-end gap-2 text-xs text-slate-500">
+                                <span>{gradeName(g.grade)} · {g.rolls} rolls</span>
+                                <input className="input w-24 py-1 text-right" inputMode="decimal" placeholder="₹" value={c.gradeRates[g.grade] ?? ""}
+                                  onChange={(e) => setChoice(d.designRef, { gradeRates: { ...c.gradeRates, [g.grade]: e.target.value } })} />
+                              </label>
+                            ))}
+                          </div>
+                        ) : (
+                          <input className="input w-28 text-right" inputMode="decimal" placeholder="₹" value={c.rate} onChange={(e) => setChoice(d.designRef, { rate: e.target.value })} />
+                        )}
+                        {d.grades.length > 1 && (
+                          <label className="mt-1 flex items-center justify-end gap-1 text-xs text-slate-600">
+                            <input type="checkbox" checked={c.byGrade} onChange={(e) => setChoice(d.designRef, {
+                              byGrade: e.target.checked,
+                              gradeRates: e.target.checked ? Object.fromEntries(d.grades.map((g) => [g.grade, c.gradeRates[g.grade] || c.rate])) : c.gradeRates,
+                            })} />
+                            Rate by grade
+                          </label>
+                        )}
+                      </td>
                     </tr>
                   );
                 })}
@@ -276,17 +350,20 @@ export function PackingListImport({ racks, materialTypes, suppliers, articles }:
               <table className="tbl">
                 <thead><tr><th>Design</th><th>Lots</th><th>Grade</th><th className="num">Rolls</th><th className="num">Meters</th><th className="num">Rate / m</th><th>Rack</th></tr></thead>
                 <tbody>
-                  {d.designs.map((g) => (
-                    <tr key={g.designRef}>
+                  {rowsOf(d).map((g) => {
+                    const rk = rateKey(d.invoiceNo, g.designRef, g.priced);
+                    const lots = d.designs.find((x) => x.designRef === g.designRef)?.lots ?? [];
+                    return (
+                    <tr key={rk}>
                       <td className="font-medium">{g.designRef}</td>
-                      <td className="text-xs">{g.lots.join(", ")}</td>
-                      <td className="text-xs">{g.grades.join(", ")}</td>
+                      <td className="text-xs">{lots.join(", ")}</td>
+                      <td className="text-xs">{g.priced !== null ? gradeName(g.priced) : g.grade}</td>
                       <td className="num">{g.rolls}</td>
                       <td className="num">{fmt(g.meters)}</td>
                       <td className="num">
-                        <input className="input w-24 text-right" inputMode="decimal" placeholder={choices[g.designRef]?.rate || "₹"}
-                          value={overrides[key(d.invoiceNo, g.designRef)]?.rate ?? ""}
-                          onChange={(e) => setOverrides({ ...overrides, [key(d.invoiceNo, g.designRef)]: { ...overrides[key(d.invoiceNo, g.designRef)], rate: e.target.value || undefined } })} />
+                        <input className="input w-24 text-right" inputMode="decimal" placeholder={baseRate(g.designRef, g.priced) || "₹"}
+                          value={overrides[rk]?.rate ?? ""}
+                          onChange={(e) => setOverrides({ ...overrides, [rk]: { ...overrides[rk], rate: e.target.value || undefined } })} />
                       </td>
                       <td>
                         <select className="input" value={rackFor(d.invoiceNo, g.designRef)}
@@ -295,7 +372,8 @@ export function PackingListImport({ racks, materialTypes, suppliers, articles }:
                         </select>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

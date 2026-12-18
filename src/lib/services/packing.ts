@@ -38,7 +38,11 @@ export const packingCommitSchema = z.object({
     date: z.string().nullable(),
     orderNo: z.string().nullable(),
     include: z.boolean(),
-    rows: z.array(z.object({ designRef: z.string(), ratePerM: z.number().nonnegative(), rackId: z.number().int().positive() })),
+    // One row per design, or per design and grade when grades are priced differently.
+    // A row with grade null covers every grade of the design that has no row of its own.
+    rows: z.array(z.object({
+      designRef: z.string(), grade: z.string().nullish(), ratePerM: z.number().nonnegative(), rackId: z.number().int().positive(),
+    })),
     rolls: z.array(rollSchema),
   })),
 });
@@ -93,16 +97,20 @@ export async function commitPackingList(input: PackingCommit, userId: number | n
   for (const doc of input.docs) {
     if (!doc.include) { results.push({ invoiceNo: doc.invoiceNo, status: "skipped", message: "Left out" }); continue; }
     try {
-      const rowFor = new Map(doc.rows.map((r) => [r.designRef, r]));
+      const rowFor = new Map(doc.rows.map((r) => [`${r.designRef}|${r.grade?.trim() ?? ""}`, r]));
       const lines = new Map<string, LineInput & { meters: number }>();
       const rolls: RollInput[] = [];
       for (const roll of doc.rolls) {
-        const row = rowFor.get(roll.designRef);
-        if (!row) throw new StockError(`Design ${roll.designRef} has no rate or rack`);
-        if (!(row.ratePerM > 0)) throw new StockError(`Enter the rate for design ${roll.designRef}`);
+        const grade = roll.grade?.trim() || null;
+        const row = (grade && rowFor.get(`${roll.designRef}|${grade}`)) || rowFor.get(`${roll.designRef}|`);
+        const label = grade ? `design ${roll.designRef}, grade ${grade}` : `design ${roll.designRef}`;
+        if (!row) throw new StockError(`${label[0].toUpperCase()}${label.slice(1)} has no rate or rack`);
+        if (!(row.ratePerM > 0)) throw new StockError(`Enter the rate for ${label}`);
         const articleId = articleFor.get(roll.designRef)!;
-        const key = `${articleId}|${row.rackId}|${roll.lotNo ?? ""}|${row.ratePerM}`;
-        const line = lines.get(key) ?? { articleId, rackId: row.rackId, lotNo: roll.lotNo, ratePerM: row.ratePerM, meters: 0 };
+        // Lines keep the grade only when it was priced on its own row, so the bill reads like the mill's.
+        const lineGrade = row.grade?.trim() || null;
+        const key = `${articleId}|${row.rackId}|${roll.lotNo ?? ""}|${lineGrade ?? ""}|${row.ratePerM}`;
+        const line = lines.get(key) ?? { articleId, rackId: row.rackId, lotNo: roll.lotNo, grade: lineGrade, ratePerM: row.ratePerM, meters: 0 };
         line.meters = Math.round((line.meters + roll.meters) * 100) / 100;
         lines.set(key, line);
         rolls.push({ ...roll, articleId, rackId: row.rackId });
