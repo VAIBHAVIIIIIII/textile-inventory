@@ -25,6 +25,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </label>
           <SubmitButton className="btn btn-primary w-full" pendingText="Signing in…">Sign in</SubmitButton>
         </form>
+        <p className="mt-4 text-center text-xs text-slate-500"><a href="/welcome" className="link">See how it works</a></p>
         {process.env.DEMO_MODE !== "0" && (
           <p className="mt-6 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">
             Demo logins: <b>owner@demo.in</b> / owner123 · <b>staff@demo.in</b> / staff123

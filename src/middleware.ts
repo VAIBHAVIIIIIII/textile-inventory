@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
 
-const PUBLIC = ["/login", "/api/cron/sync", "/_next", "/favicon"];
+const PUBLIC = ["/login", "/welcome", "/api/cron/sync", "/_next", "/favicon"];
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -10,7 +10,8 @@ export async function middleware(req: NextRequest) {
   if (!user) {
     if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
     const url = req.nextUrl.clone();
-    url.pathname = "/login";
+    // Visitors who aren't signed in see the welcome page first; deep links go to sign-in.
+    url.pathname = pathname === "/" ? "/welcome" : "/login";
     url.search = pathname === "/" ? "" : `?next=${encodeURIComponent(pathname)}`;
     return NextResponse.redirect(url);
   }

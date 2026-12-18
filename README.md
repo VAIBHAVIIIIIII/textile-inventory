@@ -6,6 +6,9 @@ Every meter is tracked per article and per rack. Counter sales, purchases, marke
 
 ## What it does
 
+**Welcome page**
+- Signed-out visitors land on `/welcome`, a scroll page where a roll of cloth unrolls with a mill's packing list printed on it. As each roll line passes the reader bar it turns into stock: roll counts, meters, goods value, bill totals checked and rolls placed on racks. All data on the page is made up. It follows the reduced-motion setting.
+
 **Articles and stock**
 - Articles with article no., name, material type, blend, mill design ref, colour, width, sale and purchase rate per meter, HSN code and GST rate.
 - Stock in meters on each rack, with optional lot numbers. Low-stock warnings against a minimum per article.

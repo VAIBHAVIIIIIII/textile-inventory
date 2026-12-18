@@ -39,3 +39,74 @@
   body { background: white; }
   .print-area { box-shadow: none !important; border: none !important; }
 }
+
+/* ---------- Welcome page: the cloth tape ---------- */
+.welcome-bg {
+  background:
+    radial-gradient(1200px 600px at 70% -10%, rgba(18, 148, 106, 0.18), transparent 60%),
+    radial-gradient(900px 500px at 0% 30%, rgba(59, 74, 134, 0.25), transparent 60%),
+    #0b0f1a;
+}
+.tape-plane {
+  transform-style: preserve-3d;
+  -webkit-mask-image: linear-gradient(to top, #000 62%, transparent 96%);
+  mask-image: linear-gradient(to top, #000 62%, transparent 96%);
+}
+/* Greige cotton with a 2/1 twill weave, printed in indigo. */
+.fabric {
+  color: #26336b;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  background-color: #efe7d6;
+  background-image:
+    repeating-linear-gradient(63deg, rgba(90, 70, 40, 0.07) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(-27deg, rgba(255, 255, 255, 0.35) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(0deg, rgba(90, 70, 40, 0.05) 0 1px, transparent 1px 2px),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.12), transparent 8%, transparent 92%, rgba(0, 0, 0, 0.12));
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+/* Woven edge with pin holes, like a real selvedge. */
+.selvedge {
+  position: absolute; top: 0; bottom: 0; width: 18px;
+  background-color: #e4d9c2;
+  background-image:
+    radial-gradient(circle, rgba(40, 30, 20, 0.45) 1.2px, transparent 1.6px),
+    repeating-linear-gradient(90deg, rgba(90, 70, 40, 0.18) 0 1px, transparent 1px 3px);
+  background-size: 18px 22px, auto;
+  background-position: center 0, 0 0;
+}
+.print-row { transition: color 0.35s, text-shadow 0.35s; }
+.print-row.is-read { color: #0f7a57; }
+.reader {
+  position: absolute; left: -6%; right: -6%; height: 2px;
+  background: linear-gradient(90deg, transparent, #34d399 15%, #a7f3d0 50%, #34d399 85%, transparent);
+  box-shadow: 0 0 18px 4px rgba(52, 211, 153, 0.55), 0 0 60px 10px rgba(52, 211, 153, 0.18);
+}
+.reader span {
+  position: absolute; right: 8%; top: -18px; font-size: 9px; letter-spacing: 0.3em; text-transform: uppercase; color: #6ee7b7;
+}
+/* The bolt the cloth comes off: a cylinder seen from the front, wraps spinning as it turns. */
+.roll {
+  --d: 118px; --spin: 0px;
+  height: var(--d);
+  border-radius: calc(var(--d) / 2.4) / calc(var(--d) / 2);
+  background:
+    repeating-linear-gradient(180deg, rgba(60, 45, 25, 0.12) 0 1px, transparent 1px 5px) 0 var(--spin) / 100% 100%,
+    linear-gradient(180deg, #fbf6ea 0%, #efe7d6 28%, #cdbf9f 72%, #8d7d5c 100%);
+  box-shadow: 0 24px 40px -12px rgba(0, 0, 0, 0.7), inset 0 -6px 12px rgba(0, 0, 0, 0.25);
+  transition: height 0.08s linear;
+}
+.roll::before, .roll::after {
+  content: ""; position: absolute; top: 0; bottom: 0; width: calc(var(--d) / 2.2);
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, #d8ccb0 0 2px, #b9a985 2px 3px), #c7b896;
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.15);
+}
+.roll::before { left: calc(var(--d) / -4.4); }
+.roll::after { right: calc(var(--d) / -4.4); }
+.rack-roll { height: 12px; border-radius: 6px; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25); animation: drop-in 0.4s ease-out; }
+.parsed-row, .step-in { animation: rise-in 0.35s ease-out; }
+@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes drop-in { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .parsed-row, .step-in, .rack-roll { animation: none; }
+}
