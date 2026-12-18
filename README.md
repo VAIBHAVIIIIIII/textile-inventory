@@ -7,7 +7,7 @@ Every meter is tracked per article and per rack. Counter sales, purchases, marke
 ## What it does
 
 **Welcome page**
-- Signed-out visitors land on `/welcome`, a light scroll page in six scenes. One strip of cloth, printed with a mill's packing list, winds between two rollers, crosses the screen ("Cloth in."), runs under a reader that turns each roll line into stock, feeds a month's cash book, fans out to the marketplaces, and ends back on the rollers. Scroll is smoothed every frame and each scene glides into the next, while the print and rollers keep moving. All data on it is made up. It follows the reduced-motion setting.
+- Signed-out visitors land on `/welcome`, a dark scroll page in six scenes. A strip of champagne silk, printed with a mill's packing list, winds between two metal rollers, crosses the screen ("Cloth in."), runs under a reader that turns each roll line into stock, feeds a month's cash book, fans out to the marketplaces, and ends back on the rollers. Scroll is smoothed every frame and each scene glides into the next, while the print, the silk's sheen and the rollers keep moving. All data on it is made up. It follows the reduced-motion setting. The app screens behind the sign-in keep the light theme.
 
 **Articles and stock**
 - Articles with article no., name, material type, blend, mill design ref, colour, width, sale and purchase rate per meter, HSN code and GST rate.
