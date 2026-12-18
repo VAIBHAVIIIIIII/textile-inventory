@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "./db";
 import { d, r2, Decimal, type Dec } from "./decimal";
 import { stockByArticleRack } from "./services/stock";
+import { cashBook, profitAndLoss } from "./services/money";
 
 export type Report = { title: string; columns: string[]; rows: (string | number)[][]; totals?: (string | number)[] };
 const n2 = (v: Dec | number | null | undefined) => Number(r2(d(v ?? 0)).toFixed(2));
@@ -15,6 +16,8 @@ export const REPORTS = {
   purchases: "Purchase bills (GST)",
   "sales-article": "Sales by article",
   channels: "Marketplace orders",
+  pnl: "Profit and loss",
+  cashbook: "Cash book",
 } as const;
 export type ReportKey = keyof typeof REPORTS;
 
@@ -112,6 +115,26 @@ export async function buildReport(key: ReportKey, start: Date, end: Date): Promi
         ist(o.orderedAt), o.channel.name, o.platformOrderId, l.platformSku, l.channelSku?.article.articleNo ?? "UNMAPPED", l.qty, n2(l.meters), n2(l.price), o.status, [o.buyerCity, o.buyerState].filter(Boolean).join(", "),
       ]));
       return { title: REPORTS.channels, columns: ["Date", "Channel", "Order ID", "SKU", "Article no", "Qty", "Meters", "Price", "Status", "Ship to"], rows };
+    }
+    case "pnl": {
+      const p = await profitAndLoss(start, end);
+      const rows: (string | number)[][] = [
+        ["Shop and wholesale sales", n2(p.counterSales)],
+        ["Marketplace sales (without GST)", n2(p.onlineSales)],
+        [`Cost of cloth sold (${n2(p.metersSold)} m)`, -n2(p.costOfCloth)],
+        ["Gross profit", n2(p.grossProfit)],
+        ["Other income", n2(p.otherIncome)],
+        ...p.expenses.map((e) => [e.category, -n2(e.amount)]),
+        ["Damaged cloth written off", -n2(p.writeOffs)],
+      ];
+      return { title: REPORTS.pnl, columns: ["Line", "Amount (Rs)"], rows, totals: [p.netProfit.gte(0) ? "Net profit" : "Net loss", n2(p.netProfit)] };
+    }
+    case "cashbook": {
+      const b = await cashBook(start, end);
+      const rows = [...b.lines].reverse().map((l) => [
+        ist(l.date), l.what, l.who ?? "", l.mode, l.reference ?? "", l.direction === "IN" ? n2(l.amount) : "", l.direction === "OUT" ? n2(l.amount) : "",
+      ]);
+      return { title: REPORTS.cashbook, columns: ["Date", "What", "Who", "Mode", "Reference", "In", "Out"], rows, totals: ["Total", "", "", "", "", n2(b.moneyIn), n2(b.moneyOut)] };
     }
   }
 }

@@ -146,6 +146,7 @@ export async function adjustStock(input: {
   note?: string | null;
   lotNo?: string | null;
   userId?: number | null;
+  at?: Date;
 }) {
   let meters = r2(input.meters);
   if (meters.isZero()) throw new StockError("Enter a non-zero amount");

@@ -116,6 +116,7 @@ model User {
   queries      Query[]         @relation("assignee")
   queryNotes   QueryNote[]
   imports      ImportBatch[]
+  cashEntries  CashEntry[]
 }
 
 model MaterialType {
@@ -456,4 +457,22 @@ model SupplierRate {
   updatedAt DateTime @updatedAt
 
   @@unique([partyId, articleId, grade])
+}
+
+/// Money in or out that isn't a bill payment: rent, salaries, electricity, marketplace fees and payouts, owner's capital.
+model CashEntry {
+  id        Int              @id @default(autoincrement())
+  direction PaymentDirection
+  category  String
+  amount    Decimal          @db.Decimal(12, 2)
+  date      DateTime         @default(now())
+  mode      String           @default("Cash") // Cash, UPI, Bank, Cheque
+  paidTo    String? // who was paid, or who paid
+  reference String?
+  notes     String?
+  userId    Int?
+  user      User?            @relation(fields: [userId], references: [id])
+  createdAt DateTime         @default(now())
+
+  @@index([date])
 }

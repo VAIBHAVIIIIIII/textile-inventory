@@ -6,7 +6,7 @@ import { buildReport, REPORTS, type ReportKey } from "@/lib/reports";
 import { Card, Empty, PageHeader, TableWrap } from "@/components/ui";
 
 export const metadata = { title: "Reports" };
-const DATED: ReportKey[] = ["sales", "purchases", "sales-article", "channels"];
+const DATED: ReportKey[] = ["sales", "purchases", "sales-article", "channels", "pnl", "cashbook"];
 const fmt = (v: string | number) => typeof v === "number" ? v.toLocaleString("en-IN", { maximumFractionDigits: 2 }) : v;
 
 export default async function Reports({ searchParams }: { searchParams: Promise<{ tab?: string; from?: string; to?: string }> }) {

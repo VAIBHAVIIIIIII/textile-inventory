@@ -24,7 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: "/returns", label: "Returns", icon: "↺", badge: toInspect },
     { href: "/queries", label: "Customer queries", icon: "✉", badge: openQueries },
     ...(user.role === "OWNER"
-      ? [{ href: "/reports", label: "Reports", icon: "▥" }, { href: "/users", label: "Users", icon: "⚙" }]
+      ? [{ href: "/money", label: "Money", icon: "₹" }, { href: "/reports", label: "Reports", icon: "▥" }, { href: "/users", label: "Users", icon: "⚙" }]
       : []),
   ];
   return (

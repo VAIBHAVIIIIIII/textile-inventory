@@ -1,13 +1,13 @@
-# Textile Inventory
+# RollCall
 
-Stock, billing and marketplace management for a textile shop that sells by the meter at the counter and by the piece on Amazon, Flipkart and Meesho.
+Stock, billing, money and marketplace management for a textile shop that sells by the meter at the counter and by the piece on Amazon, Flipkart and Meesho.
 
 Every meter is tracked per article and per rack. Counter sales, purchases, marketplace orders, cancellations, returns and transfers are all stock movements, so the stock on any rack is always the sum of what came in and went out, and you can trace each meter back to the bill or order that moved it.
 
 ## What it does
 
 **Welcome page**
-- Signed-out visitors land on `/welcome`, a scroll page where a roll of cloth unrolls with a mill's packing list printed on it. As each roll line passes the reader bar it turns into stock: roll counts, meters, goods value, bill totals checked and rolls placed on racks. All data on the page is made up. It follows the reduced-motion setting.
+- Signed-out visitors land on `/welcome`, a light scroll page in five scenes. One strip of cloth, with a mill's packing list printed on it, comes off the rolls, crosses the screen ("Cloth in."), runs past a reader that turns each roll line into stock, sits behind a monthly profit and loss, and feeds out to the marketplaces. All data on it is made up. It follows the reduced-motion setting.
 
 **Articles and stock**
 - Articles with article no., name, material type, blend, mill design ref, colour, width, sale and purchase rate per meter, HSN code and GST rate.
@@ -42,6 +42,13 @@ Every meter is tracked per article and per rack. Counter sales, purchases, marke
 - Log WhatsApp, phone, email, marketplace and walk-in queries. Enter a marketplace order ID and the query is linked to the channel, the order and the article automatically.
 - Status (open, waiting on customer, closed), category (size, colour, quality, delivery, return, billing), owner and a note thread per query.
 - Queries by material and by category, so you can see e.g. that most colour complaints are about one georgette.
+
+**Money (owner only)**
+- Profit and loss for this month, last month, this financial year or any dates: counter and marketplace sales without GST, the cost of cloth sold (each article's average purchase cost per meter, freight included), running costs and damaged cloth written off, down to net profit and margin.
+- Expenses and money in that aren't bill payments: rent, salaries, electricity, transport, marketplace fees, packing, upkeep, owner drawings, marketplace payouts, other income and owner capital. A payout is money in but not extra profit, since its orders are already counted as sales; owner capital and drawings don't touch profit either.
+- Cash book of every payment and entry, with balances per mode (cash, UPI, bank, cheque) at the start and end of the period. Add the opening cash and bank balance once as owner capital.
+- Who owes whom: what customers owe the shop and what it owes suppliers, from each party's ledger.
+- Money in and out for the last six months, and a money summary on the owner's dashboard.
 
 **Reports (owner only)**
 - Stock by article (with stock value at cost), stock by rack, sales and purchase registers with GST split, sales by article (shop and online), marketplace orders. Every report downloads as CSV for Excel, Tally or the accountant.
@@ -94,7 +101,7 @@ For production: `npm run build && npm start`. Before using it for the real shop,
 
 ```bash
 npm test          # report and packing list parsing, column detection, GST and number formatting (no database)
-npm run test:db   # full stock flow, mill bill freight and packing list import against the database in .env (adds test records, use a throwaway DB)
+npm run test:db   # stock flow, mill bill freight, packing list import, grade rates and profit and loss against the database in .env (adds test records, use a throwaway DB)
 npm run lint      # type check
 ```
 
@@ -140,6 +147,16 @@ npm run sync                                                     # from the serv
 curl -H "Authorization: Bearer $CRON_SECRET" https://your-host/api/cron/sync   # or over HTTP
 ```
 
+## Demo and client copies
+
+This repository is the demo: everything in it, including the seed data and sample files, is made up. The shop's own copy runs the same code with its own database and settings in `.env`:
+
+- `SHOP_NAME`, `SHOP_ADDRESS`, `SHOP_GSTIN`, `SHOP_STATE` and `SHOP_PHONE` for the bills.
+- `DEMO_MODE=0` hides the demo logins on the sign-in page. Create the real owner login, then remove the demo users.
+- Marketplace API keys, if the shop sets up live sync.
+
+Nothing from the shop's database, bills or keys goes into this repository.
+
 ## Assumptions to confirm with the shop
 
 These were decided to get the first version working and are easy to change:
@@ -149,4 +166,5 @@ These were decided to get the first version working and are easy to change:
 3. **The shop ships marketplace orders itself** from one dispatch rack per channel (set on the SKU mapping page). Amazon FBA stock isn't tracked.
 4. **Report uploads are enough at the current order volume**, with API sync ready for when it's worth setting up.
 5. **GST bills for counter sales are made in this app**, and the sales register exports as CSV for the accountant or Tally. Marketplaces issue their own invoices for online orders.
-6. **The seller account owner registers for Amazon and Flipkart API access** when the shop wants live sync; nothing here signs up for anything.
+6. **Profit uses average cost.** Cloth sold is costed at the average purchase rate per meter of all bills for that article, not lot by lot. Marketplace GST is taken out at the article's GST rate.
+7. **The seller account owner registers for Amazon and Flipkart API access** when the shop wants live sync; nothing here signs up for anything.

@@ -16,11 +16,11 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 export function Stat({ label: l, value, hint, tone = "default", href }: {
   label: string; value: React.ReactNode; hint?: React.ReactNode; tone?: "default" | "warn" | "danger" | "good"; href?: string;
 }) {
-  const toneCls = { default: "text-slate-900", warn: "text-amber-600", danger: "text-rose-600", good: "text-brand-700" }[tone];
+  const toneCls = { default: "text-slate-900", warn: "text-accent-700", danger: "text-rani-500", good: "text-peacock-700" }[tone];
   const body = (
-    <div className="card card-pad h-full transition hover:border-slate-300">
-      <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{l}</div>
-      <div className={`mt-1 text-2xl font-semibold tabular-nums ${toneCls}`}>{value}</div>
+    <div className="card card-pad h-full transition hover:-translate-y-0.5 hover:border-brand-200">
+      <div className="text-xs font-bold text-slate-500">{l}</div>
+      <div className={`mt-1 font-display text-[1.7rem] leading-tight font-bold tabular-nums ${toneCls}`}>{value}</div>
       {hint && <div className="mt-1 text-xs text-slate-500">{hint}</div>}
     </div>
   );

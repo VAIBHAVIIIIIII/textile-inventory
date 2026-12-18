@@ -1,37 +1,59 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand-50: #eefbf6;
-  --color-brand-100: #d5f4e8;
-  --color-brand-500: #12946a;
-  --color-brand-600: #0b7856;
-  --color-brand-700: #0a5f46;
-  --color-brand-900: #073b2c;
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Indigo (neel) for actions, marigold for money out and highlights, rani pink and peacock as extra dye colours. */
+  --color-brand-50: #eff0ff;
+  --color-brand-100: #e0e2ff;
+  --color-brand-200: #c5c8ff;
+  --color-brand-300: #a3a6fb;
+  --color-brand-500: #5a55e0;
+  --color-brand-600: #4842cc;
+  --color-brand-700: #3933a8;
+  --color-brand-900: #221d66;
+  --color-accent-50: #fff7e3;
+  --color-accent-100: #ffecbd;
+  --color-accent-400: #f7b733;
+  --color-accent-500: #ef9f0a;
+  --color-accent-700: #a86400;
+  --color-rani-50: #fff0f5;
+  --color-rani-500: #e9467f;
+  --color-peacock-50: #e7f8f5;
+  --color-peacock-500: #11a38c;
+  --color-peacock-700: #0b7466;
+  --font-sans: "Nunito", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Baloo 2", "Nunito", ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
-  body { @apply bg-slate-50 text-slate-800 antialiased; }
-  h1 { @apply text-xl font-semibold text-slate-900; }
-  h2 { @apply text-base font-semibold text-slate-900; }
+  body { @apply bg-[#f7f7fc] text-slate-800 antialiased; }
+  h1 { @apply font-display text-2xl leading-tight font-bold text-slate-900 sm:text-[1.75rem]; }
+  h2 { @apply font-display text-lg leading-tight font-semibold text-slate-900; }
 }
 
 @layer components {
-  .card { @apply rounded-xl border border-slate-200 bg-white shadow-sm; }
+  .card { @apply rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(34,29,102,0.04),0_6px_20px_-12px_rgba(34,29,102,0.18)]; }
   .card-pad { @apply p-4 sm:p-5; }
-  .btn { @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50 cursor-pointer; }
-  .btn-primary { @apply border-brand-600 bg-brand-600 text-white hover:bg-brand-700; }
-  .btn-danger { @apply border-rose-600 bg-rose-600 text-white hover:bg-rose-700; }
-  .btn-sm { @apply px-2 py-1 text-xs; }
-  .input { @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100; }
-  .label { @apply mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500; }
+  .btn { @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-brand-200 hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:opacity-50 cursor-pointer; }
+  .btn-primary { @apply border-brand-600 bg-brand-600 text-white hover:border-brand-700 hover:bg-brand-700 hover:text-white; }
+  .btn-danger { @apply border-rose-600 bg-rose-600 text-white hover:bg-rose-700 hover:text-white; }
+  .btn-active { @apply border-brand-300 bg-brand-50 text-brand-700; }
+  .btn-sm { @apply min-h-8 px-3 py-1 text-xs; }
+  .input { @apply block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base shadow-sm placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100 sm:text-sm; }
+  .label { @apply mb-1 block text-xs font-bold text-slate-500; }
   .tbl { @apply w-full text-sm; }
-  .tbl th { @apply whitespace-nowrap border-b border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500; }
-  .tbl td { @apply border-b border-slate-100 px-3 py-2 align-top; }
-  .tbl tr:hover td { @apply bg-slate-50/60; }
+  .tbl th { @apply whitespace-nowrap border-b border-slate-200 bg-slate-50/70 px-3 py-2.5 text-left text-xs font-bold text-slate-500; }
+  .tbl td { @apply border-b border-slate-100 px-3 py-2.5 align-top; }
+  .tbl tr:hover td { @apply bg-brand-50/40; }
   .num { @apply text-right tabular-nums whitespace-nowrap; }
-  .link { @apply font-medium text-brand-700 hover:underline; }
-  .badge { @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap; }
+  .link { @apply font-semibold text-brand-700 hover:underline; }
+  .badge { @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap; }
+  .money-tile { @apply rounded-2xl p-4 sm:p-5; }
+  .money-tile .label { @apply text-current opacity-80; }
+  .money-big { @apply font-display mt-1 text-3xl font-bold tabular-nums; }
+  .money-in { @apply bg-peacock-50 text-peacock-700; }
+  .money-out { @apply bg-accent-50 text-accent-700; }
+  .money-profit { @apply bg-brand-600 text-white; }
+  .money-loss { @apply bg-rose-50 text-rose-700; }
 }
 
 @media print {
@@ -40,73 +62,74 @@
   .print-area { box-shadow: none !important; border: none !important; }
 }
 
-/* ---------- Welcome page: the cloth tape ---------- */
-.welcome-bg {
+/* ---------- Welcome page: the cloth story ---------- */
+.welcome-light {
   background:
-    radial-gradient(1200px 600px at 70% -10%, rgba(18, 148, 106, 0.18), transparent 60%),
-    radial-gradient(900px 500px at 0% 30%, rgba(59, 74, 134, 0.25), transparent 60%),
-    #0b0f1a;
+    radial-gradient(700px 420px at 85% 10%, #ffe6ef, transparent 70%),
+    radial-gradient(800px 500px at 10% 90%, #fff3cf, transparent 70%),
+    #f7f7fc;
 }
-.tape-plane {
-  transform-style: preserve-3d;
-  -webkit-mask-image: linear-gradient(to top, #000 62%, transparent 96%);
-  mask-image: linear-gradient(to top, #000 62%, transparent 96%);
+.story-dots {
+  position: absolute; inset: 0; opacity: 0.5;
+  background-image: radial-gradient(rgba(34, 29, 102, 0.12) 1px, transparent 1.2px);
+  background-size: 22px 22px;
 }
-/* Greige cotton with a 2/1 twill weave, printed in indigo. */
-.fabric {
-  color: #26336b;
+.story-cloth-wrap {
+  position: absolute; left: 50%; top: 50%; width: 250px; height: 560px;
+  transform-origin: 50% 50%; will-change: transform;
+}
+/* Cotton with a fine twill, a saree-style border of pink and marigold, printed in indigo. */
+.story-cloth {
+  position: absolute; inset: 0; overflow: hidden; border-radius: 6px; color: #2c2a7a;
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  background-color: #efe7d6;
-  background-image:
-    repeating-linear-gradient(63deg, rgba(90, 70, 40, 0.07) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(-27deg, rgba(255, 255, 255, 0.35) 0 1px, transparent 1px 4px),
-    repeating-linear-gradient(0deg, rgba(90, 70, 40, 0.05) 0 1px, transparent 1px 2px),
-    linear-gradient(90deg, rgba(0, 0, 0, 0.12), transparent 8%, transparent 92%, rgba(0, 0, 0, 0.12));
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
-}
-/* Woven edge with pin holes, like a real selvedge. */
-.selvedge {
-  position: absolute; top: 0; bottom: 0; width: 18px;
-  background-color: #e4d9c2;
-  background-image:
-    radial-gradient(circle, rgba(40, 30, 20, 0.45) 1.2px, transparent 1.6px),
-    repeating-linear-gradient(90deg, rgba(90, 70, 40, 0.18) 0 1px, transparent 1px 3px);
-  background-size: 18px 22px, auto;
-  background-position: center 0, 0 0;
-}
-.print-row { transition: color 0.35s, text-shadow 0.35s; }
-.print-row.is-read { color: #0f7a57; }
-.reader {
-  position: absolute; left: -6%; right: -6%; height: 2px;
-  background: linear-gradient(90deg, transparent, #34d399 15%, #a7f3d0 50%, #34d399 85%, transparent);
-  box-shadow: 0 0 18px 4px rgba(52, 211, 153, 0.55), 0 0 60px 10px rgba(52, 211, 153, 0.18);
-}
-.reader span {
-  position: absolute; right: 8%; top: -18px; font-size: 9px; letter-spacing: 0.3em; text-transform: uppercase; color: #6ee7b7;
-}
-/* The bolt the cloth comes off: a cylinder seen from the front, wraps spinning as it turns. */
-.roll {
-  --d: 118px; --spin: 0px;
-  height: var(--d);
-  border-radius: calc(var(--d) / 2.4) / calc(var(--d) / 2);
   background:
-    repeating-linear-gradient(180deg, rgba(60, 45, 25, 0.12) 0 1px, transparent 1px 5px) 0 var(--spin) / 100% 100%,
-    linear-gradient(180deg, #fbf6ea 0%, #efe7d6 28%, #cdbf9f 72%, #8d7d5c 100%);
-  box-shadow: 0 24px 40px -12px rgba(0, 0, 0, 0.7), inset 0 -6px 12px rgba(0, 0, 0, 0.25);
-  transition: height 0.08s linear;
+    linear-gradient(90deg, #e9467f 0 10px, #f7b733 10px 16px, transparent 16px calc(100% - 16px), #f7b733 calc(100% - 16px) calc(100% - 10px), #e9467f calc(100% - 10px)),
+    repeating-linear-gradient(90deg, transparent 0 13px, rgba(255, 255, 255, 0.8) 13px 14px) 0 0 / 100% 18px,
+    repeating-linear-gradient(135deg, rgba(44, 42, 122, 0.035) 0 2px, transparent 2px 5px),
+    #fffdf8;
+  box-shadow: 0 30px 60px -30px rgba(34, 29, 102, 0.45), 0 2px 6px rgba(34, 29, 102, 0.08);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent);
 }
-.roll::before, .roll::after {
-  content: ""; position: absolute; top: 0; bottom: 0; width: calc(var(--d) / 2.2);
-  border-radius: 50%;
-  background: repeating-radial-gradient(circle, #d8ccb0 0 2px, #b9a985 2px 3px), #c7b896;
-  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.15);
+.story-print { will-change: transform; }
+.story-read { color: #11a38c; font-weight: 700; }
+.story-reader {
+  position: absolute; left: -22px; right: -22px; top: 46%; height: 16px; border-radius: 999px;
+  background: linear-gradient(#ffffff, #e8e7f5); box-shadow: 0 6px 18px -6px rgba(34, 29, 102, 0.45), inset 0 -2px 0 rgba(34, 29, 102, 0.08);
 }
-.roll::before { left: calc(var(--d) / -4.4); }
-.roll::after { right: calc(var(--d) / -4.4); }
-.rack-roll { height: 12px; border-radius: 6px; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25); animation: drop-in 0.4s ease-out; }
-.parsed-row, .step-in { animation: rise-in 0.35s ease-out; }
-@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@keyframes drop-in { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) {
-  .parsed-row, .step-in, .rack-roll { animation: none; }
+.story-reader::after {
+  content: ""; position: absolute; left: 14px; right: 14px; top: 7px; height: 2px; border-radius: 2px;
+  background: #11a38c; box-shadow: 0 0 12px 3px rgba(17, 163, 140, 0.45);
 }
+.story-reader span {
+  position: absolute; right: -6px; top: -24px; font: 700 10px/1 "Nunito", sans-serif; color: #0b7466;
+  background: #e3f6f1; padding: 4px 8px; border-radius: 999px;
+}
+.story-rolls { position: absolute; left: 50%; top: 0; width: 1px; height: 1px; transform-origin: 0 0; }
+/* A roll of cloth seen from the side: a striped body with a lighter end and its cardboard core. */
+.roll3d {
+  position: absolute; width: 120px; height: 74px; border-radius: 37px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.22) 0 2px, transparent 2px 9px),
+    linear-gradient(180deg, color-mix(in srgb, var(--c) 70%, white) 0%, var(--c) 45%, color-mix(in srgb, var(--c) 70%, black) 100%);
+  box-shadow: 0 18px 30px -16px rgba(34, 29, 102, 0.55);
+}
+.roll3d::after {
+  content: ""; position: absolute; right: -6px; top: 0; width: 46px; height: 74px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, #8a6a3a 0 5px, #f4e2bf 5px 9px, transparent 9px),
+    repeating-radial-gradient(circle, var(--c2) 0 3px, var(--c) 3px 5px);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+.roll3d-sm { width: 64px; height: 40px; border-radius: 20px; }
+.roll3d-sm::after { width: 26px; height: 40px; right: -4px; }
+.story-chip { border-radius: 999px; background: #fff; padding: 6px 12px; font-size: 13px; font-weight: 700; color: #3933a8; box-shadow: 0 1px 0 rgba(34, 29, 102, 0.06), 0 0 0 1px rgba(34, 29, 102, 0.1); }
+.story-card { border-radius: 20px; background: #fff; padding: 16px 18px; box-shadow: 0 24px 50px -28px rgba(34, 29, 102, 0.45), 0 0 0 1px rgba(34, 29, 102, 0.08); }
+.story-ok { border-radius: 12px; background: #e3f6f1; color: #0b7466; padding: 8px 12px; font-size: 13px; font-weight: 700; animation: rise-in 0.35s ease-out; }
+.story-node {
+  position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 6px; white-space: nowrap;
+  background: #fff; border-radius: 999px; padding: 6px 11px; font-size: 12px; font-weight: 700; color: #1e1b4b;
+  box-shadow: 0 10px 24px -14px rgba(34, 29, 102, 0.5), 0 0 0 1px rgba(34, 29, 102, 0.08);
+}
+@keyframes rise-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (max-width: 640px) { .story-node { font-size: 10.5px; padding: 4px 8px; } }
+@media (prefers-reduced-motion: reduce) { .story-ok { animation: none; } }

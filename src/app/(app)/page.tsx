@@ -4,7 +4,8 @@ import { requireUser } from "@/lib/auth";
 import { stockByArticle } from "@/lib/services/stock";
 import { d, num, sum } from "@/lib/decimal";
 import { fmtINR0, fmtM, fmtDateTime, label } from "@/lib/format";
-import { istStartOfDay, istStartOfMonth } from "@/lib/dates";
+import { istStartOfDay, istStartOfMonth, periodRange } from "@/lib/dates";
+import { cashBook, profitAndLoss } from "@/lib/services/money";
 import { Alert, Badge, Bar, Card, ChannelBadge, Empty, PageHeader, Stat, TableWrap } from "@/components/ui";
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
@@ -30,6 +31,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     prisma.stockMovement.groupBy({ by: ["articleId", "rackId"], _sum: { meters: true }, having: { meters: { _sum: { lt: 0 } } } }),
   ]);
 
+  const monthRange = periodRange("month");
+  const [pnl, book] = owner ? await Promise.all([profitAndLoss(monthRange.start, monthRange.end), cashBook(monthRange.start, monthRange.end)]) : [null, null];
   const totalMeters = sum([...stock.values()], (v) => v);
   const low = articles
     .map((a) => ({ a, onHand: stock.get(a.id) ?? d(0) }))
@@ -79,6 +82,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Stat label="Returns to check" value={toInspect} tone={toInspect ? "warn" : "good"} hint="from marketplaces" href="/returns" />
         <Stat label="Open queries" value={openQueries} tone={openQueries ? "danger" : "good"} hint="open or waiting" href="/queries" />
       </div>
+
+      {pnl && book && (
+        <Link href="/money" className="mt-4 grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200 transition hover:ring-brand-200 sm:grid-cols-[auto_1fr_1fr_1fr] sm:items-center sm:p-5">
+          <div className="font-display text-lg font-bold text-slate-900">This month&apos;s money</div>
+          <div className="money-tile money-in py-2.5"><div className="text-xs font-bold">Money in</div><div className="font-display text-xl font-bold tabular-nums">{fmtINR0(book.moneyIn)}</div></div>
+          <div className="money-tile money-out py-2.5"><div className="text-xs font-bold">Money out</div><div className="font-display text-xl font-bold tabular-nums">{fmtINR0(book.moneyOut)}</div></div>
+          <div className={`money-tile py-2.5 ${pnl.netProfit.gte(0) ? "money-profit" : "money-loss"}`}><div className="text-xs font-bold">{pnl.netProfit.gte(0) ? "Net profit so far" : "Net loss so far"}</div><div className="font-display text-xl font-bold tabular-nums">{fmtINR0(pnl.netProfit.abs())}</div></div>
+        </Link>
+      )}
 
       {(unmapped.length > 0 || negatives.length > 0) && (
         <div className="mt-4 space-y-2">

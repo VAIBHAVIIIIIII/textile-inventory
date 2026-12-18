@@ -6,6 +6,7 @@ import { prisma } from "../src/lib/db";
 import { d } from "../src/lib/decimal";
 import { metersOnRack, transferStock, adjustStock, StockError } from "../src/lib/services/stock";
 import { createPurchase, createSale, partyBalances } from "../src/lib/services/invoices";
+import { addCashEntry, cashBook, profitAndLoss } from "../src/lib/services/money";
 import { upsertOrders, applyPendingForSku, inspectReturn, importReturnsFromRows } from "../src/lib/channels/importer";
 
 const run = process.env.RUN_DB_TESTS === "1";
@@ -199,4 +200,43 @@ test("grades priced apart, rates remembered per supplier, rolls on a hand-entere
     lines: [{ articleId: art.id, rackId: rack.id, meters: 50, ratePerM: 118 }],
     rolls: [{ rollNo: `${g}-H3`, articleId: art.id, rackId: rack.id, meters: 40 }],
   }), /add up to 40 m but the line says 50 m/);
+});
+
+test("profit and loss and cash book for a month", { skip: !run && "set RUN_DB_TESTS=1" }, async () => {
+  // Everything happens in one January far in the future, picked per run, so earlier runs and the demo data stay out of the sums.
+  const year = 2100 + Math.floor(Math.random() * 7000);
+  const day = (n: number) => new Date(Date.UTC(year, 0, n, 6, 30));
+  const start = new Date(Date.UTC(year, 0, 1) - 330 * 60000), end = new Date(Date.UTC(year, 1, 1) - 330 * 60000);
+  const mat = await prisma.materialType.upsert({ where: { name: "Test cloth" }, create: { name: "Test cloth" }, update: {} });
+  const art = await prisma.article.create({ data: { articleNo: `${tag}-PL`, name: "P&L article", materialTypeId: mat.id, ratePerM: 150, gstRate: 5 } });
+  const rack = await prisma.rack.create({ data: { rackNo: `${tag}-PL` } });
+  const supplier = await prisma.party.create({ data: { name: `${tag} PL Mills`, type: "SUPPLIER", state: "Gujarat" } });
+  const customer = await prisma.party.create({ data: { name: `${tag} PL Tailor`, type: "CUSTOMER", state: "Gujarat" } });
+
+  // Buy 100 m at 80 plus 200 freight: the cloth costs 82 a meter
+  await createPurchase({ partyId: supplier.id, supplierInvoiceNo: `${tag}/PL`, date: day(3), freight: 200, lines: [{ articleId: art.id, rackId: rack.id, meters: 100, ratePerM: 80 }] });
+  // Sell 40 m at 150 (6,000 without GST)
+  const sale = await createSale({ partyId: customer.id, date: day(10), lines: [{ articleId: art.id, rackId: rack.id, meters: 40, ratePerM: 150 }] });
+  // Write off 5 m that got damaged
+  await adjustStock({ articleId: art.id, rackId: rack.id, meters: 5, type: "DAMAGE", at: day(12) });
+  await addCashEntry({ direction: "OUT", category: "Rent", amount: 1500, date: day(5), mode: "Bank" });
+  await addCashEntry({ direction: "OUT", category: "Owner drawings", amount: 999, date: day(6) });
+  await addCashEntry({ direction: "IN", category: "Other income", amount: 100, date: day(7) });
+  await assert.rejects(addCashEntry({ direction: "IN", category: "Rent", amount: 10 }), /category/);
+  await assert.rejects(addCashEntry({ direction: "OUT", category: "Rent", amount: 0 }), /above zero/);
+
+  const p = await profitAndLoss(start, end);
+  assert.equal(p.counterSales.toNumber(), 6000);
+  assert.equal(p.metersSold.toNumber(), 40);
+  assert.equal(p.costOfCloth.toNumber(), 3280);
+  assert.equal(p.grossProfit.toNumber(), 2720);
+  assert.equal(p.writeOffs.toNumber(), 410);
+  assert.deepEqual(p.expenses.map((e) => [e.category, e.amount.toNumber()]), [["Rent", 1500]]); // drawings aren't an expense
+  assert.equal(p.netProfit.toNumber(), 2720 + 100 - 1500 - 410);
+
+  const b = await cashBook(start, end);
+  assert.equal(b.moneyIn.toNumber(), 100);
+  assert.equal(b.moneyOut.toNumber(), 1500 + 999);
+  assert.equal(b.byMode.find((m) => m.mode === "Bank")?.out.toNumber(), 1500);
+  assert.ok(sale.total.toNumber() > 0);
 });

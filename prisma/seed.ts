@@ -24,7 +24,7 @@ const daysAgo = (n: number, hour = 11) => {
 
 async function main() {
   console.log("Clearing old data…");
-  await prisma.$executeRawUnsafe(`TRUNCATE "Roll","QueryNote","Query","Return","ChannelOrderLine","ChannelOrder","ImportBatch","ChannelSku","Channel",
+  await prisma.$executeRawUnsafe(`TRUNCATE "CashEntry","SupplierRate","Roll","QueryNote","Query","Return","ChannelOrderLine","ChannelOrder","ImportBatch","ChannelSku","Channel",
     "Payment","InvoiceLine","Invoice","StockMovement","Party","Article","MaterialType","Rack","User" RESTART IDENTITY CASCADE`);
 
   const [owner, staff] = await Promise.all([
@@ -286,6 +286,27 @@ async function main() {
   }, owner.id);
   const firstRolls = await prisma.roll.findMany({ where: { supplierId: mill.supplierId }, orderBy: { id: "asc" }, take: 2 });
   if (firstRolls[0]) await prisma.roll.update({ where: { id: firstRolls[0].id }, data: { status: "CUT" } });
+
+  console.log("Money in and out…");
+  // Sample running costs and marketplace payouts for the last three months (made-up amounts).
+  await prisma.cashEntry.create({ data: { direction: "IN", category: "Owner capital", amount: 150000, mode: "Bank", date: daysAgo(89, 10), notes: "Opening bank balance", userId: owner.id } });
+  await prisma.cashEntry.create({ data: { direction: "IN", category: "Owner capital", amount: 25000, mode: "Cash", date: daysAgo(89, 10), notes: "Opening cash in the drawer", userId: owner.id } });
+  for (const back of [0, 30, 60]) {
+    const at = (n: number) => daysAgo(Math.min(89, back + n), 11);
+    const monthly = [
+      { direction: "OUT", category: "Rent", amount: 9000, mode: "Bank", date: at(2), paidTo: "Shop landlord" },
+      { direction: "OUT", category: "Salaries", amount: 8000, mode: "Bank", date: at(1), paidTo: "Counter and godown staff" },
+      { direction: "OUT", category: "Electricity", amount: 1200 + back * 10, mode: "UPI", date: at(6), paidTo: "Electricity board" },
+      { direction: "OUT", category: "Packing material", amount: 900, mode: "Cash", date: at(9), paidTo: "Poly bags and tape" },
+      { direction: "OUT", category: "Transport and freight", amount: 700 + back * 5, mode: "Cash", date: at(12), paidTo: "Local tempo" },
+      { direction: "OUT", category: "Marketplace fees", amount: 2600 + back * 10, mode: "Bank", date: at(4), paidTo: "Amazon, Flipkart and Meesho commission" },
+      { direction: "IN", category: "Marketplace payout", amount: 12000 - back * 50, mode: "Bank", date: at(4), paidTo: "Marketplace settlements" },
+      { direction: "OUT", category: "Owner drawings", amount: 5000, mode: "Bank", date: at(14) },
+    ] as const;
+    for (const e of monthly) if (back + 1 < 90) await prisma.cashEntry.create({ data: { ...e, userId: owner.id } });
+  }
+  await prisma.cashEntry.create({ data: { direction: "OUT", category: "Shop upkeep", amount: 2500, mode: "Cash", date: daysAgo(21, 16), paidTo: "Tube lights and fan repair", userId: owner.id } });
+  await prisma.cashEntry.create({ data: { direction: "IN", category: "Other income", amount: 1200, mode: "Cash", date: daysAgo(17, 17), notes: "Sold empty cartons", userId: owner.id } });
 
   const counts = {
     articles: await prisma.article.count(), invoices: await prisma.invoice.count(), orders: await prisma.channelOrder.count(),
