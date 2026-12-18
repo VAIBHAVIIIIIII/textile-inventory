@@ -308,7 +308,7 @@ export function ClothStory() {
         {/* Words for each scene */}
         <div className="pointer-events-none absolute inset-0 mx-auto max-w-[1240px] px-5 sm:px-8">
           {/* 1. Hero */}
-          <div ref={reg(0)} data-first-scene className="story-scene top-[13%] max-w-[620px] sm:top-[18%]">
+          <div ref={reg(0)} data-first-scene className="story-scene top-[13%] max-w-[620px] sm:top-[18%] right-5 sm:right-auto">
             <Tag>Stock, billing and money for cloth shops</Tag>
             <h1 className={`mt-5 text-[2.6rem] leading-[1] sm:text-[4.05rem] ${h}`}>
               Every roll counted.<br /><span className="text-white/55">Every rupee traced.</span>
@@ -338,7 +338,7 @@ export function ClothStory() {
           </div>
 
           {/* 2. Cloth in */}
-          <div ref={reg(1)} className="story-scene top-[12%] max-w-[420px] sm:top-[18%]">
+          <div ref={reg(1)} className="story-scene top-[12%] max-w-[420px] sm:top-[18%] right-5 sm:right-auto">
             <Tag n="01">The problem</Tag>
             <h2 className={`mt-5 text-[3.2rem] leading-none sm:text-[5.4rem] ${h}`}>Cloth in.</h2>
             <p className="mt-6 text-[15px] leading-relaxed text-white/55 sm:text-base">Mills send PDF invoices, Excel packing lists and handwritten chits. None of it is stock yet, so someone types it in.</p>

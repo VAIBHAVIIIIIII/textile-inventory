@@ -20,7 +20,7 @@ export function Stat({ label: l, value, hint, tone = "default", href }: {
   const body = (
     <div className="card card-pad h-full transition hover:-translate-y-0.5 hover:border-brand-200">
       <div className="text-xs font-bold text-slate-500">{l}</div>
-      <div className={`mt-1 font-display text-[1.7rem] leading-tight font-bold tabular-nums ${toneCls}`}>{value}</div>
+      <div className={`mt-1 font-display text-[1.3rem] leading-tight sm:text-[1.7rem] font-bold tabular-nums ${toneCls}`}>{value}</div>
       {hint && <div className="mt-1 text-xs text-slate-500">{hint}</div>}
     </div>
   );
@@ -77,7 +77,7 @@ export function Card({ title, actions, children, className = "", pad = true }: {
   title?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode; className?: string; pad?: boolean;
 }) {
   return (
-    <section className={`card ${className}`}>
+    <section className={`card min-w-0 ${className}`}>
       {(title || actions) && (
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
           {title && <h2>{title}</h2>}
@@ -90,7 +90,7 @@ export function Card({ title, actions, children, className = "", pad = true }: {
 }
 
 export function TableWrap({ children }: { children: React.ReactNode }) {
-  return <div className="overflow-x-auto">{children}</div>;
+  return <div className="max-w-full overflow-x-auto">{children}</div>;
 }
 
 /** Simple horizontal bar for small charts in tables. */
