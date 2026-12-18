@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { silkRenderer } from "./silk";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
  * The welcome page's scroll story. One strip of silk, printed with a mill's packing list, flows
@@ -9,8 +10,8 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
  *
  * Motion: scroll position is smoothed every frame (an eased follow, not a jump), and every
  * transform is written straight to the DOM from one animation loop, so nothing waits on React.
- * Each scene holds for its first 60% and glides into the next over the last 40%; the cloth itself
- * never stops flowing, because its print and the rollers move with scroll and a slow idle drift.
+ * Each scene holds, then glides into the next; receipt ink is part of the silk surface.
+ * A separate ambient drift can be paused without disabling scroll navigation.
  */
 
 type Roll = { roll: string; design: string; lot: string; meters: number; grade: string; rack: string };
@@ -38,7 +39,6 @@ const BILLS: { bill: string; rolls: Roll[] }[] = [
 ];
 const ALL = BILLS.flatMap((b) => b.rolls.map((r) => ({ ...r, bill: b.bill })));
 const TOTAL_M = ALL.reduce((s, r) => s + r.meters, 0);
-const ORDER = new Map(ALL.map((r, n) => [r.roll, n]));
 
 const LEDGER = [
   { who: "Wholesale order", when: "18 Dec, 1:02 PM", tag: "SALE", c: "#34d399", v: 24600 },
@@ -65,12 +65,12 @@ type Pose = { x: number; y: number; r: number; s: number; o: number; roll: numbe
 const P = (x: number, y: number, r: number, s: number, extra: Partial<Pose> = {}): Pose => ({ x, y, r, s, o: 1, roll: 0, scan: 0, hub: 0, ...extra });
 // Where the cloth sits in each scene: x and y as fractions of the stage from its centre, degrees, scale.
 const DESK: Pose[] = [
-  P(0.22, -0.06, 0, 0.95, { roll: 1 }),
+  P(0.24, -0.06, 0, 0.98, { roll: 1 }),
   P(0.18, 0, -28, 1.18),
   P(-0.19, 0.02, 0, 1, { scan: 1 }),
   P(0.3, -0.44, 5, 0.6),
   P(0.12, -0.27, 0, 0.62, { hub: 1 }),
-  P(-0.2, 0.02, 0, 0.95, { roll: 1 }),
+  P(-0.2, 0.02, 0, 0.91, { roll: 1 }),
 ];
 // Narrow laptops and tablets: the text column takes more of the width, so the cloth sits further out and smaller.
 const TABLET: Pose[] = [
@@ -82,7 +82,7 @@ const TABLET: Pose[] = [
   P(-0.26, 0.02, 0, 0.8, { roll: 1 }),
 ];
 const PHONE: Pose[] = [
-  P(0.16, 0.28, 0, 0.55, { roll: 1 }),
+  P(0, 0.32, 0, 0.48, { roll: 1 }),
   P(0.1, 0.26, -24, 0.68),
   P(0, 0.3, 0, 0.55, { scan: 1 }),
   P(0.34, -0.5, 5, 0.4, { o: 0 }),
@@ -93,9 +93,7 @@ const N = DESK.length;
 const BG = ["#0b0d0e", "#0d0c0f", "#0a0e0d", "#0b0d0e", "#0d0d0b", "#0b0d0e"];
 // Where the soft green light sits in each scene, as % of the stage.
 const GLOW: [number, number][] = [[64, 46], [70, 52], [28, 52], [72, 34], [60, 48], [30, 50]];
-const CLOTH_W = 250, CLOTH_H = 560, PRINT_H = 1600;
-// The sheen stripes run at 160°, 520px apart, so they repeat every 520 / cos(20°) px down the strip.
-const SHEEN_REPEAT = 520 / Math.cos((20 * Math.PI) / 180);
+const CLOTH_W = 250, CLOTH_H = 560;
 
 const clamp = (n: number, a = 0, b = 1) => Math.min(b, Math.max(a, n));
 const easeIO = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -118,14 +116,13 @@ export function ClothStory() {
   const root = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
-  const print = useRef<HTMLDivElement>(null);
-  const rollers = useRef<HTMLDivElement>(null);
-  const stripes = useRef<HTMLSpanElement[]>([]);
+  const cloth = useRef<HTMLCanvasElement>(null);
+  const [paused, setPaused] = useState(false);
+  const pause = useRef(false);
   const scanner = useRef<HTMLDivElement>(null);
   const hubLayer = useRef<HTMLDivElement>(null);
   const bgs = useRef<HTMLDivElement[]>([]);
   const glow = useRef<HTMLDivElement>(null);
-  const sheen = useRef<HTMLDivElement>(null);
   const dots = useRef<HTMLSpanElement[]>([]);
   const bar = useRef<HTMLDivElement>(null);
   const scenes = useRef<HTMLElement[][]>(Array.from({ length: N }, () => []));
@@ -140,9 +137,10 @@ export function ClothStory() {
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     let reduce = mq.matches;
+    const draw = cloth.current ? silkRenderer(cloth.current, BILLS) : null;
     let W = 1200, H = 800;
     let target = 0, cur = -1, idle = 0, before = performance.now();
-    let raf = 0, visible = true;
+    let raf = 0, visible = true, lastDraw = -Infinity;
 
     const measure = () => {
       const el = root.current;
@@ -168,12 +166,8 @@ export function ClothStory() {
         wrap.current.style.transform = `translate3d(${cx - CLOTH_W / 2}px, ${cy - CLOTH_H / 2}px, 0) rotate(${pose.r}deg) scale(${pose.s})`;
         wrap.current.style.opacity = String(pose.o);
       }
-      const flow = reduce ? 0 : p * 2600 + idle;
-      if (print.current) print.current.style.transform = `translate3d(0, ${-(flow % PRINT_H)}px, 0)`;
-      // The silk's shine slides a little slower than the print, the way light moves on a sheen.
-      if (sheen.current) sheen.current.style.transform = `translate3d(0, ${-((flow * 0.42) % SHEEN_REPEAT)}px, 0)`;
-      for (const s of stripes.current) if (s) s.style.transform = `translate3d(0, ${-((flow * 0.55) % 12)}px, 0)`;
-      if (rollers.current) rollers.current.style.opacity = String(pose.roll);
+      // Angle, weave, ink and spindles change together across the scroll scenes.
+      draw?.(pose.roll, 32 - (reduce ? 0 : p * 1900 + idle), reduce ? 0 : idle / 20);
       if (scanner.current) scanner.current.style.opacity = String(pose.scan);
 
       // The hub hangs from the bottom edge of the cloth, wherever that is.
@@ -200,6 +194,7 @@ export function ClothStory() {
           el.style.opacity = String(o);
           el.style.transform = `translate3d(0, ${reduce ? 0 : y}px, 0)`;
           el.style.visibility = o < 0.01 ? "hidden" : "visible";
+          el.inert = o < 0.5;
           el.setAttribute("aria-hidden", o < 0.5 ? "true" : "false");
         }
       });
@@ -230,9 +225,9 @@ export function ClothStory() {
         cur += (target - cur) * (1 - Math.exp(-dt * 7.5));
         if (Math.abs(target - cur) < 0.00004) cur = target;
       }
-      if (!reduce) idle += dt * 14;
-      apply(cur);
-      if (visible) raf = requestAnimationFrame(frame);
+      if (!reduce && !pause.current) idle += dt * 34;
+      if (now - lastDraw >= 30 || reduce || (pause.current && cur === target)) { apply(cur); lastDraw = now; }
+      if (visible && (!reduce && (!pause.current || cur !== target))) raf = requestAnimationFrame(frame);
     };
     const start = () => { if (!raf) { before = performance.now(); raf = requestAnimationFrame(frame); } };
 
@@ -240,13 +235,18 @@ export function ClothStory() {
     if (root.current) io.observe(root.current);
     const onResize = () => { size(); start(); };
     const onMotion = () => { reduce = mq.matches; start(); };
+    const onScroll = () => { if (visible) start(); };
     size();
     start();
     window.addEventListener("resize", onResize);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("rollcall-silk-motion", onScroll);
     mq.addEventListener("change", onMotion);
     return () => {
       io.disconnect();
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("rollcall-silk-motion", onScroll);
       mq.removeEventListener("change", onMotion);
       cancelAnimationFrame(raf);
     };
@@ -298,28 +298,20 @@ export function ClothStory() {
 
         {/* The silk strip, its rollers and the reader */}
         <div ref={wrap} className="story-cloth-wrap" aria-hidden>
-          <div className="silk">
-            <div ref={print} className="story-print"><Print read={read} /></div>
-            <div className="silk-folds" />
-            <div ref={sheen} className="silk-sheen" />
-          </div>
+          <canvas ref={cloth} className="silk-stage" data-silk-receipt />
           <div ref={scanner} className="scanner" style={{ opacity: 0 }}>
             <div className="scanner-beam" />
             <div className="scanner-body"><i /><b /><b /><b /></div>
-          </div>
-          <div ref={rollers} className="absolute inset-0" style={{ opacity: 0 }}>
-            <Roller top stripe={(el) => { if (el) stripes.current[0] = el; }} />
-            <Roller green stripe={(el) => { if (el) stripes.current[1] = el; }} />
           </div>
         </div>
 
         {/* Words for each scene */}
         <div className="pointer-events-none absolute inset-0 mx-auto max-w-[1240px] px-5 sm:px-8">
           {/* 1. Hero */}
-          <div ref={reg(0)} className="story-scene top-[13%] max-w-[620px] sm:top-[18%]">
+          <div ref={reg(0)} data-first-scene className="story-scene top-[13%] max-w-[620px] sm:top-[18%]">
             <Tag>Stock, billing and money for cloth shops</Tag>
-            <h1 className={`mt-5 text-[2.6rem] leading-[1] sm:text-[4.6rem] ${h}`}>
-              Every roll counted,<br /><span className="text-white/40">the day it lands.</span>
+            <h1 className={`mt-5 text-[2.6rem] leading-[1] sm:text-[4.05rem] ${h}`}>
+              Every roll counted.<br /><span className="text-white/55">Every rupee traced.</span>
             </h1>
             <p className="mt-6 max-w-[430px] text-[15px] leading-relaxed text-white/60 sm:text-base">RollCall reads each mill packing list roll by roll, puts it on its rack, and follows every meter through sales, marketplaces and the month&apos;s accounts.</p>
             <div className="pointer-events-auto mt-7 flex flex-wrap gap-3">
@@ -327,9 +319,9 @@ export function ClothStory() {
               <a href="#features" className="story-btn">See features</a>
             </div>
           </div>
-          <div ref={reg(0)} className="story-scene bottom-[6%] hidden items-end gap-12 xl:flex">
+          <div ref={reg(0)} data-first-scene className="story-scene bottom-[6%] hidden items-end gap-12 xl:flex">
             <div className="story-card w-[300px]">
-              <div className="flex justify-between font-mono text-[10px] tracking-[0.14em] text-white/45"><span>DECEMBER, LIVE</span><span>{ALL.length} ROLLS IN</span></div>
+              <div className="flex justify-between font-mono text-[10px] tracking-[0.14em] text-white/45"><span>DECEMBER · SAMPLE</span><span>{ALL.length} ROLLS IN</span></div>
               <div className={`mt-2 text-[2.1rem] leading-none ${h}`}>₹1,09,170</div>
               <div className="mt-3 flex h-1 gap-1">
                 <span className="rounded-full bg-[#34d399]" style={{ width: "46%" }} />
@@ -356,7 +348,7 @@ export function ClothStory() {
           <div ref={reg(2)} className="story-scene top-[7%] right-5 left-5 sm:top-[13%] sm:left-auto sm:right-8 sm:w-[46%]">
             <Tag n="02">Reading</Tag>
             <h2 className={`mt-5 text-[2.2rem] leading-[1.02] sm:text-[3.5rem] ${h}`}>
-              Reads every roll,<br /><span className="text-white/40">not only the total.</span>
+              Reads every roll,<br /><span className="text-white/55">not only the total.</span>
             </h2>
             <div className="story-card mt-6 hidden p-0 sm:block">
               <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-2.5">
@@ -385,7 +377,7 @@ export function ClothStory() {
           <div ref={reg(3)} className="story-scene top-[7%] max-w-[440px] sm:top-[15%]">
             <Tag n="03">The books</Tag>
             <h2 className={`mt-5 text-[2.2rem] leading-[1.02] sm:text-[3.5rem] ${h}`}>
-              Close the month<br /><span className="text-white/40">in minutes.</span>
+              Close the month<br /><span className="text-white/55">in minutes.</span>
             </h2>
             <p className="mt-5 hidden text-base leading-relaxed text-white/55 sm:block">Every sale, mill bill, payout and expense lands in the cash book with its type, ready for profit and loss, or a CSV for your accountant.</p>
           </div>
@@ -412,7 +404,7 @@ export function ClothStory() {
                 })}
               </div>
               <div className="flex items-end justify-between px-5 py-3.5">
-                <span className="font-mono text-[10px] tracking-[0.12em] text-white/40">IN {inr(L_IN * v.money)} · OUT {inr(L_OUT * v.money)}</span>
+                <span className="font-mono text-[10px] tracking-[0.12em] text-white/55">IN {inr(L_IN * v.money)} · OUT {inr(L_OUT * v.money)}</span>
                 <span className={`text-[1.7rem] leading-none tabular-nums ${h}`}>{inr((L_IN - L_OUT) * v.money)}</span>
               </div>
             </div>
@@ -422,7 +414,7 @@ export function ClothStory() {
           <div ref={reg(4)} className="story-scene top-[8%] max-w-[420px] sm:top-[16%]">
             <Tag n="04">Integrations</Tag>
             <h2 className={`mt-5 text-[2.2rem] leading-[1.02] sm:text-[3.5rem] ${h}`}>
-              Syncs with the places<br /><span className="text-white/40">you already sell.</span>
+              Syncs with the places<br /><span className="text-white/55">you already sell.</span>
             </h2>
             <p className="mt-5 hidden text-base leading-relaxed text-white/55 sm:block">Orders and returns from Amazon, Flipkart and Meesho take meters off the same racks. Queries are tied to the cloth sold, and every report goes out as a CSV.</p>
           </div>
@@ -431,7 +423,7 @@ export function ClothStory() {
           <div ref={reg(5)} className="story-scene top-[12%] right-5 left-5 sm:top-[24%] sm:left-auto sm:right-8 sm:w-[52%] sm:text-right">
             <Tag n="05" right>Get started</Tag>
             <h2 className={`mt-5 text-[2.4rem] leading-[1.02] sm:text-[4rem] ${h}`}>
-              Start counting<br /><span className="text-white/40">in five minutes.</span>
+              Start counting<br /><span className="text-white/55">in five minutes.</span>
             </h2>
             <p className="mt-5 text-[15px] leading-relaxed text-white/55 sm:ml-auto sm:max-w-md sm:text-base">Upload one packing list or type one bill. The demo already holds two months of sample stock, sales and money.</p>
             <div className="pointer-events-auto mt-7 flex flex-wrap gap-3 sm:justify-end">
@@ -441,6 +433,11 @@ export function ClothStory() {
           </div>
         </div>
 
+        <button type="button" className="silk-motion" aria-pressed={paused} onClick={() => {
+          pause.current = !pause.current;
+          setPaused(pause.current);
+          window.dispatchEvent(new Event("rollcall-silk-motion"));
+        }}>{paused ? "Resume silk" : "Pause silk"}</button>
         {/* Scene ticks and progress */}
         <div className="story-ticks" aria-hidden>
           {Array.from({ length: N }, (_, n) => <span key={n} ref={(el) => { if (el) dots.current[n] = el; }} data-on={n === 0 ? "1" : "0"} />)}
@@ -449,56 +446,6 @@ export function ClothStory() {
         <span className="sr-only">Sample data: {ALL.length} rolls, {TOTAL_M} m on two bills.</span>
       </div>
     </section>
-  );
-}
-
-/** Three identical copies of the printed packing list, so the print can loop without a seam. */
-const Print = memo(function Print({ read }: { read: number }) {
-  return (
-    <>
-      {[0, 1, 2].map((copy) => (
-        <div key={copy} className="overflow-hidden px-7 pt-6" style={{ height: PRINT_H }}>
-          {BILLS.map((bill) => {
-            const done = bill.rolls.every((r) => (ORDER.get(r.roll) ?? 99) < read);
-            return (
-              <div key={bill.bill} className="mb-6">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <div className="text-[12.5px] font-bold tracking-[0.08em]">SAMPLE WEAVING MILLS</div>
-                    <div className="text-[9.5px] opacity-60">Packing list · {bill.bill}</div>
-                  </div>
-                  <span className="silk-tag" style={{ opacity: done ? 1 : 0.35 }}>{done ? "CHECKED" : "READING"}</span>
-                </div>
-                <div className="mt-2 grid grid-cols-[1.3fr_1fr_0.7fr_0.4fr] border-y border-dashed border-current/30 py-0.5 text-[9px] opacity-60">
-                  <span>Roll</span><span>Design</span><span className="text-right">Meters</span><span className="text-right">Gr.</span>
-                </div>
-                {bill.rolls.map((r) => (
-                  <div key={r.roll} className={`grid grid-cols-[1.3fr_1fr_0.7fr_0.4fr] py-[4.5px] text-[10.5px] transition-colors duration-300 ${(ORDER.get(r.roll) ?? 99) < read ? "story-read" : ""}`}>
-                    <span>{r.roll}</span><span>{r.design}</span><span className="text-right">{r.meters.toFixed(2)}</span><span className="text-right">{r.grade}</span>
-                  </div>
-                ))}
-                <div className="mt-1 flex justify-between border-t border-current/40 pt-1 text-[11px] font-bold">
-                  <span>Total · {bill.rolls.length} rolls</span><span>{bill.rolls.reduce((s, r) => s + r.meters, 0).toFixed(2)} m</span>
-                </div>
-                <div className="mt-1 text-[9px] tracking-[0.12em] text-[#0f766e]" style={{ opacity: done ? 1 : 0, transition: "opacity .35s ease-out" }}>MATCHED · RACK {bill.rolls[0].rack}</div>
-                <div className="silk-code mt-2" />
-              </div>
-            );
-          })}
-          <div className="py-3 text-center text-[10px] tracking-[0.3em] opacity-40">· · · · · ·</div>
-        </div>
-      ))}
-    </>
-  );
-});
-
-function Roller({ top, green, stripe }: { top?: boolean; green?: boolean; stripe: (el: HTMLSpanElement | null) => void }) {
-  return (
-    <div className={`roller ${top ? "roller-top" : "roller-bottom"} ${green ? "roller-green" : ""}`}>
-      <div className="roller-body"><span ref={stripe} className="roller-stripes" /></div>
-      <span className="roller-cap roller-cap-l" />
-      <span className="roller-cap roller-cap-r" />
-    </div>
   );
 }
 
