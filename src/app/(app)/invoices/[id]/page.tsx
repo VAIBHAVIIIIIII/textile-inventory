@@ -40,7 +40,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
       </div>
       <div className="no-print"><Alert notice={sp.notice} /></div>
 
-      <article className="print-area card mx-auto max-w-4xl p-6 sm:p-10">
+      <article className="print-area receipt-card card mx-auto max-w-4xl p-6 sm:p-10">
         <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
           <div>
             <div className="text-2xl font-bold text-slate-900">{from.name}</div>
@@ -79,6 +79,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
           </section>
         )}
 
+        <div className="receipt-table">
         <table className="tbl">
           <thead>
             <tr><th>#</th><th>Article</th><th>HSN</th><th className="num">Meters</th><th className="num">Rate / m</th><th className="num">GST %</th><th className="num">Taxable value</th></tr>
@@ -103,6 +104,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             <tr><td /><td className="font-medium">Total meters</td><td /><td className="num font-medium">{fmtNum(totalMeters)}</td><td colSpan={3} /></tr>
           </tfoot>
         </table>
+        </div>
 
         <section className="mt-6 grid gap-6 sm:grid-cols-2">
           <div className="text-sm">

@@ -64,6 +64,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   return (
     <>
+      <section className="dashboard-banner mb-5">
+      <p className="dashboard-kicker">The workshop / Overview</p>
       <PageHeader
         title={`Good ${new Date(Date.now() + 330 * 60000).getUTCHours() < 12 ? "morning" : "day"}, ${user.name.split(" ")[0]}`}
         subtitle="Stock, sales and online orders at a glance"
@@ -73,6 +75,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <Link href="/channels/import" className="btn">Import report</Link>
         </>}
       />
+      </section>
       {sp.denied && <Alert error="That page is for the owner's login only." />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
@@ -114,12 +117,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Card title="Sales by channel this month" className="lg:col-span-2">
           <div className="space-y-3">
             {chRows.map((c) => (
-              <div key={c.code} className="grid grid-cols-[150px_1fr_auto] items-center gap-3 text-sm sm:grid-cols-[200px_1fr_auto]">
+              <div key={c.code} className="grid grid-cols-[minmax(0,1fr)_minmax(20px,.7fr)_auto] items-center gap-3 text-sm sm:grid-cols-[200px_1fr_auto]">
                 <div>{c.code === "SHOP" ? <span className="font-medium">{c.name}</span> : <ChannelBadge code={c.code} name={c.name} />}</div>
                 <Bar value={owner ? c.amount : c.meters} max={maxCh} />
-                <div className="w-40 text-right tabular-nums">
+                <div className="min-w-0 text-right tabular-nums sm:w-40">
                   {owner && <span className="font-semibold">{fmtINR0(c.amount)}</span>}
-                  <span className="ml-2 text-xs text-slate-500">{fmtM(c.meters)} · {c.orders.size} {c.code === "SHOP" ? "bills" : "orders"}</span>
+                  <span className="block text-xs text-slate-500 sm:ml-2 sm:inline">{fmtM(c.meters)} · {c.orders.size} {c.code === "SHOP" ? "bills" : "orders"}</span>
                 </div>
               </div>
             ))}

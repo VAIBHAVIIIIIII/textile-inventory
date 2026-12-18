@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
 @theme {
-  /* Indigo (neel) for actions, marigold for money out and highlights, rani pink and peacock as extra dye colours. */
-  --color-brand-50: #eff0ff;
-  --color-brand-100: #e0e2ff;
-  --color-brand-200: #c5c8ff;
-  --color-brand-300: #a3a6fb;
-  --color-brand-500: #5a55e0;
-  --color-brand-600: #4842cc;
-  --color-brand-700: #3933a8;
-  --color-brand-900: #221d66;
+  /* Workshop palette: bottle green, warm linen and distinct finance status colors. */
+  --color-brand-50: #eaf3ed;
+  --color-brand-100: #d9ebe0;
+  --color-brand-200: #bad7c5;
+  --color-brand-300: #8dbca3;
+  --color-brand-500: #307b60;
+  --color-brand-600: #22624b;
+  --color-brand-700: #18523d;
+  --color-brand-900: #153d31;
   --color-accent-50: #fff7e3;
   --color-accent-100: #ffecbd;
   --color-accent-400: #f7b733;
@@ -20,12 +20,12 @@
   --color-peacock-50: #e7f8f5;
   --color-peacock-500: #11a38c;
   --color-peacock-700: #0b7466;
-  --font-sans: "Nunito", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Baloo 2", "Nunito", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
-  body { @apply bg-[#f7f7fc] text-slate-800 antialiased; }
+  body { @apply bg-[#f7f5ef] text-slate-800 antialiased; }
   h1 { @apply font-display text-2xl leading-tight font-bold text-slate-900 sm:text-[1.75rem]; }
   h2 { @apply font-display text-lg leading-tight font-semibold text-slate-900; }
 }
@@ -33,7 +33,7 @@
 @layer components {
   .card { @apply rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(34,29,102,0.04),0_6px_20px_-12px_rgba(34,29,102,0.18)]; }
   .card-pad { @apply p-4 sm:p-5; }
-  .btn { @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-brand-200 hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:opacity-50 cursor-pointer; }
+  .btn { @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-brand-200 hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:opacity-50 cursor-pointer; }
   .btn-primary { @apply border-brand-600 bg-brand-600 text-white hover:border-brand-700 hover:bg-brand-700 hover:text-white; }
   .btn-danger { @apply border-rose-600 bg-rose-600 text-white hover:bg-rose-700 hover:text-white; }
   .btn-active { @apply border-brand-300 bg-brand-50 text-brand-700; }
@@ -65,9 +65,9 @@
 /* ---------- Login background (light) ---------- */
 .welcome-light {
   background:
-    radial-gradient(700px 420px at 85% 10%, #ffe6ef, transparent 70%),
-    radial-gradient(800px 500px at 10% 90%, #fff3cf, transparent 70%),
-    #f7f7fc;
+    radial-gradient(700px 520px at 80% 16%, #cfddd2, transparent 75%),
+    radial-gradient(800px 500px at 0% 90%, #ebdbc1, transparent 75%),
+    #f5f2eb;
 }
 
 /* ---------- Welcome page: the silk story (dark) ---------- */
@@ -88,7 +88,8 @@
   -webkit-mask-image: radial-gradient(70% 70% at 55% 50%, #000, transparent);
   mask-image: radial-gradient(70% 70% at 55% 50%, #000, transparent);
 }
-.story-scene { position: absolute; will-change: opacity, transform; }
+.story-scene { position: absolute; visibility: hidden; will-change: opacity, transform; }
+.story-scene[data-first-scene] { visibility: visible; }
 .story-btn {
   display: inline-flex; align-items: center; gap: 6px; border-radius: 10px; padding: 11px 18px;
   font: 500 14px/1 Inter, ui-sans-serif, system-ui, sans-serif; color: #e5e7eb;
@@ -103,62 +104,22 @@
   position: absolute; left: 0; top: 0; width: 250px; height: 560px;
   transform-origin: 125px 280px; will-change: transform, opacity;
 }
-/* Champagne silk: soft folds across the width, a fine weave, a thin gold selvedge, and a moving sheen. */
-.silk {
-  position: absolute; inset: 0; overflow: hidden; border-radius: 3px; color: #2a2620;
-  font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
-  background:
-    linear-gradient(90deg, transparent 7px, rgba(176, 141, 87, 0.65) 7px 8px, transparent 8px calc(100% - 8px), rgba(176, 141, 87, 0.65) calc(100% - 8px) calc(100% - 7px), transparent calc(100% - 7px)),
-    repeating-linear-gradient(0deg, rgba(60, 45, 20, 0.03) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, #f5efe4, #ebe1d0);
-  box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.06);
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent);
-  mask-image: linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent);
+/* The same mapped silk surface carries both the weave and the ink. */
+.silk-stage {
+  position: absolute; width: 720px; height: 775px; max-width: none;
+  left: -235px; top: -108px; pointer-events: none;
+  mask-image: linear-gradient(180deg, transparent, #000 9%, #000 92%, transparent);
 }
-.silk-folds {
-  position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(90deg,
-    rgba(40, 28, 10, 0.22) 0%, rgba(255, 255, 255, 0) 7%, rgba(255, 255, 255, 0.38) 20%, rgba(80, 60, 30, 0.08) 36%,
-    rgba(255, 255, 255, 0.3) 52%, rgba(80, 60, 30, 0.12) 70%, rgba(255, 255, 255, 0.32) 85%, rgba(40, 28, 10, 0.24) 100%);
-  mix-blend-mode: soft-light;
+.silk-motion {
+  position: absolute; z-index: 10; bottom: 1rem; right: 2rem;
+  padding: 8px 12px; border-radius: 6px; border: 1px solid #aee7d049;
+  background: #0b1c18; color: #d9f0e3; font: 12px/1.2 Inter, sans-serif;
+  cursor: pointer;
 }
-.silk-sheen {
-  position: absolute; left: -30%; right: -30%; top: -600px; bottom: -600px; pointer-events: none; will-change: transform;
-  background: repeating-linear-gradient(160deg,
-    transparent 0, transparent 200px, rgba(255, 255, 255, 0.0) 210px, rgba(255, 252, 240, 0.55) 250px,
-    rgba(255, 255, 255, 0.0) 290px, transparent 300px, transparent 520px);
-  mix-blend-mode: screen; opacity: 0.75;
-}
-.silk-tag { border: 1px solid currentColor; border-radius: 4px; padding: 1px 5px; font-size: 8.5px; letter-spacing: 0.1em; transition: opacity 0.35s ease-out; }
-.silk-code { height: 14px; opacity: 0.55; background: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 3px, currentColor 3px 5px, transparent 5px 6px, currentColor 6px 7px, transparent 7px 10px); }
-.story-print { will-change: transform; }
-.story-read { color: #0f766e; }
-
-/* Rollers: brushed metal cylinders, one with an emerald finish, dark end caps around a steel axle. */
-.roller { position: absolute; left: 50%; width: 296px; height: 62px; margin-left: -148px; }
-.roller-top { top: -32px; }
-.roller-bottom { bottom: -32px; }
-.roller-body {
-  position: absolute; inset: 0 14px; overflow: hidden; border-radius: 6px;
-  background: linear-gradient(180deg, #fbfbfc 0%, #d9dcdf 16%, #9aa1a8 46%, #5d646b 72%, #2b3035 100%);
-  box-shadow: 0 26px 40px -18px rgba(0, 0, 0, 0.85);
-}
-.roller-green .roller-body { background: linear-gradient(180deg, #b6f3d8 0%, #4fd1a0 18%, #13a271 48%, #0b6e4d 74%, #053626 100%); }
-.roller-stripes {
-  position: absolute; left: 0; right: 0; top: -24px; bottom: -24px; will-change: transform;
-  background: repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0 1px, transparent 1px 12px);
-}
-.roller-body::after {
-  content: ""; position: absolute; inset: 0;
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.25), transparent 12%, transparent 88%, rgba(0, 0, 0, 0.3));
-}
-.roller-cap {
-  position: absolute; top: 0; width: 30px; height: 62px; border-radius: 50%;
-  background: radial-gradient(circle, #d1d5db 0 3px, #111315 3px 7px, #2a2e33 7px 11px, #16191c 11px);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 10px 20px -10px rgba(0, 0, 0, 0.8);
-}
-.roller-cap-l { left: 0; }
-.roller-cap-r { right: 0; }
+.silk-motion:hover { background: #183b30; }
+.silk-motion:focus-visible { outline: 2px solid #67e8b4; outline-offset: 4px; }
+@media (max-width: 640px) { .silk-motion { right: 1rem; } }
+@media (prefers-reduced-motion: reduce) { .silk-motion { display: none; } }
 
 /* The reader the silk passes under. */
 .scanner { position: absolute; left: -50px; right: -50px; top: 43%; height: 46px; will-change: opacity; }
@@ -221,5 +182,38 @@
 @media (max-width: 640px) { .story-ticks { right: 8px; } }
 @media (prefers-reduced-motion: reduce) {
   .scanner-body i, .hub-box i { animation: none; }
-  .silk-tag, .story-ticks span { transition: none; }
+  .story-ticks span { transition: none; }
+}
+
+/* Operations workspace: darker navigation, linen surfaces and a restrained receipt finish. */
+.workspace-sidebar { background: #112722; color: #e4efe8; border-right: 1px solid #244138; }
+.workspace-user { border-color: #ffffff19; }
+.workspace-sidebar > .workspace-user:last-child { border-top-width: 1px; }
+.nav-kicker { margin: 0 10px 4px; color: #9abcad; font: 600 10px/1.4 Inter,sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+.workspace-link { display: flex; align-items: center; gap: 9px; padding: 5px 10px; min-height: 36px; border-radius: 8px; font-size: 13px; font-weight: 500; }
+.workspace-link:hover { background: #ffffff12; color: white; }
+.workspace-link[aria-current="page"] { background: #2b4d41; color: #fbf0d8; }
+.workspace-link:focus-visible { outline: 2px solid #eacfa1; outline-offset: -2px; }
+.workspace-icon { display: grid; place-items: center; width: 23px; height: 23px; background: #ffffff14; border-radius: 5px; color: #c2dece; flex: none; }
+.workspace-badge { border-radius: 5px; padding: 1px 6px; background: #e8cd9f; color: #302617; font-size: 11px; font-weight: 700; }
+.dashboard-banner {
+  padding: clamp(1rem, 3vw, 2rem); border-radius: 16px;
+  background: radial-gradient(ellipse at 85% 0%, #315a48, transparent 75%), #142e26;
+  color: #f6f1e8;
+}
+.dashboard-banner > div { margin-bottom: 0; }
+.dashboard-banner h1 { color: #fff8e9; font-size: clamp(1.65rem, 3vw, 2.65rem); letter-spacing: -.045em; }
+.dashboard-banner h1 + p { color: #c0d8cc; }
+.dashboard-banner .btn { background: #254a3c; border-color: #567468; color: #f6f1e8; }
+.dashboard-banner .btn:hover { background: #396754; }
+.dashboard-banner .btn-primary { background: #ecd2a7; border-color: #ecd2a7; color: #25382f; }
+.dashboard-banner .btn-primary:hover { background: #ffe7be; }
+.dashboard-kicker { margin-bottom: .55rem; color: #e4cba4; font: 500 10px/1.4 "JetBrains Mono",monospace; letter-spacing: .15em; text-transform: uppercase; }
+.receipt-card {
+  background: linear-gradient(90deg, #c5a16a 0 2px, #fff6e1 2px 5px, transparent 5px calc(100% - 5px), #fff6e1 calc(100% - 5px) calc(100% - 2px), #c5a16a calc(100% - 2px)), #fffdf8;
+}
+.receipt-table { overflow-x: auto; }
+@media print {
+  .receipt-card { background: white; }
+  .receipt-table { overflow: visible; }
 }
