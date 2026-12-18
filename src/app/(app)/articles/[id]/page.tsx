@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RollTable } from "@/components/RollTable";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
@@ -28,10 +29,11 @@ export default async function ArticlePage({ params, searchParams }: {
     },
   });
   if (!article) notFound();
-  const [stock, racks, movements] = await Promise.all([
+  const [stock, racks, movements, rolls] = await Promise.all([
     stockByArticleRack({ articleId: id }),
     prisma.rack.findMany({ orderBy: { rackNo: "asc" } }),
     prisma.stockMovement.findMany({ where: { articleId: id }, orderBy: { at: "desc" }, take: 50, include: { rack: true, user: true } }),
+    prisma.roll.findMany({ where: { articleId: id, status: { in: ["IN_STOCK", "CUT"] } }, include: { rack: true, article: true, supplier: true }, orderBy: [{ lotNo: "asc" }, { rollNo: "asc" }], take: 200 }),
   ]);
   const rackById = new Map(racks.map((r) => [r.id, r]));
   const total = sum(stock, (s) => s.meters);
@@ -45,7 +47,7 @@ export default async function ArticlePage({ params, searchParams }: {
     <>
       <PageHeader
         title={`${article.articleNo} · ${article.name}`}
-        subtitle={<>{article.materialType.name}{article.colour ? ` · ${article.colour}` : ""}{article.widthIn ? ` · ${num(article.widthIn)}″ wide` : ""} · HSN {article.hsnCode} · GST {num(article.gstRate)}%{!article.active && " · hidden"}</>}
+        subtitle={<>{article.materialType.name}{article.blend ? ` (${article.blend})` : ""}{article.supplierCode && article.supplierCode !== article.articleNo ? ` · mill ref ${article.supplierCode}` : ""}{article.colour ? ` · ${article.colour}` : ""}{article.widthIn ? ` · ${num(article.widthIn)}″ wide` : ""} · HSN {article.hsnCode} · GST {num(article.gstRate)}%{!article.active && " · hidden"}</>}
         actions={<>
           <Link href={`/articles/${id}/edit`} className="btn">Edit</Link>
           {user.role === "OWNER" && (
@@ -146,6 +148,10 @@ export default async function ArticlePage({ params, searchParams }: {
           )}
         </Card>
       </div>
+
+      <Card title={`Rolls in stock (${rolls.length})`} pad={false} className="mt-6" actions={<Link href={`/rolls?q=${encodeURIComponent(article.articleNo)}&status=ALL`} className="link text-sm">All rolls</Link>}>
+        <RollTable rolls={rolls} racks={racks} back={back} hide={["article"]} />
+      </Card>
 
       <Card title="Stock movement history" pad={false} className="mt-6">
         <TableWrap>

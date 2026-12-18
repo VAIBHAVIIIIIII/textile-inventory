@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RollTable } from "@/components/RollTable";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { stockByArticleRack } from "@/lib/services/stock";
@@ -13,12 +14,13 @@ export default async function RackPage({ params, searchParams }: { params: Promi
   const sp = await searchParams;
   const rack = await prisma.rack.findUnique({ where: { id } });
   if (!rack) notFound();
-  const [stock, racks, articles, lots, recent] = await Promise.all([
+  const [stock, racks, articles, lots, recent, rolls] = await Promise.all([
     stockByArticleRack({ rackId: id }),
     prisma.rack.findMany({ orderBy: { rackNo: "asc" } }),
     prisma.article.findMany({ include: { materialType: true } }),
     prisma.stockMovement.groupBy({ by: ["articleId", "lotNo"], where: { rackId: id, lotNo: { not: null } }, _sum: { meters: true } }),
     prisma.stockMovement.findMany({ where: { rackId: id }, orderBy: { at: "desc" }, take: 15, include: { article: true } }),
+    prisma.roll.findMany({ where: { rackId: id, status: { in: ["IN_STOCK", "CUT"] } }, include: { rack: true, article: true, supplier: true }, orderBy: [{ articleId: "asc" }, { rollNo: "asc" }], take: 300 }),
   ]);
   const art = new Map(articles.map((a) => [a.id, a]));
   const total = stock.reduce((s, x) => s + num(x.meters), 0);
@@ -82,6 +84,9 @@ export default async function RackPage({ params, searchParams }: { params: Promi
           </Card>
         </div>
       </div>
+      <Card title={`Rolls on this rack (${rolls.length})`} pad={false} className="mt-6">
+        <RollTable rolls={rolls} racks={racks} back={back} hide={["rack"]} />
+      </Card>
       <Card title="Recent activity" pad={false} className="mt-6">
         <TableWrap>
           <table className="tbl">

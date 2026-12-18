@@ -18,6 +18,7 @@ export function LineItemsForm({ mode, articles, racks, parties, stock, shopState
   defaultPartyId?: number;
 }) {
   const [partyId, setPartyId] = useState<number | "">(defaultPartyId ?? "");
+  const [freight, setFreight] = useState("");
   const [lines, setLines] = useState<Line[]>([{ key: 1, articleId: "", rackId: "", meters: "", ratePerM: "", lotNo: "" }]);
   const byId = useMemo(() => new Map(articles.map((a) => [a.id, a])), [articles]);
   const party = parties.find((p) => p.id === partyId);
@@ -55,7 +56,10 @@ export function LineItemsForm({ mode, articles, racks, parties, stock, shopState
     },
     { sub: 0, tax: 0, meters: 0 },
   );
-  const grand = Math.round(totals.sub + totals.tax);
+  const freightN = mode === "purchase" ? parseFloat(freight) || 0 : 0;
+  const maxRate = lines.reduce((m, l) => Math.max(m, l.articleId ? byId.get(l.articleId)?.gstRate ?? 0 : 0), 0);
+  const freightTax = (freightN * maxRate) / 100;
+  const grand = Math.round(totals.sub + totals.tax + freightN + freightTax);
   const payload = JSON.stringify(
     lines.filter((l) => l.articleId && l.rackId && l.meters).map(({ key: _k, ...l }) => l),
   );
@@ -148,8 +152,14 @@ export function LineItemsForm({ mode, articles, racks, parties, stock, shopState
 
       <div className="ml-auto w-full max-w-xs space-y-1 rounded-lg bg-slate-50 p-4 text-sm">
         <Row k="Total meters" v={`${totals.meters.toLocaleString("en-IN")} m`} />
-        <Row k="Taxable value" v={inr(totals.sub)} />
-        {interState ? <Row k="IGST" v={inr(totals.tax)} /> : (<><Row k="CGST" v={inr(totals.tax / 2)} /><Row k="SGST" v={inr(totals.tax / 2)} /></>)}
+        {mode === "purchase" && (
+          <label className="flex items-center justify-between gap-2 text-slate-600">
+            <span>Freight / insurance</span>
+            <input name="freight" className="input w-28 py-1 text-right" inputMode="decimal" placeholder="0" value={freight} onChange={(e) => setFreight(e.target.value)} />
+          </label>
+        )}
+        <Row k="Taxable value" v={inr(totals.sub + freightN)} />
+        {interState ? <Row k="IGST" v={inr(totals.tax + freightTax)} /> : (<><Row k="CGST" v={inr((totals.tax + freightTax) / 2)} /><Row k="SGST" v={inr((totals.tax + freightTax) / 2)} /></>)}
         <div className="border-t border-slate-200 pt-1"><Row k="Total (rounded)" v={inr(grand)} bold /></div>
       </div>
     </div>

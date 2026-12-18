@@ -37,6 +37,7 @@ const TONES: Record<string, string> = {
   OWNER: "bg-brand-50 text-brand-700", STAFF: "bg-slate-100 text-slate-600",
   CUSTOMER: "bg-emerald-50 text-emerald-700", SUPPLIER: "bg-sky-50 text-sky-700", BOTH: "bg-violet-50 text-violet-700",
   COURIER_RTO: "bg-slate-100 text-slate-600",
+  IN_STOCK: "bg-emerald-50 text-emerald-700", CUT: "bg-amber-50 text-amber-700", FINISHED: "bg-slate-100 text-slate-500",
 };
 
 export function Badge({ value, text }: { value: string; text?: string }) {

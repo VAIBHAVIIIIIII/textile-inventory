@@ -23,7 +23,21 @@ export async function BillForm({ mode, defaultPartyId }: { mode: "sale" | "purch
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Date"><input type="date" name="date" defaultValue={toInputDate(new Date())} className="input" /></Field>
         {mode === "purchase" && <Field label="Supplier's bill no.*"><input name="supplierInvoiceNo" required className="input" /></Field>}
+        {mode === "purchase" && <Field label="PO / order no."><input name="poNo" className="input" /></Field>}
       </div>
+      {mode === "purchase" && (
+        <details className="rounded-lg border border-slate-200 p-3">
+          <summary className="cursor-pointer text-sm font-medium text-slate-700">Transport and packing (optional)</summary>
+          <div className="mt-3 grid gap-4 sm:grid-cols-4">
+            <Field label="Transporter"><input name="transporter" className="input" /></Field>
+            <Field label="LR no."><input name="lrNo" className="input" /></Field>
+            <Field label="E-way bill no."><input name="ewayBillNo" className="input" /></Field>
+            <Field label="Packages / rolls"><input name="packages" inputMode="numeric" className="input" /></Field>
+            <Field label="Net weight (kg)"><input name="netWtKg" inputMode="decimal" className="input" /></Field>
+            <Field label="Gross weight (kg)"><input name="grossWtKg" inputMode="decimal" className="input" /></Field>
+          </div>
+        </details>
+      )}
       <LineItemsForm
         mode={mode}
         articles={articles.map((a) => ({

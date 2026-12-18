@@ -28,7 +28,7 @@ export async function saveArticle(form: FormData) {
       widthIn: str(form, "widthIn") ? d(str(form, "widthIn")) : null, ratePerM: d(str(form, "ratePerM")),
       purchaseRatePerM: str(form, "purchaseRatePerM") ? d(str(form, "purchaseRatePerM")) : null,
       hsnCode: str(form, "hsnCode") || "5208", gstRate: d(str(form, "gstRate") || "5"), minStockM: d(str(form, "minStockM") || "0"),
-      notes: optStr(form, "notes"),
+      notes: optStr(form, "notes"), supplierCode: optStr(form, "supplierCode")?.toUpperCase() ?? null, blend: optStr(form, "blend"),
     };
     if (id) await prisma.article.update({ where: { id }, data });
     else {

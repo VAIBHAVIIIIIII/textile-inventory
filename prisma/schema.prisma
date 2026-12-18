@@ -91,6 +91,12 @@ enum QueryCategory {
   OTHER
 }
 
+enum RollStatus {
+  IN_STOCK // full roll, untouched
+  CUT // some meters cut from it
+  FINISHED // used up or sold whole
+}
+
 enum QueryStatus {
   OPEN
   WAITING
@@ -120,25 +126,30 @@ model MaterialType {
 }
 
 model Article {
-  id               Int              @id @default(autoincrement())
-  articleNo        String           @unique
+  id               Int             @id @default(autoincrement())
+  articleNo        String          @unique
   name             String
   materialTypeId   Int
-  materialType     MaterialType     @relation(fields: [materialTypeId], references: [id])
-  widthIn          Decimal?         @db.Decimal(6, 2)
+  materialType     MaterialType    @relation(fields: [materialTypeId], references: [id])
+  widthIn          Decimal?        @db.Decimal(6, 2)
   colour           String?
-  ratePerM         Decimal          @db.Decimal(10, 2)
-  purchaseRatePerM Decimal?         @db.Decimal(10, 2)
-  hsnCode          String           @default("5208")
-  gstRate          Decimal          @default(5) @db.Decimal(5, 2)
-  minStockM        Decimal          @default(0) @db.Decimal(12, 2)
+  supplierCode     String? // the mill's design ref / material no., e.g. Y3010306-04
+  blend            String? // fibre content, e.g. Cotton 70% Tencel 30%
+  ratePerM         Decimal         @db.Decimal(10, 2)
+  purchaseRatePerM Decimal?        @db.Decimal(10, 2)
+  hsnCode          String          @default("5208")
+  gstRate          Decimal         @default(5) @db.Decimal(5, 2)
+  minStockM        Decimal         @default(0) @db.Decimal(12, 2)
   notes            String?
-  active           Boolean          @default(true)
-  createdAt        DateTime         @default(now())
+  active           Boolean         @default(true)
+  createdAt        DateTime        @default(now())
   movements        StockMovement[]
   invoiceLines     InvoiceLine[]
   channelSkus      ChannelSku[]
   queries          Query[]
+  rolls            Roll[]
+
+  @@index([supplierCode])
 }
 
 model Rack {
@@ -151,6 +162,7 @@ model Rack {
   skus         ChannelSku[]
   returns      Return[]
   channels     Channel[]
+  rolls        Roll[]
 }
 
 model StockMovement {
@@ -187,28 +199,38 @@ model Party {
   createdAt      DateTime  @default(now())
   invoices       Invoice[]
   payments       Payment[]
+  rolls          Roll[]
 }
 
 model Invoice {
-  id                Int           @id @default(autoincrement())
-  invoiceNo         String
-  kind              InvoiceKind
-  partyId           Int
-  party             Party         @relation(fields: [partyId], references: [id])
-  date              DateTime      @default(now())
-  placeOfSupply     String?
-  subtotal          Decimal       @db.Decimal(12, 2)
-  cgst              Decimal       @default(0) @db.Decimal(12, 2)
-  sgst              Decimal       @default(0) @db.Decimal(12, 2)
-  igst              Decimal       @default(0) @db.Decimal(12, 2)
-  roundOff          Decimal       @default(0) @db.Decimal(6, 2)
-  total             Decimal       @db.Decimal(12, 2)
-  notes             String?
-  createdAt         DateTime      @default(now())
-  userId            Int?
-  user              User?         @relation(fields: [userId], references: [id])
-  lines             InvoiceLine[]
-  payments          Payment[]
+  id            Int           @id @default(autoincrement())
+  invoiceNo     String
+  kind          InvoiceKind
+  partyId       Int
+  party         Party         @relation(fields: [partyId], references: [id])
+  date          DateTime      @default(now())
+  placeOfSupply String?
+  poNo          String? // our purchase order / the mill's sales order no.
+  transporter   String?
+  lrNo          String? // lorry receipt
+  ewayBillNo    String?
+  packages      Int? // rolls / bales received
+  netWtKg       Decimal?      @db.Decimal(10, 2)
+  grossWtKg     Decimal?      @db.Decimal(10, 2)
+  freight       Decimal       @default(0) @db.Decimal(12, 2) // freight + insurance, taxable
+  subtotal      Decimal       @db.Decimal(12, 2)
+  cgst          Decimal       @default(0) @db.Decimal(12, 2)
+  sgst          Decimal       @default(0) @db.Decimal(12, 2)
+  igst          Decimal       @default(0) @db.Decimal(12, 2)
+  roundOff      Decimal       @default(0) @db.Decimal(6, 2)
+  total         Decimal       @db.Decimal(12, 2)
+  notes         String?
+  createdAt     DateTime      @default(now())
+  userId        Int?
+  user          User?         @relation(fields: [userId], references: [id])
+  lines         InvoiceLine[]
+  payments      Payment[]
+  rolls         Roll[]
 
   @@unique([kind, invoiceNo])
   @@index([date])
@@ -386,4 +408,34 @@ model QueryNote {
   user    User?    @relation(fields: [userId], references: [id])
   body    String
   at      DateTime @default(now())
+}
+
+/// One roll (than) of fabric as it arrived from the mill. Stock itself is still the movement
+/// ledger; rolls say which physical pieces make up that stock and where each one sits.
+model Roll {
+  id         Int        @id @default(autoincrement())
+  rollNo     String
+  articleId  Int
+  article    Article    @relation(fields: [articleId], references: [id])
+  rackId     Int
+  rack       Rack       @relation(fields: [rackId], references: [id])
+  supplierId Int?
+  supplier   Party?     @relation(fields: [supplierId], references: [id])
+  invoiceId  Int?
+  invoice    Invoice?   @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  lotNo      String?
+  grade      String?
+  meters     Decimal    @db.Decimal(10, 2) // as received
+  netWtKg    Decimal?   @db.Decimal(8, 2)
+  grossWtKg  Decimal?   @db.Decimal(8, 2)
+  pieces     String? // a roll made of joined pieces, e.g. "17+16"
+  status     RollStatus @default(IN_STOCK)
+  note       String?
+  receivedAt DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  @@unique([supplierId, rollNo])
+  @@index([articleId, status])
+  @@index([rackId, status])
+  @@index([lotNo])
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RollTable } from "@/components/RollTable";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { shop } from "@/lib/config";
@@ -12,7 +13,10 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const sp = await searchParams;
   const inv = await prisma.invoice.findUnique({
     where: { id },
-    include: { party: true, lines: { include: { article: true, rack: true }, orderBy: { id: "asc" } }, payments: { orderBy: { date: "asc" } }, user: true },
+    include: {
+      party: true, lines: { include: { article: true, rack: true }, orderBy: { id: "asc" } }, payments: { orderBy: { date: "asc" } }, user: true,
+      rolls: { include: { article: true, rack: true, supplier: true }, orderBy: [{ articleId: "asc" }, { rollNo: "asc" }] },
+    },
   });
   if (!inv) notFound();
   const isSale = inv.kind === "SALE";
@@ -50,6 +54,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             <div className="text-sm"><span className="text-slate-500">No.</span> <b>{inv.invoiceNo}</b></div>
             <div className="text-sm"><span className="text-slate-500">Date</span> {fmtDate(inv.date)}</div>
             {isSale && <div className="text-sm"><span className="text-slate-500">Place of supply</span> {inv.placeOfSupply}</div>}
+            {inv.poNo && <div className="text-sm"><span className="text-slate-500">{isSale ? "Order no." : "PO / order no."}</span> {inv.poNo}</div>}
           </div>
         </header>
 
@@ -63,6 +68,17 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
           </div>
         </section>
 
+        {(inv.transporter || inv.lrNo || inv.ewayBillNo || inv.packages) && (
+          <section className="mb-4 flex flex-wrap gap-x-6 gap-y-1 rounded-lg bg-slate-50 px-4 py-2 text-sm text-slate-600">
+            {inv.transporter && <span>Transporter <b className="text-slate-800">{inv.transporter}</b></span>}
+            {inv.lrNo && <span>LR no. <b className="text-slate-800">{inv.lrNo}</b></span>}
+            {inv.ewayBillNo && <span>E-way bill <b className="text-slate-800">{inv.ewayBillNo}</b></span>}
+            {inv.packages && <span>Packages <b className="text-slate-800">{inv.packages}</b></span>}
+            {inv.netWtKg && <span>Net wt <b className="text-slate-800">{fmtNum(inv.netWtKg)} kg</b></span>}
+            {inv.grossWtKg && <span>Gross wt <b className="text-slate-800">{fmtNum(inv.grossWtKg)} kg</b></span>}
+          </section>
+        )}
+
         <table className="tbl">
           <thead>
             <tr><th>#</th><th>Article</th><th>HSN</th><th className="num">Meters</th><th className="num">Rate / m</th><th className="num">GST %</th><th className="num">Taxable value</th></tr>
@@ -73,7 +89,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
                 <td className="text-slate-500">{i + 1}</td>
                 <td>
                   <div className="font-medium">{l.article.articleNo} · {l.article.name}</div>
-                  <div className="text-xs text-slate-500">{l.article.colour}{l.lotNo ? ` · lot ${l.lotNo}` : ""}<span className="no-print"> · rack {l.rack.rackNo}</span></div>
+                  <div className="text-xs text-slate-500">{l.article.blend ? `${l.article.blend} · ` : ""}{l.article.colour}{l.lotNo ? ` · lot ${l.lotNo}` : ""}<span className="no-print"> · rack {l.rack.rackNo}</span></div>
                 </td>
                 <td>{l.article.hsnCode}</td>
                 <td className="num">{fmtNum(l.meters)}</td>
@@ -95,6 +111,8 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             {inv.notes && (<><div className="label mt-4">Notes</div><div>{inv.notes}</div></>)}
           </div>
           <div className="space-y-1 text-sm">
+            {num(inv.freight) > 0 && <Row k="Goods value" v={fmtINR(d(inv.subtotal).minus(inv.freight))} />}
+            {num(inv.freight) > 0 && <Row k="Freight / insurance" v={fmtINR(inv.freight)} />}
             <Row k="Taxable value" v={fmtINR(inv.subtotal)} />
             {igst ? <Row k="IGST" v={fmtINR(inv.igst)} /> : (<><Row k="CGST" v={fmtINR(inv.cgst)} /><Row k="SGST" v={fmtINR(inv.sgst)} /></>)}
             {num(inv.roundOff) !== 0 && <Row k="Round off" v={fmtINR(inv.roundOff)} />}
@@ -111,6 +129,13 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
           </footer>
         )}
       </article>
+
+      {inv.rolls.length > 0 && (
+        <div className="no-print card mx-auto mt-4 max-w-4xl">
+          <div className="card-pad pb-2 text-sm font-semibold">Rolls on this bill ({inv.rolls.length})</div>
+          <RollTable rolls={inv.rolls} racks={[]} back={`/invoices/${inv.id}`} hide={["supplier"]} actions={false} />
+        </div>
+      )}
 
       {inv.payments.length > 0 && (
         <div className="no-print card mx-auto mt-4 max-w-4xl p-4 text-sm">

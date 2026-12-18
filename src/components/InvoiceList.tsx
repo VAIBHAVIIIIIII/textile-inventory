@@ -25,7 +25,7 @@ export async function InvoiceList({ kind, sp }: { kind: InvoiceKind; sp: { from?
       <PageHeader
         title={isSale ? "Sales" : "Purchases"}
         subtitle={`${invoices.length} ${isSale ? "bills" : "supplier bills"} · ${fmtM(meters)} · ${fmtINR(total)}`}
-        actions={<Link href={isSale ? "/sales/new" : "/purchases/new"} className="btn btn-primary">{isSale ? "New sale" : "New purchase"}</Link>}
+        actions={<>{!isSale && <Link href="/purchases/packing-list" className="btn">Import packing list</Link>}<Link href={isSale ? "/sales/new" : "/purchases/new"} className="btn btn-primary">{isSale ? "New sale" : "New purchase"}</Link></>}
       />
       <Alert notice={sp.notice} />
       <form className="mb-4 flex flex-wrap items-end gap-2">

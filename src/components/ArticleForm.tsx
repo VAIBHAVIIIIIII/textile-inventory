@@ -18,6 +18,8 @@ export function ArticleForm({ article, materials, racks }: {
           <datalist id="materials">{materials.map((m) => <option key={m.id} value={m.name} />)}</datalist>
         </Field>
         <Field label="Colour / design"><input name="colour" defaultValue={v(article?.colour)} className="input" placeholder="Floral red" /></Field>
+        <Field label="Mill design ref / material no." hint="As printed on the mill's bill or packing list"><input name="supplierCode" defaultValue={v(article?.supplierCode)} className="input" placeholder="Y3010306-04" /></Field>
+        <Field label="Blend"><input name="blend" defaultValue={v(article?.blend)} className="input" placeholder="Cotton 70%, Tencel 30%" /></Field>
         <Field label="Width (inches)"><input name="widthIn" inputMode="decimal" defaultValue={v(article?.widthIn)} className="input" placeholder="44" /></Field>
         <Field label="Sale rate per meter (₹)*"><input name="ratePerM" required inputMode="decimal" defaultValue={v(article?.ratePerM)} className="input" /></Field>
         <Field label="Purchase rate per meter (₹)"><input name="purchaseRatePerM" inputMode="decimal" defaultValue={v(article?.purchaseRatePerM)} className="input" /></Field>

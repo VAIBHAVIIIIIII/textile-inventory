@@ -68,8 +68,8 @@ export function ImportWizard({ channels, initialChannelId }: { channels: Channel
             </select>
           </label>
           <label className="block">
-            <span className="label">Report file (.csv, .txt or .xlsx)</span>
-            <input type="file" accept=".csv,.txt,.tsv,.xlsx" className="input file:mr-3 file:rounded file:border-0 file:bg-brand-50 file:px-2 file:py-1 file:text-brand-700"
+            <span className="label">Report file (.csv, .txt, .xlsx or .xls)</span>
+            <input type="file" accept=".csv,.txt,.tsv,.xlsx,.xls" className="input file:mr-3 file:rounded file:border-0 file:bg-brand-50 file:px-2 file:py-1 file:text-brand-700"
               onChange={(e) => { setFile(e.target.files?.[0] ?? null); reset(); }} />
           </label>
         </div>

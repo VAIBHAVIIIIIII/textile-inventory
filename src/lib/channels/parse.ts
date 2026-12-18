@@ -1,5 +1,6 @@
 import Papa from "papaparse";
 import ExcelJS from "exceljs";
+import * as XLSX from "xlsx";
 import type { ChannelOrderStatus } from "@prisma/client";
 
 export type ParsedFile = { headers: string[]; rows: Record<string, string>[] };
@@ -10,7 +11,7 @@ const MAX_ROWS = 20000;
 export async function parseReport(fileName: string, buf: Buffer): Promise<ParsedFile> {
   const lower = fileName.toLowerCase();
   if (lower.endsWith(".xlsx")) return parseXlsx(buf);
-  if (lower.endsWith(".xls")) throw new Error("Old .xls files aren't supported. Save the report as .xlsx or .csv and upload again.");
+  if (lower.endsWith(".xls")) return parseXls(buf);
   const text = buf.toString("utf8").replace(/^\uFEFF/, "");
   const res = Papa.parse<Record<string, string>>(text, {
     header: true,
@@ -21,6 +22,20 @@ export async function parseReport(fileName: string, buf: Buffer): Promise<Parsed
   const headers = (res.meta.fields ?? []).filter(Boolean);
   if (!headers.length) throw new Error("Couldn't find a header row in this file");
   return { headers, rows: res.data.slice(0, MAX_ROWS).map((r) => clean(r, headers)) };
+}
+
+function parseXls(buf: Buffer): ParsedFile {
+  const wb = XLSX.read(buf, { type: "buffer", cellDates: true });
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  if (!ws) throw new Error("This workbook has no sheets");
+  const grid = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, raw: false, defval: "" });
+  const h = grid.findIndex((r) => r.filter((c) => String(c).trim()).length >= 3);
+  if (h < 0) throw new Error("Couldn't find a header row in this file");
+  const headers = grid[h].map((c) => String(c).trim());
+  const rows = grid.slice(h + 1, h + 1 + MAX_ROWS)
+    .filter((r) => r.some((c) => String(c).trim()))
+    .map((r) => Object.fromEntries(headers.filter(Boolean).map((k) => [k, String(r[headers.indexOf(k)] ?? "").trim()])));
+  return { headers: headers.filter(Boolean), rows };
 }
 
 async function parseXlsx(buf: Buffer): Promise<ParsedFile> {

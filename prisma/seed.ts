@@ -4,6 +4,11 @@ import bcrypt from "bcryptjs";
 import type { Article, Rack } from "@prisma/client";
 import { prisma } from "../src/lib/db";
 import { createPurchase, createSale, recordPayment } from "../src/lib/services/invoices";
+import { commitPackingList } from "../src/lib/services/packing";
+import { readGrid } from "../src/lib/purchases/grid";
+import { parsePackingList, groupByDesign } from "../src/lib/purchases/packingList";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { transferStock } from "../src/lib/services/stock";
 import { upsertOrders, inspectReturn, importReturnsFromRows, type NormalizedOrder } from "../src/lib/channels/importer";
 
@@ -19,7 +24,7 @@ const daysAgo = (n: number, hour = 11) => {
 
 async function main() {
   console.log("Clearing old data…");
-  await prisma.$executeRawUnsafe(`TRUNCATE "QueryNote","Query","Return","ChannelOrderLine","ChannelOrder","ImportBatch","ChannelSku","Channel",
+  await prisma.$executeRawUnsafe(`TRUNCATE "Roll","QueryNote","Query","Return","ChannelOrderLine","ChannelOrder","ImportBatch","ChannelSku","Channel",
     "Payment","InvoiceLine","Invoice","StockMovement","Party","Article","MaterialType","Rack","User" RESTART IDENTITY CASCADE`);
 
   const [owner, staff] = await Promise.all([
@@ -256,9 +261,28 @@ async function main() {
     });
   }
 
+  // A mill delivery note with roll-wise detail, entered the way the owner would upload it.
+  const list = parsePackingList(await readGrid("mill-packing-list.csv", readFileSync(join(__dirname, "..", "samples", "mill-packing-list.csv"))));
+  const shirting = await prisma.materialType.create({ data: { name: "Cotton shirting" } });
+  const refs = [...new Set(list.docs.flatMap((doc) => doc.rolls.map((r) => r.designRef)))];
+  const mill = await commitPackingList({
+    fileName: "mill-packing-list.csv",
+    supplier: { create: { name: "Sample Weaving Mills Pvt Ltd", gstin: list.docs[0].supplierGstin, state: null } },
+    designs: refs.map((ref, i) => ({
+      designRef: ref, articleId: null,
+      create: { name: ["Oxford shirting", "Oxford shirting (blue)", "Poplin check"][i] ?? ref, materialTypeId: shirting.id, saleRatePerM: [210, 210, 240][i] ?? 200, blend: i === 2 ? "Cotton 60%, Polyester 40%" : "Cotton 100%" },
+    })),
+    docs: list.docs.map((doc, i) => ({
+      invoiceNo: doc.invoiceNo, date: doc.date, orderNo: doc.orderNo, include: true, rolls: doc.rolls,
+      rows: groupByDesign(doc.rolls).map((g) => ({ designRef: g.designRef, ratePerM: i === 0 ? (g.designRef.startsWith("SW31") ? 168 : 148) : 110, rackId: racks[i === 0 ? 5 : 6].id })),
+    })),
+  }, owner.id);
+  const firstRolls = await prisma.roll.findMany({ where: { supplierId: mill.supplierId }, orderBy: { id: "asc" }, take: 2 });
+  if (firstRolls[0]) await prisma.roll.update({ where: { id: firstRolls[0].id }, data: { status: "CUT" } });
+
   const counts = {
     articles: await prisma.article.count(), invoices: await prisma.invoice.count(), orders: await prisma.channelOrder.count(),
-    returns: await prisma.return.count(), queries: await prisma.query.count(), movements: await prisma.stockMovement.count(),
+    returns: await prisma.return.count(), rolls: await prisma.roll.count(), queries: await prisma.query.count(), movements: await prisma.stockMovement.count(),
   };
   console.log("Seeded", counts);
   console.log("Sign in as owner@demo.in / owner123 or staff@demo.in / staff123");

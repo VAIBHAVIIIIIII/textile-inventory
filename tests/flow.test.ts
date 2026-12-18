@@ -78,3 +78,69 @@ test("purchase, transfer, sale, marketplace order, cancel, return", { skip: !run
   assert.equal((await metersOnRack(art.id, r2.id)).toNumber(), 10);
   assert.ok(d(0).isZero());
 });
+
+test("mill bill with freight matches the mill's GST and total", { skip: !run && "set RUN_DB_TESTS=1" }, async () => {
+  // Two lines at ₹160/m plus ₹59.36 freight and insurance, same state: the mill's own bill came to
+  // CGST 743.48 + SGST 743.48 and ₹31,226 after a −0.32 round off.
+  const mat = await prisma.materialType.upsert({ where: { name: "Test cloth" }, create: { name: "Test cloth" }, update: {} });
+  const art = await prisma.article.create({ data: { articleNo: `${tag}-FR`, name: "Cotton tencel", materialTypeId: mat.id, ratePerM: 200, gstRate: 5 } });
+  const rack = await prisma.rack.create({ data: { rackNo: `${tag}-FR1` } });
+  const mill = await prisma.party.create({ data: { name: `${tag} Cottons`, type: "SUPPLIER", state: process.env.SHOP_STATE || "Gujarat" } });
+  const inv = await createPurchase({
+    partyId: mill.id, supplierInvoiceNo: `${tag}/FR`, freight: 59.36, transporter: "GPT", lrNo: "LR1", packages: 3,
+    lines: [{ articleId: art.id, rackId: rack.id, meters: 91.5, ratePerM: 160 }, { articleId: art.id, rackId: rack.id, meters: 94, ratePerM: 160 }],
+  });
+  assert.equal(inv.subtotal.toString(), "29739.36");
+  assert.equal(inv.cgst.toString(), "743.48");
+  assert.equal(inv.sgst.toString(), "743.48");
+  assert.equal(inv.roundOff.toString(), "-0.32");
+  assert.equal(inv.total.toNumber(), 31226);
+  assert.equal((await metersOnRack(art.id, rack.id)).toNumber(), 185.5);
+});
+
+test("packing list bills become purchases with their rolls, once", { skip: !run && "set RUN_DB_TESTS=1" }, async () => {
+  const { readFileSync } = await import("node:fs");
+  const path = await import("node:path");
+  const { readGrid } = await import("../src/lib/purchases/grid");
+  const { parsePackingList, groupByDesign } = await import("../src/lib/purchases/packingList");
+  const { commitPackingList } = await import("../src/lib/services/packing");
+  const list = parsePackingList(await readGrid("x.csv", readFileSync(path.join(__dirname, "..", "samples", "mill-packing-list.csv"))));
+  // Make the design refs and roll nos. unique to this run.
+  for (const doc of list.docs) {
+    doc.invoiceNo = `${tag}-${doc.invoiceNo}`;
+    for (const r of doc.rolls) { r.designRef = `${tag}-${r.designRef}`; r.rollNo = `${tag}-${r.rollNo}`; }
+  }
+  const mat = await prisma.materialType.upsert({ where: { name: "Test cloth" }, create: { name: "Test cloth" }, update: {} });
+  const [rA, rB] = await Promise.all([prisma.rack.create({ data: { rackNo: `${tag}-PA` } }), prisma.rack.create({ data: { rackNo: `${tag}-PB` } })]);
+  const refs = [...new Set(list.docs.flatMap((d) => d.rolls.map((r) => r.designRef)))];
+  const input = {
+    fileName: "mill-packing-list.csv",
+    supplier: { create: { name: `${tag} Weaving`, gstin: null, state: "Gujarat" } },
+    designs: refs.map((ref) => ({ designRef: ref, articleId: null, create: { name: `Shirting ${ref}`, materialTypeId: mat.id, saleRatePerM: 150, blend: "Cotton 100%" } })),
+    docs: list.docs.map((d, i) => ({
+      invoiceNo: d.invoiceNo, date: d.date, orderNo: d.orderNo, include: true, rolls: d.rolls,
+      rows: groupByDesign(d.rolls).map((g) => ({ designRef: g.designRef, ratePerM: i === 0 ? 120 : 90, rackId: i === 0 ? rA.id : rB.id })),
+    })),
+  };
+  const first = await commitPackingList(input, null);
+  assert.deepEqual(first.results.map((r) => r.status), ["created", "created"]);
+  const rolls = await prisma.roll.findMany({ where: { supplierId: first.supplierId } });
+  assert.equal(rolls.length, 10);
+  assert.ok(rolls.every((r) => r.status === "IN_STOCK"));
+  const art = await prisma.article.findFirstOrThrow({ where: { articleNo: `${tag}-SW3105-01` } });
+  assert.equal(art.supplierCode, `${tag}-SW3105-01`);
+  assert.equal((await metersOnRack(art.id, rA.id)).toNumber(), 247);
+  assert.equal((await metersOnRack(art.id, rB.id)).toNumber(), 60);
+  const bill1 = await prisma.invoice.findFirstOrThrow({ where: { id: first.results[0].invoiceId }, include: { lines: true } });
+  assert.equal(bill1.subtotal.toNumber(), 442 * 120);
+  assert.equal(bill1.packages, 6);
+  assert.equal(bill1.poNo, "88120");
+  // A line per design and lot keeps lots apart in stock
+  assert.equal(bill1.lines.length, 3);
+
+  // The same file again adds nothing
+  const again = await commitPackingList({ ...input, supplier: { partyId: first.supplierId } }, null);
+  assert.deepEqual(again.results.map((r) => r.status), ["skipped", "skipped"]);
+  assert.equal(await prisma.roll.count({ where: { supplierId: first.supplierId } }), 10);
+  assert.equal((await metersOnRack(art.id, rA.id)).toNumber(), 247);
+});

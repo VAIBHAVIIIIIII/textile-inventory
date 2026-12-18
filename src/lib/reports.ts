@@ -10,6 +10,7 @@ const ist = (dt: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kol
 export const REPORTS = {
   stock: "Stock by article",
   "stock-rack": "Stock by rack",
+  rolls: "Rolls in stock",
   sales: "Sales invoices (GST)",
   purchases: "Purchase bills (GST)",
   "sales-article": "Sales by article",
@@ -43,6 +44,22 @@ export async function buildReport(key: ReportKey, start: Date, end: Date): Promi
         })
         .sort((a, b) => String(a[0]).localeCompare(String(b[0])) || String(a[2]).localeCompare(String(b[2])));
       return { title: REPORTS["stock-rack"], columns: ["Rack", "Location", "Article no", "Name", "Meters", "Flag"], rows };
+    }
+    case "rolls": {
+      const rolls = await prisma.roll.findMany({
+        where: { status: { in: ["IN_STOCK", "CUT"] } }, include: { article: true, rack: true, supplier: true },
+        orderBy: [{ rack: { rackNo: "asc" } }, { article: { articleNo: "asc" } }, { rollNo: "asc" }],
+      });
+      const rows = rolls.map((r) => [
+        r.rack.rackNo, r.article.articleNo, r.article.name, r.rollNo, r.lotNo ?? "", r.grade ?? "", n2(r.meters),
+        r.netWtKg ? n2(r.netWtKg) : "", r.status === "IN_STOCK" ? "Full" : "Cut", r.supplier?.name ?? "", r.receivedAt.toISOString().slice(0, 10),
+      ]);
+      const full = rolls.filter((r) => r.status === "IN_STOCK").reduce((a, r) => a + Number(r.meters), 0);
+      return {
+        title: REPORTS.rolls,
+        columns: ["Rack", "Article no", "Name", "Roll no", "Lot", "Grade", "Meters received", "Net kg", "Status", "Supplier", "Received"],
+        rows, totals: ["Total", "", "", `${rolls.length} rolls`, "", "", `${n2(full)} in full rolls`, "", "", "", ""],
+      };
     }
     case "sales":
     case "purchases": {

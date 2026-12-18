@@ -7,9 +7,13 @@ Every meter is tracked per article and per rack. Counter sales, purchases, marke
 ## What it does
 
 **Articles and stock**
-- Articles with article no., name, material type, colour, width, sale and purchase rate per meter, HSN code and GST rate.
+- Articles with article no., name, material type, blend, mill design ref, colour, width, sale and purchase rate per meter, HSN code and GST rate.
 - Stock in meters on each rack, with optional lot numbers. Low-stock warnings against a minimum per article.
 - Move cloth between racks, owner-only stock corrections and damage write-offs. Full movement history per article and per rack.
+
+**Rolls**
+- Every roll from a mill is kept as a record: roll no., design, lot, grade, meters, net and gross weight, pieces (e.g. a 17+16 roll) and the rack it sits on.
+- Mark a roll as cut or finished, and move a full roll to another rack. The Rolls page searches by roll, lot or design and filters by rack, grade and status. Article, rack and bill pages show their rolls.
 
 **Racks**
 - Rack grid with meters, articles and fill level per rack. Each rack page lists what is on it, by lot, and its recent activity.
@@ -17,6 +21,8 @@ Every meter is tracked per article and per rack. Counter sales, purchases, marke
 **Customers, suppliers and invoices**
 - Sale bills with automatic GST: CGST + SGST inside the shop's state, IGST across states, rounded to the rupee. Numbering `INV/2026-27/0001`, restarting each financial year. Printable tax invoice with amount in words.
 - Purchase bills from suppliers (duplicate bill numbers are caught). Purchases add meters to the rack you choose.
+- Mill bill details: PO no., transporter, LR no., e-way bill no., packages and weights, and freight/insurance, which is added to the taxable value and taxed at the bill's GST rate, as mills do.
+- Import a mill packing list (XLS, XLSX or CSV) to enter all its bills and rolls at once. See "Importing mill packing lists" below.
 - A sale can't take more meters from a rack than are on it.
 - Payments in and out, with a running ledger and balance per party (who owes whom).
 
@@ -40,16 +46,17 @@ Every meter is tracked per article and per rack. Counter sales, purchases, marke
 
 ## Tech
 
-Next.js 15 (App Router, server actions), React 19, TypeScript, Tailwind CSS 4, Prisma 6 with PostgreSQL. Auth is a signed HTTP-only cookie (jose) with bcrypt passwords. Report parsing uses papaparse and exceljs.
+Next.js 15 (App Router, server actions), React 19, TypeScript, Tailwind CSS 4, Prisma 6 with PostgreSQL. Auth is a signed HTTP-only cookie (jose) with bcrypt passwords. Report parsing uses papaparse and exceljs, plus SheetJS (`xlsx` 0.18.5 from npm) for old `.xls` files. That npm version has a known advisory and gets no more fixes on npm; it only reads files staff upload themselves, and can be swapped for the SheetJS CDN build.
 
 ```
 prisma/schema.prisma        data model (articles, racks, stock movements, invoices, channels, returns, queries)
 prisma/seed.ts              demo data, created through the same services the app uses
 src/lib/services/           stock and invoice logic (all stock changes go through here)
+src/lib/purchases/          packing list reading and parsing
 src/lib/channels/           report parsing, column detection, order/return import, API connectors
 src/app/(app)/              pages
 src/app/actions/            server actions (form handlers)
-samples/                    example marketplace reports for trying the import
+samples/                    example marketplace reports and a mill packing list for trying the imports
 tests/                      unit tests and a database flow test
 ```
 
@@ -81,8 +88,8 @@ For production: `npm run build && npm start`. Before using it for the real shop,
 ### Tests
 
 ```bash
-npm test          # parsing, column detection, GST and number formatting (no database)
-npm run test:db   # full stock flow against the database in .env (adds test records, use a throwaway DB)
+npm test          # report and packing list parsing, column detection, GST and number formatting (no database)
+npm run test:db   # full stock flow, mill bill freight and packing list import against the database in .env (adds test records, use a throwaway DB)
 npm run lint      # type check
 ```
 
@@ -101,6 +108,17 @@ Where to download the reports:
 | Meesho | Supplier Panel › Orders › Download Order Data | Supplier Panel › Returns / RTO › Download |
 
 Seller panels change their menus and column names from time to time, which is why the import screen always shows the mapping before anything is saved. The files in `samples/` show the layouts the import was built against.
+
+## Importing mill packing lists
+
+Mills send a packing list (delivery note) with each dispatch: one or more bills, each with a roll table of design, lot, roll no., meters, grade, weights and pieces, and total rows.
+
+1. Go to **Purchases › Import packing list** and choose the file. `.xls`, `.xlsx` and `.csv` all work.
+2. The preview shows each bill with its roll count and meters, checked against the list's own totals. It warns about duplicate rolls and totals that don't match, and marks bills that were already entered.
+3. Pick the supplier (found by GSTIN, or created from the letterhead), match each design to an article or create a new one, enter the purchase rate per meter, and choose the rack for each design.
+4. Save. Each bill becomes a purchase bill with its rolls on the racks you chose. Saving the same list again skips the bills already entered.
+
+Columns are found by their names (e.g. Design No, Than No, Mtrs, Challan No also work), not by position, so lists from other mills can be read too. `samples/mill-packing-list.csv` is an invented example.
 
 ## Marketplace API sync
 
@@ -126,4 +144,6 @@ These were decided to get the first version working and are easy to change:
 3. **The shop ships marketplace orders itself** from one dispatch rack per channel (set on the SKU mapping page). Amazon FBA stock isn't tracked.
 4. **Report uploads are enough at the current order volume**, with API sync ready for when it's worth setting up.
 5. **GST bills for counter sales are made in this app**, and the sales register exports as CSV for the accountant or Tally. Marketplaces issue their own invoices for online orders.
-6. **The seller account owner registers for Amazon and Flipkart API access** when the shop wants live sync; nothing here signs up for anything.
+6. **Every roll of a design gets the same purchase rate**, whatever its grade. The import lets you change the rate per design on each bill, but not per grade yet.
+7. **Rolls are recorded from packing list imports.** Hand-entered purchase bills add meters to the rack but don't create roll records yet.
+8. **The seller account owner registers for Amazon and Flipkart API access** when the shop wants live sync; nothing here signs up for anything.

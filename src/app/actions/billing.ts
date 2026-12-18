@@ -6,6 +6,7 @@ import { str, optStr, int, dateOrNow, fail, done } from "@/lib/form";
 import { createPurchase, createSale, recordPayment, type LineInput } from "@/lib/services/invoices";
 import { StockError } from "@/lib/services/stock";
 import { d } from "@/lib/decimal";
+import { GSTIN_RE, stateFromGstin } from "@/lib/gst";
 
 function readLines(form: FormData): LineInput[] {
   let raw: unknown;
@@ -42,6 +43,9 @@ export async function purchaseAction(form: FormData) {
     const inv = await createPurchase({
       partyId, supplierInvoiceNo: str(form, "supplierInvoiceNo"), date: dateOrNow(form, "date"), lines: readLines(form),
       notes: optStr(form, "notes"), paidAmount: str(form, "paidAmount") || 0, paymentMode: str(form, "paymentMode"), userId: user.uid,
+      poNo: optStr(form, "poNo"), transporter: optStr(form, "transporter"), lrNo: optStr(form, "lrNo"), ewayBillNo: optStr(form, "ewayBillNo"),
+      packages: int(form, "packages"), netWtKg: str(form, "netWtKg") || null, grossWtKg: str(form, "grossWtKg") || null,
+      freight: str(form, "freight") || 0,
     });
     id = inv.id;
   } catch (e) { fail("/purchases/new", e); }
@@ -58,10 +62,10 @@ export async function saveParty(form: FormData) {
     if (!name) throw new StockError("Enter a name");
     const type = (["CUSTOMER", "SUPPLIER", "BOTH"].includes(str(form, "type")) ? str(form, "type") : "CUSTOMER") as "CUSTOMER" | "SUPPLIER" | "BOTH";
     const gstin = str(form, "gstin").toUpperCase();
-    if (gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(gstin)) throw new StockError("That GSTIN doesn't look right (15 characters, e.g. 24ABCDE1234F1Z5)");
+    if (gstin && !GSTIN_RE.test(gstin)) throw new StockError("That GSTIN doesn't look right (15 characters, e.g. 24ABCDE1234F1Z5)");
     const data = {
       name, type, phone: optStr(form, "phone"), email: optStr(form, "email"), gstin: gstin || null,
-      address: optStr(form, "address"), state: optStr(form, "state"), openingBalance: d(str(form, "openingBalance") || "0"),
+      address: optStr(form, "address"), state: optStr(form, "state") || stateFromGstin(gstin), openingBalance: d(str(form, "openingBalance") || "0"),
     };
     if (id) await prisma.party.update({ where: { id }, data });
     else savedId = (await prisma.party.create({ data })).id;

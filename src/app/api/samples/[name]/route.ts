@@ -3,7 +3,7 @@ import path from "node:path";
 import { NextResponse } from "next/server";
 
 const FILES = new Set([
-  "amazon-orders.txt", "amazon-returns.csv", "flipkart-orders.csv", "flipkart-returns.csv", "meesho-orders.csv", "meesho-returns.csv",
+  "mill-packing-list.csv", "amazon-orders.txt", "amazon-returns.csv", "flipkart-orders.csv", "flipkart-returns.csv", "meesho-orders.csv", "meesho-returns.csv",
 ]);
 
 export async function GET(_req: Request, { params }: { params: Promise<{ name: string }> }) {
