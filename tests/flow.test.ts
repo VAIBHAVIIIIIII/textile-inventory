@@ -1,0 +1,80 @@
+// End-to-end stock flows against a real database. They add their own test records, so point
+// DATABASE_URL at a throwaway database and run with RUN_DB_TESTS=1 (npm run test:db).
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { prisma } from "../src/lib/db";
+import { d } from "../src/lib/decimal";
+import { metersOnRack, transferStock, adjustStock, StockError } from "../src/lib/services/stock";
+import { createPurchase, createSale, partyBalances } from "../src/lib/services/invoices";
+import { upsertOrders, applyPendingForSku, inspectReturn, importReturnsFromRows } from "../src/lib/channels/importer";
+
+const run = process.env.RUN_DB_TESTS === "1";
+const tag = `T${Date.now().toString(36).toUpperCase()}`;
+after(() => prisma.$disconnect());
+
+test("purchase, transfer, sale, marketplace order, cancel, return", { skip: !run && "set RUN_DB_TESTS=1" }, async () => {
+  const mat = await prisma.materialType.upsert({ where: { name: "Test cloth" }, create: { name: "Test cloth" }, update: {} });
+  const art = await prisma.article.create({ data: { articleNo: `${tag}-A`, name: "Test article", materialTypeId: mat.id, ratePerM: 100, gstRate: 5 } });
+  const [r1, r2] = await Promise.all([
+    prisma.rack.create({ data: { rackNo: `${tag}-R1` } }), prisma.rack.create({ data: { rackNo: `${tag}-R2` } }),
+  ]);
+  const supplier = await prisma.party.create({ data: { name: `${tag} Mills`, type: "SUPPLIER", state: "Gujarat" } });
+  const customer = await prisma.party.create({ data: { name: `${tag} Tailor`, type: "CUSTOMER", state: "Rajasthan" } });
+
+  // Buy 100 m onto rack 1
+  await createPurchase({ partyId: supplier.id, supplierInvoiceNo: `${tag}/1`, lines: [{ articleId: art.id, rackId: r1.id, meters: 100, ratePerM: 60 }] });
+  assert.equal((await metersOnRack(art.id, r1.id)).toNumber(), 100);
+  await assert.rejects(createPurchase({ partyId: supplier.id, supplierInvoiceNo: `${tag}/1`, lines: [{ articleId: art.id, rackId: r1.id, meters: 1, ratePerM: 60 }] }), StockError);
+
+  // Move 30 m to rack 2; moving more than is there fails
+  await transferStock({ articleId: art.id, fromRackId: r1.id, toRackId: r2.id, meters: 30 });
+  await assert.rejects(transferStock({ articleId: art.id, fromRackId: r2.id, toRackId: r1.id, meters: 31 }), StockError);
+
+  // Sell 20 m from rack 2 to an out-of-state customer: IGST, rounded total, customer owes the total
+  const sale = await createSale({ partyId: customer.id, lines: [{ articleId: art.id, rackId: r2.id, meters: 20.5, ratePerM: 99 }] });
+  assert.equal(sale.igst.toString(), "101.48");
+  assert.equal(sale.cgst.toNumber(), 0);
+  assert.equal(sale.total.toNumber(), 2131);
+  assert.equal((await metersOnRack(art.id, r2.id)).toNumber(), 9.5);
+  assert.equal((await partyBalances([customer.id])).get(customer.id)?.toNumber(), 2131);
+  await assert.rejects(createSale({ partyId: customer.id, lines: [{ articleId: art.id, rackId: r2.id, meters: 10, ratePerM: 99 }] }), StockError);
+
+  // A marketplace order for a SKU nobody mapped yet takes no stock...
+  const ch = await prisma.channel.upsert({ where: { code: `${tag}` }, create: { code: tag, name: "Test shop", defaultRackId: r1.id }, update: {} });
+  const order = { platformOrderId: `${tag}-O1`, orderedAt: new Date(), status: "SHIPPED" as const, rawStatus: "Shipped",
+    lines: [{ lineKey: "1", sku: `${tag}-SKU`, qty: 2, price: 500 }] };
+  const res = await upsertOrders(ch.id, [order], { source: "import" });
+  assert.deepEqual([...res.unmapped], [`${tag}-SKU`]);
+  assert.equal((await metersOnRack(art.id, r1.id)).toNumber(), 70);
+  // ...until the SKU is mapped (2.5 m a unit), then the waiting line catches up from the dispatch rack
+  const sku = await prisma.channelSku.create({ data: { channelId: ch.id, platformSku: `${tag}-SKU`, articleId: art.id, metersPerUnit: 2.5 } });
+  assert.equal(await applyPendingForSku(sku.id), 1);
+  assert.equal((await metersOnRack(art.id, r1.id)).toNumber(), 65);
+  // Importing the same order again changes nothing
+  await upsertOrders(ch.id, [order], { source: "import" });
+  assert.equal((await metersOnRack(art.id, r1.id)).toNumber(), 65);
+  // Cancelling puts the meters back
+  await upsertOrders(ch.id, [{ ...order, status: "CANCELLED", rawStatus: "Cancelled" }], { source: "import" });
+  assert.equal((await metersOnRack(art.id, r1.id)).toNumber(), 70);
+
+  // A second order comes back: one unit is fine and goes to rack 2
+  const o2 = { ...order, platformOrderId: `${tag}-O2`, status: "DELIVERED" as const, rawStatus: "Delivered" };
+  await upsertOrders(ch.id, [o2], { source: "import" });
+  assert.equal((await metersOnRack(art.id, r1.id)).toNumber(), 65);
+  const ret = await importReturnsFromRows({ channelId: ch.id, fileName: "t.csv", mapping: { orderId: "o", qty: "q", returnId: "r" },
+    rows: [{ o: `${tag}-O2`, q: "1", r: `${tag}-RET` }] });
+  assert.equal(ret.created, 1);
+  const r = await prisma.return.findFirstOrThrow({ where: { platformReturnId: `${tag}-RET` } });
+  await inspectReturn({ returnId: r.id, condition: "GOOD", rackId: r2.id });
+  assert.equal((await metersOnRack(art.id, r2.id)).toNumber(), 12);
+  await assert.rejects(inspectReturn({ returnId: r.id, condition: "GOOD", rackId: r2.id }), StockError);
+  // The returned order stays returned even if an older orders report says delivered
+  await upsertOrders(ch.id, [o2], { source: "import" });
+  assert.equal((await prisma.channelOrder.findFirstOrThrow({ where: { platformOrderId: `${tag}-O2` } })).status, "RETURNED");
+
+  // Damage write-off can't go below zero
+  await assert.rejects(adjustStock({ articleId: art.id, rackId: r2.id, meters: 50, type: "DAMAGE" }), StockError);
+  await adjustStock({ articleId: art.id, rackId: r2.id, meters: 2, type: "DAMAGE" });
+  assert.equal((await metersOnRack(art.id, r2.id)).toNumber(), 10);
+  assert.ok(d(0).isZero());
+});

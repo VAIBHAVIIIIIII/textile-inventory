@@ -1,0 +1,129 @@
+# Textile Inventory
+
+Stock, billing and marketplace management for a textile shop that sells by the meter at the counter and by the piece on Amazon, Flipkart and Meesho.
+
+Every meter is tracked per article and per rack. Counter sales, purchases, marketplace orders, cancellations, returns and transfers are all stock movements, so the stock on any rack is always the sum of what came in and went out, and you can trace each meter back to the bill or order that moved it.
+
+## What it does
+
+**Articles and stock**
+- Articles with article no., name, material type, colour, width, sale and purchase rate per meter, HSN code and GST rate.
+- Stock in meters on each rack, with optional lot numbers. Low-stock warnings against a minimum per article.
+- Move cloth between racks, owner-only stock corrections and damage write-offs. Full movement history per article and per rack.
+
+**Racks**
+- Rack grid with meters, articles and fill level per rack. Each rack page lists what is on it, by lot, and its recent activity.
+
+**Customers, suppliers and invoices**
+- Sale bills with automatic GST: CGST + SGST inside the shop's state, IGST across states, rounded to the rupee. Numbering `INV/2026-27/0001`, restarting each financial year. Printable tax invoice with amount in words.
+- Purchase bills from suppliers (duplicate bill numbers are caught). Purchases add meters to the rack you choose.
+- A sale can't take more meters from a rack than are on it.
+- Payments in and out, with a running ledger and balance per party (who owes whom).
+
+**Marketplace orders (Amazon, Flipkart, Meesho)**
+- Import the orders report and the returns report you download from each seller panel (CSV, TSV/TXT or XLSX). Columns are detected automatically and can be changed before importing. Importing the same report again only updates orders, so nothing is counted twice.
+- SKU mapping: each listing is linked to the article it is cut from and how many meters one unit uses. Order lines then take that many meters off the channel's dispatch rack. Lines for SKUs that aren't mapped yet wait, and catch up as soon as you map the SKU.
+- Cancelled orders put their meters back. An older report can't move a returned order back to delivered.
+- Returns: customer returns and courier returns (RTO) are listed for checking. Good cloth goes back to a rack you pick; damaged cloth is written off. Returns by article show which materials keep coming back and why.
+- API sync for Amazon (SP-API Orders) and Flipkart (Seller API) is built in and switches on when the keys are added to `.env`. See "Marketplace API sync" below.
+
+**Customer queries**
+- Log WhatsApp, phone, email, marketplace and walk-in queries. Enter a marketplace order ID and the query is linked to the channel, the order and the article automatically.
+- Status (open, waiting on customer, closed), category (size, colour, quality, delivery, return, billing), owner and a note thread per query.
+- Queries by material and by category, so you can see e.g. that most colour complaints are about one georgette.
+
+**Reports (owner only)**
+- Stock by article (with stock value at cost), stock by rack, sales and purchase registers with GST split, sales by article (shop and online), marketplace orders. Every report downloads as CSV for Excel, Tally or the accountant.
+
+**Logins**
+- Owner and staff roles. Staff can bill, move stock, import reports and handle queries but don't see money totals on the dashboard, reports or the users page. A switched-off login stops working straight away.
+
+## Tech
+
+Next.js 15 (App Router, server actions), React 19, TypeScript, Tailwind CSS 4, Prisma 6 with PostgreSQL. Auth is a signed HTTP-only cookie (jose) with bcrypt passwords. Report parsing uses papaparse and exceljs.
+
+```
+prisma/schema.prisma        data model (articles, racks, stock movements, invoices, channels, returns, queries)
+prisma/seed.ts              demo data, created through the same services the app uses
+src/lib/services/           stock and invoice logic (all stock changes go through here)
+src/lib/channels/           report parsing, column detection, order/return import, API connectors
+src/app/(app)/              pages
+src/app/actions/            server actions (form handlers)
+samples/                    example marketplace reports for trying the import
+tests/                      unit tests and a database flow test
+```
+
+## Run it locally
+
+You need Node.js 20+ and PostgreSQL 14+.
+
+```bash
+# 1. Database
+createuser -P textile            # password: textile (or change DATABASE_URL)
+createdb -O textile textile_inventory
+
+# 2. Settings
+cp .env.example .env             # then set AUTH_SECRET and the shop details
+
+# 3. Install, create the tables, load demo data
+npm install
+npx prisma migrate deploy
+npm run db:seed
+
+# 4. Start
+npm run dev                      # http://localhost:3000
+```
+
+Demo logins: `owner@demo.in` / `owner123` and `staff@demo.in` / `staff123`.
+
+For production: `npm run build && npm start`. Before using it for the real shop, run `npx prisma migrate deploy` on an empty database without the seed, set `DEMO_MODE="0"`, create the owner login (sign in with a demo owner once, add the real owner on the Users page, then switch the demo logins off), and use a long random `AUTH_SECRET`.
+
+### Tests
+
+```bash
+npm test          # parsing, column detection, GST and number formatting (no database)
+npm run test:db   # full stock flow against the database in .env (adds test records, use a throwaway DB)
+npm run lint      # type check
+```
+
+## Importing marketplace reports
+
+1. Go to **Marketplace › Import report**, pick the marketplace and whether it is an orders or a returns report, and choose the file.
+2. Check the detected columns and the first rows, change any column that was picked wrong, and import.
+3. If the result lists unmapped SKUs, open **SKU mapping** and link each one to its article and meters per unit.
+
+Where to download the reports:
+
+| | Orders | Returns |
+|---|---|---|
+| Amazon | Seller Central › Reports › Fulfilment › All Orders (or Order Reports for seller-shipped orders) | Seller Central › Reports › Return Reports |
+| Flipkart | Seller Dashboard › Reports › Orders report | Seller Dashboard › Returns › Download returns |
+| Meesho | Supplier Panel › Orders › Download Order Data | Supplier Panel › Returns / RTO › Download |
+
+Seller panels change their menus and column names from time to time, which is why the import screen always shows the mapping before anything is saved. The files in `samples/` show the layouts the import was built against.
+
+## Marketplace API sync
+
+Report import works for all three marketplaces today. Live sync is scaffolded for the two that offer seller APIs:
+
+- **Amazon SP-API** (`src/lib/channels/api.ts`): pulls seller-fulfilled orders from the Orders API (FBA orders are skipped since Amazon ships those from its own stock). Needs an SP-API developer registration on the seller's Seller Central account, then `AMAZON_SP_CLIENT_ID`, `AMAZON_SP_CLIENT_SECRET` and `AMAZON_SP_REFRESH_TOKEN` in `.env`.
+- **Flipkart Seller API**: pulls shipments with the self-access app flow. Needs an app created in the seller's Flipkart Seller API console, then `FLIPKART_APP_ID` and `FLIPKART_APP_SECRET`.
+- **Meesho** has no public seller API, so it stays on report uploads.
+
+The API connectors have not been run against live accounts yet, because that needs the seller's own developer access. Once the keys are in `.env`, the **Sync now** button on the Marketplace page switches on, and you can schedule it:
+
+```bash
+npm run sync                                                     # from the server, e.g. in cron every 30 minutes
+curl -H "Authorization: Bearer $CRON_SECRET" https://your-host/api/cron/sync   # or over HTTP
+```
+
+## Assumptions to confirm with the shop
+
+These were decided to get the first version working and are easy to change:
+
+1. **Marketplace items are cut from rack rolls.** Each listing has a meters-per-unit figure (e.g. a 2.5 m suit piece) and orders take those meters off the rolls. If some items are pre-packed pieces, they can be set up as their own articles.
+2. **Stock is kept per article per rack**, with lot numbers optional on purchases, sales and transfers.
+3. **The shop ships marketplace orders itself** from one dispatch rack per channel (set on the SKU mapping page). Amazon FBA stock isn't tracked.
+4. **Report uploads are enough at the current order volume**, with API sync ready for when it's worth setting up.
+5. **GST bills for counter sales are made in this app**, and the sales register exports as CSV for the accountant or Tally. Marketplaces issue their own invoices for online orders.
+6. **The seller account owner registers for Amazon and Flipkart API access** when the shop wants live sync; nothing here signs up for anything.

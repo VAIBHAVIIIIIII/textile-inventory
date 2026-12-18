@@ -1,0 +1,83 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
+import { str, optStr, int, dateOrNow, fail, done } from "@/lib/form";
+import { createPurchase, createSale, recordPayment, type LineInput } from "@/lib/services/invoices";
+import { StockError } from "@/lib/services/stock";
+import { d } from "@/lib/decimal";
+
+function readLines(form: FormData): LineInput[] {
+  let raw: unknown;
+  try { raw = JSON.parse(str(form, "lines") || "[]"); } catch { throw new StockError("Couldn't read the bill lines"); }
+  if (!Array.isArray(raw) || !raw.length) throw new StockError("Add at least one line with an article, rack and meters");
+  return raw.map((l: Record<string, unknown>) => ({
+    articleId: Number(l.articleId), rackId: Number(l.rackId), meters: String(l.meters ?? ""), ratePerM: String(l.ratePerM ?? "0"),
+    lotNo: l.lotNo ? String(l.lotNo) : null,
+  }));
+}
+
+export async function saleAction(form: FormData) {
+  const user = await requireUser();
+  let id = 0;
+  try {
+    const partyId = int(form, "partyId");
+    if (!partyId) throw new StockError("Choose a customer");
+    const inv = await createSale({
+      partyId, date: dateOrNow(form, "date"), lines: readLines(form), notes: optStr(form, "notes"),
+      paidAmount: str(form, "paidAmount") || 0, paymentMode: str(form, "paymentMode"), userId: user.uid,
+    });
+    id = inv.id;
+  } catch (e) { fail("/sales/new", e); }
+  revalidatePath("/");
+  done(`/invoices/${id}`, "Bill saved and stock taken off the racks");
+}
+
+export async function purchaseAction(form: FormData) {
+  const user = await requireUser();
+  let id = 0;
+  try {
+    const partyId = int(form, "partyId");
+    if (!partyId) throw new StockError("Choose a supplier");
+    const inv = await createPurchase({
+      partyId, supplierInvoiceNo: str(form, "supplierInvoiceNo"), date: dateOrNow(form, "date"), lines: readLines(form),
+      notes: optStr(form, "notes"), paidAmount: str(form, "paidAmount") || 0, paymentMode: str(form, "paymentMode"), userId: user.uid,
+    });
+    id = inv.id;
+  } catch (e) { fail("/purchases/new", e); }
+  revalidatePath("/");
+  done(`/invoices/${id}`, "Purchase saved and stock added to the racks");
+}
+
+export async function saveParty(form: FormData) {
+  await requireUser();
+  const id = int(form, "id");
+  let savedId = id;
+  try {
+    const name = str(form, "name");
+    if (!name) throw new StockError("Enter a name");
+    const type = (["CUSTOMER", "SUPPLIER", "BOTH"].includes(str(form, "type")) ? str(form, "type") : "CUSTOMER") as "CUSTOMER" | "SUPPLIER" | "BOTH";
+    const gstin = str(form, "gstin").toUpperCase();
+    if (gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(gstin)) throw new StockError("That GSTIN doesn't look right (15 characters, e.g. 24ABCDE1234F1Z5)");
+    const data = {
+      name, type, phone: optStr(form, "phone"), email: optStr(form, "email"), gstin: gstin || null,
+      address: optStr(form, "address"), state: optStr(form, "state"), openingBalance: d(str(form, "openingBalance") || "0"),
+    };
+    if (id) await prisma.party.update({ where: { id }, data });
+    else savedId = (await prisma.party.create({ data })).id;
+  } catch (e) { fail(id ? `/parties/${id}/edit` : "/parties/new", e); }
+  revalidatePath("/parties");
+  done(`/parties/${savedId}`, id ? "Details updated" : "Added");
+}
+
+export async function paymentAction(form: FormData) {
+  await requireUser();
+  const partyId = Number(str(form, "partyId"));
+  try {
+    await recordPayment({
+      partyId, direction: str(form, "direction") === "OUT" ? "OUT" : "IN", amount: str(form, "amount"), date: dateOrNow(form, "date"),
+      mode: str(form, "mode"), reference: optStr(form, "reference"), invoiceId: int(form, "invoiceId"),
+    });
+  } catch (e) { fail(`/parties/${partyId}`, e); }
+  done(`/parties/${partyId}`, "Payment recorded");
+}

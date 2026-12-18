@@ -1,0 +1,213 @@
+import { prisma, type Tx } from "../db";
+import { d, r2, sum, type Dec, Decimal } from "../decimal";
+import { shop } from "../config";
+import { metersOnRack, recordMovement, StockError } from "./stock";
+
+export type LineInput = {
+  articleId: number;
+  rackId: number;
+  meters: number | string;
+  ratePerM: number | string;
+  lotNo?: string | null;
+};
+
+type Totals = {
+  lines: { articleId: number; rackId: number; lotNo: string | null; meters: Dec; ratePerM: Dec; gstRate: Dec; amount: Dec }[];
+  subtotal: Dec; cgst: Dec; sgst: Dec; igst: Dec; roundOff: Dec; total: Dec; interState: boolean;
+};
+
+/** Indian financial year label, e.g. 2026-27 for any date from 1 Apr 2026 to 31 Mar 2027. */
+export function financialYear(date: Date) {
+  const ist = new Date(date.getTime() + 330 * 60000);
+  const y = ist.getUTCFullYear();
+  const start = ist.getUTCMonth() >= 3 ? y : y - 1;
+  return `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
+}
+
+export async function nextSaleInvoiceNo(date: Date, db: Tx = prisma) {
+  const prefix = `INV/${financialYear(date)}/`;
+  const last = await db.invoice.findFirst({
+    where: { kind: "SALE", invoiceNo: { startsWith: prefix } },
+    orderBy: { invoiceNo: "desc" },
+    select: { invoiceNo: true },
+  });
+  const n = last ? parseInt(last.invoiceNo.slice(prefix.length), 10) + 1 : 1;
+  return `${prefix}${String(n).padStart(4, "0")}`;
+}
+
+/** GST is split CGST + SGST inside the shop's state and charged as IGST across states. */
+export async function computeTotals(lines: LineInput[], partyState: string | null | undefined, db: Tx = prisma): Promise<Totals> {
+  if (!lines.length) throw new StockError("Add at least one line");
+  const articles = await db.article.findMany({ where: { id: { in: lines.map((l) => l.articleId) } } });
+  const byId = new Map(articles.map((a) => [a.id, a]));
+  const interState = !!partyState && partyState.trim().toLowerCase() !== shop.state.trim().toLowerCase();
+  const out: Totals["lines"] = [];
+  let cgst = new Decimal(0), sgst = new Decimal(0), igst = new Decimal(0);
+  for (const l of lines) {
+    const a = byId.get(l.articleId);
+    if (!a) throw new StockError("One of the articles no longer exists");
+    const meters = r2(l.meters);
+    const rate = r2(l.ratePerM);
+    if (meters.lte(0)) throw new StockError(`Enter meters for ${a.articleNo}`);
+    if (rate.lt(0)) throw new StockError(`Rate for ${a.articleNo} can't be negative`);
+    const amount = r2(meters.times(rate));
+    const tax = amount.times(a.gstRate).div(100);
+    if (interState) igst = igst.plus(tax);
+    else { cgst = cgst.plus(tax.div(2)); sgst = sgst.plus(tax.div(2)); }
+    out.push({ articleId: a.id, rackId: l.rackId, lotNo: l.lotNo || null, meters, ratePerM: rate, gstRate: d(a.gstRate), amount });
+  }
+  cgst = r2(cgst); sgst = r2(sgst); igst = r2(igst);
+  const subtotal = sum(out, (l) => l.amount);
+  const exact = subtotal.plus(cgst).plus(sgst).plus(igst);
+  const total = exact.toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
+  return { lines: out, subtotal, cgst, sgst, igst, roundOff: r2(total.minus(exact)), total, interState };
+}
+
+export async function createSale(input: {
+  partyId: number;
+  date?: Date;
+  lines: LineInput[];
+  notes?: string | null;
+  paidAmount?: number | string;
+  paymentMode?: string;
+  userId?: number | null;
+}) {
+  const date = input.date ?? new Date();
+  return prisma.$transaction(async (tx) => {
+    const party = await tx.party.findUniqueOrThrow({ where: { id: input.partyId } });
+    const totals = await computeTotals(input.lines, party.state, tx);
+
+    // Walk-in and wholesale sales may not take a rack below zero.
+    const need = new Map<string, Dec>();
+    for (const l of totals.lines) {
+      const k = `${l.articleId}:${l.rackId}`;
+      need.set(k, (need.get(k) ?? new Decimal(0)).plus(l.meters));
+    }
+    for (const [k, meters] of need) {
+      const [articleId, rackId] = k.split(":").map(Number);
+      const available = await metersOnRack(articleId, rackId, tx);
+      if (available.lt(meters)) {
+        const a = await tx.article.findUnique({ where: { id: articleId } });
+        const r = await tx.rack.findUnique({ where: { id: rackId } });
+        throw new StockError(
+          `Rack ${r?.rackNo} has only ${available.toFixed(2)} m of ${a?.articleNo}, but the bill needs ${meters.toFixed(2)} m`,
+        );
+      }
+    }
+
+    const invoiceNo = await nextSaleInvoiceNo(date, tx);
+    const invoice = await tx.invoice.create({
+      data: {
+        invoiceNo, kind: "SALE", partyId: party.id, date, placeOfSupply: party.state || shop.state,
+        subtotal: totals.subtotal, cgst: totals.cgst, sgst: totals.sgst, igst: totals.igst,
+        roundOff: totals.roundOff, total: totals.total, notes: input.notes || null, userId: input.userId ?? null,
+        lines: { create: totals.lines },
+      },
+      include: { lines: true },
+    });
+    for (const line of invoice.lines) {
+      await recordMovement(tx, {
+        articleId: line.articleId, rackId: line.rackId, meters: d(line.meters).neg(), type: "SALE",
+        refType: "invoice", refId: invoice.id, lotNo: line.lotNo, userId: input.userId, at: date,
+      });
+    }
+    const paid = r2(input.paidAmount ?? 0);
+    if (paid.gt(0)) {
+      await tx.payment.create({
+        data: { partyId: party.id, invoiceId: invoice.id, direction: "IN", amount: paid, date, mode: input.paymentMode || "Cash" },
+      });
+    }
+    return invoice;
+  });
+}
+
+export async function createPurchase(input: {
+  partyId: number;
+  supplierInvoiceNo: string;
+  date?: Date;
+  lines: LineInput[];
+  notes?: string | null;
+  paidAmount?: number | string;
+  paymentMode?: string;
+  userId?: number | null;
+}) {
+  const date = input.date ?? new Date();
+  const invoiceNo = input.supplierInvoiceNo.trim();
+  if (!invoiceNo) throw new StockError("Enter the supplier's bill number");
+  return prisma.$transaction(async (tx) => {
+    const party = await tx.party.findUniqueOrThrow({ where: { id: input.partyId } });
+    const clash = await tx.invoice.findFirst({ where: { kind: "PURCHASE", invoiceNo, partyId: party.id } });
+    if (clash) throw new StockError(`Bill ${invoiceNo} from ${party.name} is already entered`);
+    const totals = await computeTotals(input.lines, party.state, tx);
+    // Purchase bill numbers are the supplier's; keep them unique per supplier.
+    const storedNo = (await tx.invoice.findFirst({ where: { kind: "PURCHASE", invoiceNo } }))
+      ? `${invoiceNo} (${party.id})`
+      : invoiceNo;
+    const invoice = await tx.invoice.create({
+      data: {
+        invoiceNo: storedNo, kind: "PURCHASE", partyId: party.id, date, placeOfSupply: shop.state,
+        subtotal: totals.subtotal, cgst: totals.cgst, sgst: totals.sgst, igst: totals.igst,
+        roundOff: totals.roundOff, total: totals.total, notes: input.notes || null, userId: input.userId ?? null,
+        lines: { create: totals.lines },
+      },
+      include: { lines: true },
+    });
+    for (const line of invoice.lines) {
+      await recordMovement(tx, {
+        articleId: line.articleId, rackId: line.rackId, meters: line.meters, type: "PURCHASE",
+        refType: "invoice", refId: invoice.id, lotNo: line.lotNo, userId: input.userId, at: date,
+      });
+    }
+    const paid = r2(input.paidAmount ?? 0);
+    if (paid.gt(0)) {
+      await tx.payment.create({
+        data: { partyId: party.id, invoiceId: invoice.id, direction: "OUT", amount: paid, date, mode: input.paymentMode || "Cash" },
+      });
+    }
+    return invoice;
+  });
+}
+
+export async function recordPayment(input: {
+  partyId: number;
+  direction: "IN" | "OUT";
+  amount: number | string;
+  date?: Date;
+  mode?: string;
+  reference?: string | null;
+  invoiceId?: number | null;
+}) {
+  const amount = r2(input.amount);
+  if (amount.lte(0)) throw new StockError("Enter an amount");
+  return prisma.payment.create({
+    data: {
+      partyId: input.partyId, direction: input.direction, amount, date: input.date ?? new Date(),
+      mode: input.mode || "Cash", reference: input.reference || null, invoiceId: input.invoiceId ?? null,
+    },
+  });
+}
+
+/** Positive: the party owes the shop. Negative: the shop owes the party. */
+export async function partyBalances(partyIds?: number[], db: Tx = prisma): Promise<Map<number, Dec>> {
+  const where = partyIds ? { partyId: { in: partyIds } } : {};
+  const [parties, inv, pay] = await Promise.all([
+    db.party.findMany({ where: partyIds ? { id: { in: partyIds } } : {}, select: { id: true, openingBalance: true } }),
+    db.invoice.groupBy({ by: ["partyId", "kind"], where, _sum: { total: true } }),
+    db.payment.groupBy({ by: ["partyId", "direction"], where, _sum: { amount: true } }),
+  ]);
+  const bal = new Map(parties.map((p) => [p.id, d(p.openingBalance)]));
+  for (const r of inv) {
+    const t = d(r._sum.total);
+    bal.set(r.partyId, (bal.get(r.partyId) ?? new Decimal(0)).plus(r.kind === "SALE" ? t : t.neg()));
+  }
+  for (const r of pay) {
+    const a = d(r._sum.amount);
+    bal.set(r.partyId, (bal.get(r.partyId) ?? new Decimal(0)).plus(r.direction === "IN" ? a.neg() : a));
+  }
+  return bal;
+}
+
+export async function invoicePaid(invoiceId: number, db: Tx = prisma) {
+  const agg = await db.payment.aggregate({ where: { invoiceId }, _sum: { amount: true } });
+  return d(agg._sum.amount);
+}
