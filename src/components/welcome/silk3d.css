@@ -27,26 +27,26 @@
 .silk3d nav .links{display:flex;gap:26px;font-size:13.5px;color:rgba(255,255,255,.62)}
 .silk3d nav a{color:inherit;text-decoration:none}
 .silk3d nav .right{margin-left:auto;display:flex;align-items:center;gap:18px;font-size:13.5px;color:rgba(255,255,255,.7)}
-.silk3d .btn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 18px;border-radius:9px;font:600 14px/1 Inter,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,.1);color:#fff;background:rgba(255,255,255,.04);pointer-events:auto}
-.silk3d .btn:hover{background:rgba(255,255,255,.08)}
-.silk3d .btn.g{background:#34d399;border-color:#34d399;color:#04140d}
-.silk3d .btn.g:hover{background:#6ee7b7}
-.silk3d .btn.w{height:38px;background:#fff;color:#0b0d0e;border-color:#fff}
+.silk3d .sbtn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 18px;border-radius:9px;font:600 14px/1 Inter,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,.1);color:#fff;background:rgba(255,255,255,.04);pointer-events:auto}
+.silk3d .sbtn:hover{background:rgba(255,255,255,.08)}
+.silk3d .sbtn.g{background:#34d399;border-color:#34d399;color:#04140d}
+.silk3d .sbtn.g:hover{background:#6ee7b7}
+.silk3d .sbtn.w{height:38px;background:#fff;color:#0b0d0e;border-color:#fff}
 .silk3d #story{position:relative}
 .silk3d #scenes{position:fixed;inset:0;pointer-events:none;z-index:2}
 .silk3d .in{position:relative;height:100%;max-width:1240px;margin:0 auto;padding:0 clamp(16px,3vw,32px)}
 .silk3d .sc{position:absolute;opacity:0;will-change:transform,opacity}
 .silk3d .eye{margin:0;display:flex;align-items:center;gap:10px;font-size:11px;letter-spacing:.14em;color:rgba(255,255,255,.62);text-transform:uppercase}
 .silk3d .eye b{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.2)}
-.silk3d h1,.silk3d h2{margin:18px 0 0;font-weight:500;line-height:.98;letter-spacing:-.05em;color:#fff}
+.silk3d h1,.silk3d h2,.silk3d h3{font-family:Inter,ui-sans-serif,system-ui,sans-serif;margin:18px 0 0;font-weight:500;line-height:.98;letter-spacing:-.05em;color:#fff}
 .silk3d h1{font-size:clamp(44px,6.4vw,86px)}
 .silk3d h2{font-size:clamp(40px,5.2vw,72px)}
 .silk3d h2.huge{font-size:clamp(58px,8vw,112px)}
 .silk3d h1 span,.silk3d h2 span{color:#6b7177}
 .silk3d .lede{margin:22px 0 0;max-width:420px;color:rgba(255,255,255,.6);font-size:16px}
 .silk3d .cta{margin-top:26px;display:flex;gap:12px;flex-wrap:wrap}
-.silk3d .card{border-radius:14px;padding:16px 18px;background:rgba(17,20,22,.92);border:1px solid rgba(255,255,255,.08);box-shadow:0 30px 60px -30px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.04);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-.silk3d .card .top{display:flex;justify-content:space-between;font-size:10px;letter-spacing:.14em;color:rgba(255,255,255,.45)}
+.silk3d .scard{border-radius:14px;padding:16px 18px;background:rgba(17,20,22,.92);border:1px solid rgba(255,255,255,.08);box-shadow:0 30px 60px -30px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.04);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.silk3d .scard .top{display:flex;justify-content:space-between;font-size:10px;letter-spacing:.14em;color:rgba(255,255,255,.45)}
 .silk3d .big{margin-top:6px;font-weight:500;font-size:36px;letter-spacing:-.045em;line-height:1.05;color:#fff}
 .silk3d .bar{display:flex;gap:4px;height:4px;margin-top:12px}
 .silk3d .bar i{border-radius:4px}

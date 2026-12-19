@@ -412,7 +412,7 @@ function frame(now) {
   // group pose
   group.scale.setScalar(P.sc);
   group.rotation.set(0, P.ry + (reduce ? 0 : Math.sin(t * 0.25) * 0.02), P.rz);
-  camera.setViewOffset(vw, vh, -vw * P.ox, -vh * P.oy, vw, vh);
+  camera.setViewOffset(vw, vh, vw * P.ox, vh * P.oy, vw, vh); // negative ox puts the silk right of centre, positive oy lifts it
   cmx += (mx - cmx) * (1 - Math.exp(-dt * 3)); cmy += (my - cmy) * (1 - Math.exp(-dt * 3));
   camera.position.set(-6.4 + cmx * 1.2, 5.2 - cmy * 0.8 + (reduce ? 0 : Math.sin(t * 0.4) * 0.05), 13.2);
   camera.lookAt(target);
