@@ -1,0 +1,33 @@
+import "server-only";
+import { prisma } from "./db";
+import { parseScan } from "./codes";
+import { istDay } from "./dates";
+import { getSettings } from "./settings";
+import type { LabelData } from "./labels";
+
+const KIND = { ROLL: "Roll", SUITING: "Suiting", TAGA: "Taga", THAAN: "Thaan", CUT: "Cut piece" } as const;
+
+/** What goes on each label. Never the mill's name or numbers. */
+export async function labelData(codesParam: string): Promise<LabelData[]> {
+  const raw = codesParam.split(",").map((c) => c.trim()).filter(Boolean).slice(0, 500);
+  const s = await getSettings();
+  const out: LabelData[] = [];
+  for (const c of raw) {
+    const p = parseScan(c);
+    if (p.type === "rack") {
+      const r = await prisma.rack.findUnique({ where: { code: p.code } });
+      if (r) out.push({ type: "rack", code: r.code, godown: r.godown });
+    } else if (p.type === "item") {
+      const i = await prisma.item.findUnique({ where: { code: p.code }, include: { rack: { select: { code: true } }, inward: { select: { inwardDate: true } } } });
+      if (!i) continue;
+      const date = istDay(i.inward?.inwardDate ?? i.createdAt).split("-").reverse().join("-");
+      if (i.depth === 0) {
+        out.push({ type: "roll", code: i.code, kindLabel: KIND[i.kind], category: i.category, count: i.count, meters: i.usableCm, date, rack: i.rack?.code ?? null });
+      } else {
+        const dest = i.destination ? s.destinations.find((d) => d.key === i.destination)?.label ?? i.destination : null;
+        out.push({ type: "piece", code: i.code, kindLabel: KIND[i.kind], meters: i.usableCm, date, destination: dest });
+      }
+    }
+  }
+  return out;
+}

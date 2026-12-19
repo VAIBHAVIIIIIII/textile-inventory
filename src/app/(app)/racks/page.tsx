@@ -1,64 +1,54 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
-import { stockByArticleRack } from "@/lib/services/stock";
-import { num } from "@/lib/decimal";
-import { fmtM } from "@/lib/format";
-import { saveRack } from "@/app/actions/inventory";
-import { Alert, Bar, Card, Field, PageHeader } from "@/components/ui";
-import { SubmitButton } from "@/components/SubmitButton";
+import { requireUser, isSupervisor } from "@/lib/auth";
+import { getT } from "@/lib/lang";
+import { mtr } from "@/lib/meters";
+import { PageHead } from "@/components/ui";
+import { AddRacks } from "@/components/AddRacks";
+import { IconPrinter, IconRacks } from "@/components/icons";
 
 export const metadata = { title: "Racks" };
+export const dynamic = "force-dynamic";
 
-export default async function Racks({ searchParams }: { searchParams: Promise<{ error?: string; notice?: string }> }) {
-  const sp = await searchParams;
-  const [racks, stock, articles] = await Promise.all([
-    prisma.rack.findMany({ orderBy: { rackNo: "asc" } }), stockByArticleRack(), prisma.article.findMany({ select: { id: true, articleNo: true } }),
-  ]);
-  const artNo = new Map(articles.map((a) => [a.id, a.articleNo]));
-  const total = stock.reduce((s, x) => s + num(x.meters), 0);
+export default async function Page() {
+  const user = await requireUser();
+  const { lang } = await getT();
+  const racks = await prisma.rack.findMany({ where: { active: true }, orderBy: [{ godown: "asc" }, { row: "asc" }, { shelf: "asc" }] });
+  const sums = await prisma.item.groupBy({ by: ["rackId"], where: { rackId: { not: null } }, _count: true, _sum: { leftCm: true } });
+  const by = new Map(sums.map((x) => [x.rackId, x]));
+  const groups = [
+    { name: "Main godown", list: racks.filter((r) => r.godown === "MAIN") },
+    { name: "Vadgaon", list: racks.filter((r) => r.godown === "VADGAON") },
+  ].filter((g) => g.list.length);
+  const maxCm = Math.max(1, ...sums.map((x) => x._sum.leftCm ?? 0));
+
   return (
-    <>
-      <PageHeader title="Racks" subtitle={`${racks.length} racks · ${fmtM(total)} stored`} />
-      <Alert error={sp.error} notice={sp.notice} />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {racks.map((r) => {
-          const items = stock.filter((s) => s.rackId === r.id).sort((a, b) => num(b.meters) - num(a.meters));
-          const m = items.reduce((s, x) => s + num(x.meters), 0);
-          const cap = r.capacityM ? num(r.capacityM) : 0;
-          return (
-            <Link key={r.id} href={`/racks/${r.id}`} className="card card-pad block transition hover:border-brand-500">
-              <div className="flex items-baseline justify-between">
-                <div className="text-lg font-semibold">{r.rackNo}</div>
-                <div className="text-sm tabular-nums text-slate-600">{fmtM(m)}</div>
-              </div>
-              <div className="text-xs text-slate-500">{r.location ?? "No location set"}</div>
-              {cap > 0 && (
-                <div className="mt-3">
-                  <Bar value={m} max={cap} tone={m / cap > 0.9 ? "bg-amber-500" : "bg-brand-500"} />
-                  <div className="mt-1 text-xs text-slate-500">{Math.round((m / cap) * 100)}% of {fmtM(cap)}</div>
-                </div>
-              )}
-              <div className="mt-3 flex flex-wrap gap-1">
-                {items.slice(0, 5).map((i) => (
-                  <span key={i.articleId} className={`badge ${num(i.meters) < 0 ? "bg-rose-50 text-rose-700" : "bg-slate-100 text-slate-600"}`}>
-                    {artNo.get(i.articleId)} · {num(i.meters)}
-                  </span>
-                ))}
-                {items.length > 5 && <span className="badge bg-slate-100 text-slate-500">+{items.length - 5} more</span>}
-                {items.length === 0 && <span className="text-xs text-slate-400">Empty</span>}
-              </div>
-            </Link>
-          );
-        })}
-      </div>
-      <Card title="Add a rack" className="mt-6 max-w-2xl">
-        <form action={saveRack} className="grid gap-3 sm:grid-cols-4">
-          <Field label="Rack no."><input name="rackNo" required className="input uppercase" placeholder="R-11" /></Field>
-          <Field label="Location" className="sm:col-span-2"><input name="location" className="input" placeholder="First floor, bay G" /></Field>
-          <Field label="Capacity (m)"><input name="capacityM" inputMode="decimal" className="input" /></Field>
-          <div className="sm:col-span-4"><SubmitButton>Add rack</SubmitButton></div>
-        </form>
-      </Card>
-    </>
+    <div className="space-y-5">
+      <PageHead icon={<IconRacks className="h-8 w-8" />} k="racks" tone="bg-ink" lang={lang}>
+        {isSupervisor(user) && <Link href={`/labels/print?codes=${racks.map((r) => r.code).join(",")}`} className="btn border-white bg-white text-ink"><IconPrinter className="h-5 w-5" /> All rack labels</Link>}
+      </PageHead>
+      {groups.map((g) => (
+        <section key={g.name}>
+          <h2 className="mb-2 text-xl">{g.name}</h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {g.list.map((r) => {
+              const x = by.get(r.id);
+              const n = x?._count ?? 0;
+              const cm = x?._sum.leftCm ?? 0;
+              return (
+                <Link key={r.id} href={`/racks/${r.code}`} className={`rounded-2xl p-4 shadow-sm ring-2 hover:brightness-95 ${n ? "bg-white ring-slate-200" : "bg-slate-50 ring-dashed ring-slate-200"}`}>
+                  <div className="code text-2xl">{r.code}</div>
+                  <div className="mt-1 text-lg font-bold">{n ? `${n} pieces` : "Empty"}</div>
+                  <div className="text-base text-slate-600">{n ? mtr(cm) : "\u00a0"}</div>
+                  <div className="mt-2 h-2 rounded-full bg-slate-200"><div className="h-2 rounded-full bg-put" style={{ width: `${Math.round((cm / maxCm) * 100)}%` }} /></div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+      {!racks.length && <p className="text-lg">No racks yet.</p>}
+      {isSupervisor(user) && <AddRacks />}
+    </div>
   );
 }

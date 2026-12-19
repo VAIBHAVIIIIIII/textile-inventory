@@ -1,5 +1,6 @@
-// Textile inventory: stock is never typed in. It is the sum of stock movements
-// for an article on a rack. Meters are decimals with 2 places.
+// Barcode roll tracking. One Item table holds rolls, tagas, thaans, cut pieces and suiting
+// book folds; an append-only Event table records everything that happens to them.
+// Meters are stored in centimetres as whole numbers (99.6 m = 9960).
 
 generator client {
   provider = "prisma-client-js"
@@ -12,467 +13,202 @@ datasource db {
 
 enum Role {
   OWNER
+  SUPERVISOR
   STAFF
 }
 
-enum MovementType {
-  OPENING
-  PURCHASE
-  SALE
-  CHANNEL_SALE
-  CHANNEL_CANCEL
-  RETURN
-  TRANSFER_IN
-  TRANSFER_OUT
-  ADJUSTMENT
-  DAMAGE
+enum ItemKind {
+  ROLL
+  SUITING
+  TAGA
+  THAAN
+  CUT
 }
 
-enum PartyType {
-  CUSTOMER
-  SUPPLIER
-  BOTH
-}
-
-enum InvoiceKind {
-  SALE
-  PURCHASE
-}
-
-enum PaymentDirection {
-  IN
-  OUT
-}
-
-enum ChannelConnection {
-  API
-  IMPORT
-}
-
-enum ChannelOrderStatus {
-  PENDING
-  SHIPPED
-  DELIVERED
-  CANCELLED
-  RETURNED
-}
-
-enum ReturnKind {
-  CUSTOMER
-  COURIER_RTO
-}
-
-enum ReturnStatus {
-  TO_INSPECT
-  RESTOCKED
+enum ItemStatus {
+  RECEIVED // came in, not racked yet
+  IN_RACK
+  OUT_OF_RACK // taken out, at the table
+  SENT // sent to a destination
+  RETURNED // came back, waiting for a rack
   DAMAGED
+  FINISHED // every meter was cut into child pieces
 }
 
-enum ImportKind {
-  ORDERS
-  RETURNS
+enum Godown {
+  MAIN
+  VADGAON
 }
 
-enum QuerySource {
-  WHATSAPP
-  PHONE
-  EMAIL
-  MARKETPLACE
-  WALK_IN
-}
-
-enum QueryCategory {
-  SIZE
-  COLOUR
-  QUALITY
-  DELIVERY
-  RETURN
-  BILLING
-  OTHER
-}
-
-enum RollStatus {
-  IN_STOCK // full roll, untouched
-  CUT // some meters cut from it
-  FINISHED // used up or sold whole
-}
-
-enum QueryStatus {
-  OPEN
-  WAITING
-  CLOSED
+enum EventType {
+  INWARD
+  LABEL_PRINTED
+  LABEL_REPRINTED
+  PUT_AWAY
+  TAKEN_OUT
+  RACK_MISMATCH
+  CUT
+  CHILD_MADE
+  SENT
+  RETURNED
+  MOVED
+  MARKED_DAMAGED
+  CORRECTION
 }
 
 model User {
-  id           Int             @id @default(autoincrement())
-  name         String
-  email        String          @unique
-  passwordHash String
-  role         Role            @default(STAFF)
-  active       Boolean         @default(true)
-  createdAt    DateTime        @default(now())
-  movements    StockMovement[]
-  invoices     Invoice[]
-  queries      Query[]         @relation("assignee")
-  queryNotes   QueryNote[]
-  imports      ImportBatch[]
-  cashEntries  CashEntry[]
+  id          Int       @id @default(autoincrement())
+  name        String
+  phone       String?
+  pinHash     String
+  role        Role      @default(STAFF)
+  active      Boolean   @default(true)
+  failedTries Int       @default(0)
+  lockedUntil DateTime?
+  createdAt   DateTime  @default(now())
+
+  events  Event[]
+  labels  Label[]
+  inwards Inward[]
+  items   Item[]
 }
 
-model MaterialType {
-  id       Int       @id @default(autoincrement())
-  name     String    @unique
-  notes    String?
-  articles Article[]
+model Merchant {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  gstin     String?
+  phone     String?
+  city      String?
+  createdAt DateTime @default(now())
+  inwards   Inward[]
 }
 
-model Article {
-  id               Int             @id @default(autoincrement())
-  articleNo        String          @unique
-  name             String
-  materialTypeId   Int
-  materialType     MaterialType    @relation(fields: [materialTypeId], references: [id])
-  widthIn          Decimal?        @db.Decimal(6, 2)
-  colour           String?
-  supplierCode     String? // the mill's design ref / material no., e.g. Y3010306-04
-  blend            String? // fibre content, e.g. Cotton 70% Tencel 30%
-  ratePerM         Decimal         @db.Decimal(10, 2)
-  purchaseRatePerM Decimal?        @db.Decimal(10, 2)
-  hsnCode          String          @default("5208")
-  gstRate          Decimal         @default(5) @db.Decimal(5, 2)
-  minStockM        Decimal         @default(0) @db.Decimal(12, 2)
-  notes            String?
-  active           Boolean         @default(true)
-  createdAt        DateTime        @default(now())
-  movements        StockMovement[]
-  invoiceLines     InvoiceLine[]
-  channelSkus      ChannelSku[]
-  queries          Query[]
-  rolls            Roll[]
-  supplierRates    SupplierRate[]
+model Inward {
+  id          Int      @id @default(autoincrement())
+  merchantId  Int
+  merchant    Merchant @relation(fields: [merchantId], references: [id])
+  invoiceNo   String
+  inwardDate  DateTime
+  note        String?
+  createdById Int
+  createdBy   User     @relation(fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+  items       Item[]
 
-  @@index([supplierCode])
+  @@unique([merchantId, invoiceNo])
 }
 
 model Rack {
-  id           Int             @id @default(autoincrement())
-  rackNo       String          @unique
-  location     String?
-  capacityM    Decimal?        @db.Decimal(12, 2)
-  movements    StockMovement[]
-  invoiceLines InvoiceLine[]
-  skus         ChannelSku[]
-  returns      Return[]
-  channels     Channel[]
-  rolls        Roll[]
+  id        Int      @id @default(autoincrement())
+  code      String   @unique // K-A01-3
+  row       String
+  shelf     Int
+  godown    Godown   @default(MAIN)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  items      Item[]
+  eventsFrom Event[] @relation("fromRack")
+  eventsTo   Event[] @relation("toRack")
+  labels     Label[]
 }
 
-model StockMovement {
-  id        Int          @id @default(autoincrement())
-  articleId Int
-  article   Article      @relation(fields: [articleId], references: [id])
-  rackId    Int
-  rack      Rack         @relation(fields: [rackId], references: [id])
-  lotNo     String?
-  meters    Decimal      @db.Decimal(12, 2) // + in, - out
-  type      MovementType
-  refType   String? // "invoice", "channel_order_line", "return", "transfer", ...
-  refId     Int?
-  note      String?
-  at        DateTime     @default(now())
-  userId    Int?
-  user      User?        @relation(fields: [userId], references: [id])
+model Item {
+  id            Int        @id @default(autoincrement())
+  code          String     @unique // R7KQ2M4, R7KQ2M4-01, S4HD9W2
+  kind          ItemKind
+  parentId      Int?
+  parent        Item?      @relation("family", fields: [parentId], references: [id])
+  children      Item[]     @relation("family")
+  depth         Int        @default(0) // 0 = roll / suiting, 1 = child, 2 = grandchild
+  nextChildNo   Int        @default(1)
+  inwardId      Int?
+  inward        Inward?    @relation(fields: [inwardId], references: [id])
+  category      String // A-J
+  count         Int?
+  construction  String?
+  finish        String?
+  remark        String?
+  millCm        Int? // meters as the mill wrote them (rolls only)
+  trimCm        Int        @default(0) // trim taken off at inward
+  usableCm      Int // meters this piece started with
+  leftCm        Int // meters still on this piece (not cut into children)
+  lossCm        Int        @default(0) // meters found short (returns, corrections)
+  status        ItemStatus @default(RECEIVED)
+  rackId        Int?
+  rack          Rack?      @relation(fields: [rackId], references: [id])
+  destination   String? // dispatch, retail, online, sample, other, vadgaon
+  destRef       String? // bill no., order no., person
+  platform      String? // Meesho, Amazon, Flipkart (online only)
+  sentAt        DateTime?
+  createdById   Int
+  createdBy     User       @relation(fields: [createdById], references: [id])
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
 
-  @@index([articleId, rackId])
-  @@index([refType, refId])
-  @@index([at])
-}
-
-model Party {
-  id             Int       @id @default(autoincrement())
-  type           PartyType @default(CUSTOMER)
-  name           String
-  phone          String?
-  email          String?
-  gstin          String?
-  address        String?
-  state          String?
-  openingBalance Decimal   @default(0) @db.Decimal(12, 2) // + they owe us, - we owe them
-  createdAt      DateTime  @default(now())
-  invoices       Invoice[]
-  payments       Payment[]
-  rolls          Roll[]
-  supplierRates  SupplierRate[]
-}
-
-model Invoice {
-  id            Int           @id @default(autoincrement())
-  invoiceNo     String
-  kind          InvoiceKind
-  partyId       Int
-  party         Party         @relation(fields: [partyId], references: [id])
-  date          DateTime      @default(now())
-  placeOfSupply String?
-  poNo          String? // our purchase order / the mill's sales order no.
-  transporter   String?
-  lrNo          String? // lorry receipt
-  ewayBillNo    String?
-  packages      Int? // rolls / bales received
-  netWtKg       Decimal?      @db.Decimal(10, 2)
-  grossWtKg     Decimal?      @db.Decimal(10, 2)
-  freight       Decimal       @default(0) @db.Decimal(12, 2) // freight + insurance, taxable
-  subtotal      Decimal       @db.Decimal(12, 2)
-  cgst          Decimal       @default(0) @db.Decimal(12, 2)
-  sgst          Decimal       @default(0) @db.Decimal(12, 2)
-  igst          Decimal       @default(0) @db.Decimal(12, 2)
-  roundOff      Decimal       @default(0) @db.Decimal(6, 2)
-  total         Decimal       @db.Decimal(12, 2)
-  notes         String?
-  createdAt     DateTime      @default(now())
-  userId        Int?
-  user          User?         @relation(fields: [userId], references: [id])
-  lines         InvoiceLine[]
-  payments      Payment[]
-  rolls         Roll[]
-
-  @@unique([kind, invoiceNo])
-  @@index([date])
-}
-
-model InvoiceLine {
-  id        Int     @id @default(autoincrement())
-  invoiceId Int
-  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  articleId Int
-  article   Article @relation(fields: [articleId], references: [id])
-  rackId    Int
-  rack      Rack    @relation(fields: [rackId], references: [id])
-  lotNo     String?
-  grade     String?
-  meters    Decimal @db.Decimal(12, 2)
-  ratePerM  Decimal @db.Decimal(10, 2)
-  gstRate   Decimal @db.Decimal(5, 2)
-  amount    Decimal @db.Decimal(12, 2) // taxable value
-}
-
-model Payment {
-  id        Int              @id @default(autoincrement())
-  partyId   Int
-  party     Party            @relation(fields: [partyId], references: [id])
-  invoiceId Int?
-  invoice   Invoice?         @relation(fields: [invoiceId], references: [id])
-  direction PaymentDirection
-  amount    Decimal          @db.Decimal(12, 2)
-  date      DateTime         @default(now())
-  mode      String           @default("Cash") // Cash, UPI, Bank, Cheque
-  reference String?
-  notes     String?
-}
-
-model Channel {
-  id            Int               @id @default(autoincrement())
-  code          String            @unique // AMAZON, FLIPKART, MEESHO
-  name          String
-  connection    ChannelConnection @default(IMPORT)
-  lastSyncedAt  DateTime?
-  defaultRackId Int?
-  defaultRack   Rack?             @relation(fields: [defaultRackId], references: [id])
-  skus          ChannelSku[]
-  orders        ChannelOrder[]
-  returns       Return[]
-  imports       ImportBatch[]
-  queries       Query[]
-}
-
-model ChannelSku {
-  id            Int                @id @default(autoincrement())
-  channelId     Int
-  channel       Channel            @relation(fields: [channelId], references: [id])
-  platformSku   String
-  title         String?
-  articleId     Int
-  article       Article            @relation(fields: [articleId], references: [id])
-  metersPerUnit Decimal            @db.Decimal(8, 2)
-  rackId        Int? // preferred rack to pick from
-  rack          Rack?              @relation(fields: [rackId], references: [id])
-  lines         ChannelOrderLine[]
-
-  @@unique([channelId, platformSku])
-}
-
-model ChannelOrder {
-  id              Int                @id @default(autoincrement())
-  channelId       Int
-  channel         Channel            @relation(fields: [channelId], references: [id])
-  platformOrderId String
-  orderedAt       DateTime
-  status          ChannelOrderStatus @default(PENDING)
-  buyerCity       String?
-  buyerState      String?
-  total           Decimal            @default(0) @db.Decimal(12, 2)
-  source          String             @default("import") // import | api | demo
-  raw             Json?
-  importBatchId   Int?
-  importBatch     ImportBatch?       @relation(fields: [importBatchId], references: [id])
-  createdAt       DateTime           @default(now())
-  updatedAt       DateTime           @updatedAt
-  lines           ChannelOrderLine[]
-  queries         Query[]
-
-  @@unique([channelId, platformOrderId])
-  @@index([orderedAt])
-}
-
-model ChannelOrderLine {
-  id            Int          @id @default(autoincrement())
-  orderId       Int
-  order         ChannelOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  lineKey       String // platform order item id, or the SKU when the report has none
-  platformSku   String
-  productTitle  String?
-  channelSkuId  Int?
-  channelSku    ChannelSku?  @relation(fields: [channelSkuId], references: [id])
-  qty           Int
-  meters        Decimal?     @db.Decimal(12, 2)
-  price         Decimal      @default(0) @db.Decimal(12, 2)
-  stockDeducted Boolean      @default(false)
-  returns       Return[]
-
-  @@unique([orderId, lineKey])
-}
-
-model Return {
-  id               Int              @id @default(autoincrement())
-  channelId        Int
-  channel          Channel          @relation(fields: [channelId], references: [id])
-  orderLineId      Int
-  orderLine        ChannelOrderLine @relation(fields: [orderLineId], references: [id])
-  platformReturnId String
-  kind             ReturnKind       @default(CUSTOMER)
-  reason           String?
-  qty              Int              @default(1)
-  receivedOn       DateTime?
-  status           ReturnStatus     @default(TO_INSPECT)
-  restockedRackId  Int?
-  restockedRack    Rack?            @relation(fields: [restockedRackId], references: [id])
-  refundAmount     Decimal?         @db.Decimal(12, 2)
-  inspectedAt      DateTime?
-  inspectionNote   String?
-  createdAt        DateTime         @default(now())
-
-  @@unique([channelId, platformReturnId])
-}
-
-model ImportBatch {
-  id           Int            @id @default(autoincrement())
-  channelId    Int
-  channel      Channel        @relation(fields: [channelId], references: [id])
-  kind         ImportKind
-  fileName     String
-  rowsTotal    Int            @default(0)
-  rowsCreated  Int            @default(0)
-  rowsUpdated  Int            @default(0)
-  rowsSkipped  Int            @default(0)
-  unmappedSkus Json?
-  errors       Json?
-  createdAt    DateTime       @default(now())
-  userId       Int?
-  user         User?          @relation(fields: [userId], references: [id])
-  orders       ChannelOrder[]
-}
-
-model Query {
-  id              Int           @id @default(autoincrement())
-  subject         String
-  customerName    String?
-  customerContact String?
-  source          QuerySource   @default(WHATSAPP)
-  category        QueryCategory @default(OTHER)
-  status          QueryStatus   @default(OPEN)
-  channelId       Int?
-  channel         Channel?      @relation(fields: [channelId], references: [id])
-  orderId         Int?
-  order           ChannelOrder? @relation(fields: [orderId], references: [id])
-  articleId       Int?
-  article         Article?      @relation(fields: [articleId], references: [id])
-  assignedToId    Int?
-  assignedTo      User?         @relation("assignee", fields: [assignedToId], references: [id])
-  openedAt        DateTime      @default(now())
-  closedAt        DateTime?
-  notes           QueryNote[]
+  millRef MillRef?
+  events  Event[]
+  labels  Label[]
 
   @@index([status])
+  @@index([category])
+  @@index([rackId])
+  @@index([parentId])
 }
 
-model QueryNote {
-  id      Int      @id @default(autoincrement())
-  queryId Int
-  query   Query    @relation(fields: [queryId], references: [id], onDelete: Cascade)
-  userId  Int?
-  user    User?    @relation(fields: [userId], references: [id])
-  body    String
-  at      DateTime @default(now())
+/// The mill's own numbers. Owner-only: staff screens and exports never read this table.
+model MillRef {
+  id          Int     @id @default(autoincrement())
+  itemId      Int     @unique
+  item        Item    @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  materialNo  String?
+  rollNo      String?
+  batchNo     String?
+  millBarcode String?
+
+  @@index([materialNo])
+  @@index([millBarcode])
 }
 
-/// One roll (than) of fabric as it arrived from the mill. Stock itself is still the movement
-/// ledger; rolls say which physical pieces make up that stock and where each one sits.
-model Roll {
-  id         Int        @id @default(autoincrement())
-  rollNo     String
-  articleId  Int
-  article    Article    @relation(fields: [articleId], references: [id])
-  rackId     Int
-  rack       Rack       @relation(fields: [rackId], references: [id])
-  supplierId Int?
-  supplier   Party?     @relation(fields: [supplierId], references: [id])
-  invoiceId  Int?
-  invoice    Invoice?   @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
-  lotNo      String?
-  grade      String?
-  meters     Decimal    @db.Decimal(10, 2) // as received
-  netWtKg    Decimal?   @db.Decimal(8, 2)
-  grossWtKg  Decimal?   @db.Decimal(8, 2)
-  pieces     String? // a roll made of joined pieces, e.g. "17+16"
-  status     RollStatus @default(IN_STOCK)
-  note       String?
-  receivedAt DateTime   @default(now())
-  updatedAt  DateTime   @updatedAt
+/// Never edited or deleted. A correction is a new event.
+model Event {
+  id          Int       @id @default(autoincrement())
+  type        EventType
+  itemId      Int?
+  item        Item?     @relation(fields: [itemId], references: [id])
+  fromRackId  Int?
+  fromRack    Rack?     @relation("fromRack", fields: [fromRackId], references: [id])
+  toRackId    Int?
+  toRack      Rack?     @relation("toRack", fields: [toRackId], references: [id])
+  cm          Int?
+  destination String?
+  reference   String?
+  childCode   String? // on a CUT event: the piece that was made
+  warning     Boolean   @default(false)
+  note        String?
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id])
+  at          DateTime  @default(now())
 
-  @@unique([supplierId, rollNo])
-  @@index([articleId, status])
-  @@index([rackId, status])
-  @@index([lotNo])
+  @@index([at])
+  @@index([itemId])
+  @@index([type])
 }
 
-/// The last rate each supplier charged for an article, per grade ("" = any grade).
-/// Filled in from purchase bills, and used as the default on the next bill.
-model SupplierRate {
+model Label {
   id        Int      @id @default(autoincrement())
-  partyId   Int
-  party     Party    @relation(fields: [partyId], references: [id], onDelete: Cascade)
-  articleId Int
-  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
-  grade     String   @default("")
-  ratePerM  Decimal  @db.Decimal(10, 2)
-  updatedAt DateTime @updatedAt
-
-  @@unique([partyId, articleId, grade])
+  itemId    Int?
+  item      Item?    @relation(fields: [itemId], references: [id])
+  rackId    Int?
+  rack      Rack?    @relation(fields: [rackId], references: [id])
+  reprint   Boolean  @default(false)
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  printedAt DateTime @default(now())
 }
 
-/// Money in or out that isn't a bill payment: rent, salaries, electricity, marketplace fees and payouts, owner's capital.
-model CashEntry {
-  id        Int              @id @default(autoincrement())
-  direction PaymentDirection
-  category  String
-  amount    Decimal          @db.Decimal(12, 2)
-  date      DateTime         @default(now())
-  mode      String           @default("Cash") // Cash, UPI, Bank, Cheque
-  paidTo    String? // who was paid, or who paid
-  reference String?
-  notes     String?
-  userId    Int?
-  user      User?            @relation(fields: [userId], references: [id])
-  createdAt DateTime         @default(now())
-
-  @@index([date])
+/// Lists and numbers the client can change without code changes (JSON values).
+model Setting {
+  key   String @id
+  value Json
 }

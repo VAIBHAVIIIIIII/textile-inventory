@@ -1,7 +1,0 @@
-Reason for Credit Entry,Sub Order No,Order Date,Customer State,Product Name,SKU,Size,Quantity,Supplier Listed Price (Incl. GST + Commission),Supplier Discounted Price (Incl GST and Commision),Packet Id
-DELIVERED,210667830051298112_1,2026-12-11,Bihar,Rayon suit material,MSH-RY205-25,Free Size,1,499,449,PKTDEMO01
-DELIVERED,210667830062114471_1,2026-12-12,Uttar Pradesh,Navy chiffon dupatta,MSH-CH120-DUP,Free Size,1,299,279,PKTDEMO02
-RTO_COMPLETE,210667830070036219_1,2026-12-12,Odisha,Satin fabric 3 m,MSH-PL701-3M,Free Size,1,279,259,PKTDEMO03
-SHIPPED,210667830084400125_1,2026-12-15,Telangana,Rayon suit material,MSH-RY205-25,Free Size,2,998,898,PKTDEMO04
-READY_TO_SHIP,210667830091177730_1,2026-12-16,Assam,Linen blend shirt piece,MSH-LN501-SHIRT,Free Size,1,399,379,PKTDEMO05
-CANCELLED,210667830095561208_1,2026-12-16,Punjab,Navy chiffon dupatta,MSH-CH120-DUP,Free Size,1,299,279,PKTDEMO06

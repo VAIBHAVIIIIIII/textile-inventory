@@ -4,23 +4,35 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { SESSION_COOKIE, signSession } from "@/lib/session";
-import { requireOwner } from "@/lib/auth";
-import { str, fail, done } from "@/lib/form";
+import { parseLang } from "@/lib/i18n";
 
-export async function login(form: FormData) {
-  const email = str(form, "email").toLowerCase();
-  const password = str(form, "password");
-  const next = str(form, "next");
-  const user = await prisma.user.findUnique({ where: { email } });
-  if (!user || !user.active || !(await bcrypt.compare(password, user.passwordHash))) {
-    redirect(`/login?error=${encodeURIComponent("Wrong email or password")}${next ? `&next=${encodeURIComponent(next)}` : ""}`);
+const MAX_TRIES = 5;
+const LOCK_MINUTES = 5;
+
+export async function loginWithPin(userId: number, pin: string): Promise<{ ok: false; error: string } | { ok: true }> {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user || !user.active) return { ok: false, error: "This login is switched off" };
+  if (user.lockedUntil && user.lockedUntil > new Date()) {
+    const mins = Math.ceil((user.lockedUntil.getTime() - Date.now()) / 60000);
+    return { ok: false, error: `Too many wrong PINs. Try again in ${mins} min` };
   }
+  const good = /^\d{4,6}$/.test(pin) && (await bcrypt.compare(pin, user.pinHash));
+  if (!good) {
+    const tries = user.failedTries + 1;
+    await prisma.user.update({
+      where: { id: user.id },
+      data: tries >= MAX_TRIES ? { failedTries: 0, lockedUntil: new Date(Date.now() + LOCK_MINUTES * 60000) } : { failedTries: tries },
+    });
+    return { ok: false, error: tries >= MAX_TRIES ? `Wrong PIN. Locked for ${LOCK_MINUTES} min` : `Wrong PIN (${MAX_TRIES - tries} tries left)` };
+  }
+  await prisma.user.update({ where: { id: user.id }, data: { failedTries: 0, lockedUntil: null } });
   const token = await signSession({ uid: user.id, name: user.name, role: user.role });
-  (await cookies()).set(SESSION_COOKIE, token, {
-    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" && process.env.INSECURE_COOKIES !== "1",
-    path: "/", maxAge: 7 * 24 * 3600,
+  const store = await cookies();
+  store.set(SESSION_COOKIE, token, {
+    httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 12,
+    secure: process.env.NODE_ENV === "production" && process.env.INSECURE_COOKIES !== "1",
   });
-  redirect(next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
+  return { ok: true };
 }
 
 export async function logout() {
@@ -28,35 +40,6 @@ export async function logout() {
   redirect("/login");
 }
 
-export async function createUser(form: FormData) {
-  await requireOwner();
-  try {
-    const password = str(form, "password");
-    if (password.length < 6) throw new Error("Use a password of at least 6 characters");
-    await prisma.user.create({
-      data: {
-        name: str(form, "name"), email: str(form, "email").toLowerCase(), role: str(form, "role") === "OWNER" ? "OWNER" : "STAFF",
-        passwordHash: await bcrypt.hash(password, 10),
-      },
-    });
-  } catch (e) { fail("/users", e); }
-  done("/users", "User added");
-}
-
-export async function toggleUser(form: FormData) {
-  const me = await requireOwner();
-  const id = Number(str(form, "id"));
-  if (id === me.uid) fail("/users", new Error("You can't switch off your own login"));
-  const u = await prisma.user.findUniqueOrThrow({ where: { id } });
-  await prisma.user.update({ where: { id }, data: { active: !u.active } });
-  done("/users", u.active ? "Login switched off" : "Login switched on");
-}
-
-export async function resetPassword(form: FormData) {
-  await requireOwner();
-  const id = Number(str(form, "id"));
-  const password = str(form, "password");
-  if (password.length < 6) fail("/users", new Error("Use a password of at least 6 characters"));
-  await prisma.user.update({ where: { id }, data: { passwordHash: await bcrypt.hash(password, 10) } });
-  done("/users", "Password changed");
+export async function setLang(lang: string) {
+  (await cookies()).set("lang", parseLang(lang), { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
 }

@@ -1,9 +1,10 @@
 // Edge-safe session helpers (used by middleware and server code).
 import { SignJWT, jwtVerify } from "jose";
 
-export const SESSION_COOKIE = "ti_session";
+export const SESSION_COOKIE = "rt_session";
 
-export type SessionUser = { uid: number; name: string; role: "OWNER" | "STAFF" };
+export type Role = "OWNER" | "SUPERVISOR" | "STAFF";
+export type SessionUser = { uid: number; name: string; role: Role };
 
 function secret() {
   const s = process.env.AUTH_SECRET;
@@ -12,11 +13,7 @@ function secret() {
 }
 
 export async function signSession(user: SessionUser) {
-  return new SignJWT({ ...user })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime("7d")
-    .sign(secret());
+  return new SignJWT({ ...user }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime("12h").sign(secret());
 }
 
 export async function verifySession(token: string | undefined): Promise<SessionUser | null> {
@@ -24,7 +21,8 @@ export async function verifySession(token: string | undefined): Promise<SessionU
   try {
     const { payload } = await jwtVerify(token, secret());
     if (typeof payload.uid !== "number") return null;
-    return { uid: payload.uid, name: String(payload.name), role: payload.role === "OWNER" ? "OWNER" : "STAFF" };
+    const role = payload.role === "OWNER" || payload.role === "SUPERVISOR" ? payload.role : "STAFF";
+    return { uid: payload.uid, name: String(payload.name), role };
   } catch {
     return null;
   }

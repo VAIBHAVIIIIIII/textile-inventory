@@ -1,0 +1,43 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { logLabelsAction } from "@/app/actions/scan";
+import { IconDownload, IconPrinter } from "./icons";
+
+/** Logs the labels (a second label for a code counts as a reprint), then opens the print window. */
+export function PrintBar({ codes, auto }: { codes: string[]; auto: boolean }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [printed, setPrinted] = useState(false);
+  const once = useRef(false);
+
+  const go = async () => {
+    if (!codes.length) return;
+    setBusy(true);
+    await logLabelsAction(codes);
+    setBusy(false);
+    setPrinted(true);
+    window.print();
+  };
+
+  useEffect(() => {
+    if (auto && !once.current) {
+      once.current = true;
+      go();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto]);
+
+  return (
+    <div className="no-print mb-5 flex flex-wrap items-center gap-3 rounded-3xl bg-slate-700 p-4 text-white">
+      <IconPrinter className="h-9 w-9" />
+      <div className="mr-auto">
+        <div className="text-2xl font-extrabold">{codes.length} {codes.length === 1 ? "label" : "labels"}</div>
+        <div className="text-sm opacity-80">Roll and rack labels 75 × 50 mm, piece labels 50 × 25 mm. Choose the label printer in the print window.</div>
+      </div>
+      <button onClick={go} disabled={busy || !codes.length} className="btn btn-lg border-white bg-white text-slate-800"><IconPrinter /> {printed ? "Print again" : "Print"}</button>
+      <a href={`/api/labels/zpl?codes=${codes.join(",")}`} className="btn border-white/50 bg-transparent text-white"><IconDownload className="h-5 w-5" /> ZPL file</a>
+      <button onClick={() => router.back()} className="btn border-white/50 bg-transparent text-white">Back</button>
+    </div>
+  );
+}

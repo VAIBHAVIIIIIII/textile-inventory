@@ -5,7 +5,6 @@ import path from "node:path";
 import * as XLSX from "xlsx";
 import { readGrid } from "../src/lib/purchases/grid";
 import { parsePackingList, groupByDesign } from "../src/lib/purchases/packingList";
-import { stateFromGstin } from "../src/lib/gst";
 
 const sample = readFileSync(path.join(__dirname, "..", "samples", "mill-packing-list.csv"));
 
@@ -68,10 +67,4 @@ test("says so when a file has no bill or roll table", () => {
   const list = parsePackingList([["Some report"], ["a", "b", "c"]]);
   assert.equal(list.docs.length, 0);
   assert.equal(list.warnings.length, 1);
-});
-
-test("gets the state from a GSTIN", () => {
-  assert.equal(stateFromGstin("24AAACS1234M1Z2"), "Gujarat");
-  assert.equal(stateFromGstin("27ABCDE1234F1Z5"), "Maharashtra");
-  assert.equal(stateFromGstin("bad"), null);
 });

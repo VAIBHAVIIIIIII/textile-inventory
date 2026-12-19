@@ -1,170 +1,138 @@
-# RollCall
+# RollCall roll tracking
 
-Stock, billing, money and marketplace management for a textile shop that sells by the meter at the counter and by the piece on Amazon, Flipkart and Meesho.
+Barcode roll tracking for a textile godown. Every roll that comes in gets **our own random code and label**, and every scan after that is saved, so any roll or cut piece can be looked up with its full history (its *kundli*).
 
-Every meter is tracked per article and per rack. Counter sales, purchases, marketplace orders, cancellations, returns and transfers are all stock movements, so the stock on any rack is always the sum of what came in and went out, and you can trace each meter back to the bill or order that moved it.
+- **Our code, not the mill's.** A roll gets a random code like `R7KQ2M4`. The mill's material no., roll no. and batch no. are kept apart, visible only to the owner, and never printed on a label or put in a code. Nothing on the label leads back to them.
+- **Children carry the parent's code.** A taga, thaan or cut piece made from that roll gets `R7KQ2M4-01`, with its own label, so it can be followed to dispatch, a return or a rack.
+- **Racks are checked by scanning.** Put away: scan the rack, then the roll. Take out: scan the roll, then the rack. A wrong rack is caught, logged and shown to the owner.
+- **The owner sees everything.** A daily view of every inward, move, cut, dispatch and return, problems first, and the history of any code.
 
-## What it does
+Built from the plan in the Claude Doc *Barcode roll tracking system plan*. This is a new app; the old RollCall inventory app is untouched.
 
-**Welcome page**
-- Signed-out visitors land on `/welcome`, a dark scroll page drawn in 3D with three.js. One strip of shiny black silk, printed in gold with sample mill bills, winds over chrome and green rollers, straightens across the screen ("Bills in."), runs under a 3D reader that reads each roll (lot, grade, meters, rack), sits behind the month's cash book, feeds a box that sends stock to Amazon, Flipkart, Meesho, returns, customer queries and Tally, and ends back on the rollers. Scroll is smoothed every frame and each scene glides into the next; the rollers, reader and box have real lighting, reflections and shadows. All data on it is made up. It follows the reduced-motion setting. The code is in `src/components/welcome/` (`silk-engine.js` draws the scene, `silk-markup.ts` holds the words). The app screens behind the sign-in keep the light theme.
+## Made for the godown floor
 
-**Articles and stock**
-- Articles with article no., name, material type, blend, mill design ref, colour, width, sale and purchase rate per meter, HSN code and GST rate.
-- Stock in meters on each rack, with optional lot numbers. Low-stock warnings against a minimum per article.
-- Move cloth between racks, owner-only stock corrections and damage write-offs. Full movement history per article and per rack.
+Many people using it may not read much, so the floor screens are built around scanning, not typing:
 
-**Rolls**
-- Every roll from a mill is kept as a record: roll no., design, lot, grade, meters, net and gross weight, pieces (e.g. a 17+16 roll) and the rack it sits on.
-- Mark a roll as cut or finished, and move a full roll to another rack. The Rolls page searches by roll, lot or design and filters by rack, grade and status. Article, rack and bill pages show their rolls.
+- One big job per screen, with a colour each: blue **Put in rack**, violet **Take out**, amber **Cut**, green **Send**, rose **Return**, teal **Move**, indigo **New rolls**.
+- Every scan gives a beep, a buzz on phones, and a large coloured result with a word and an icon (DONE / CHECK / PROBLEM), never colour alone.
+- Big buttons and big text; codes in a clear monospaced font; tables with large rows.
+- Sign-in by tapping your name and typing a 4 to 6 digit PIN on big number keys. Five wrong PINs lock that login for 5 minutes.
+- Buttons and headings in **English, Hindi or Marathi** (switch at the top). The English word stays under the translated one, so supervisors and staff can talk about the same button.
+- Typing mistakes are caught: codes use no I, L, O or U, and the last character is a check character, so one wrong or swapped character is refused before anything is saved.
 
-**Racks**
-- Rack grid with meters, articles and fill level per rack. Each rack page lists what is on it, by lot, and its recent activity.
+## Screens
 
-**Customers, suppliers and invoices**
-- Sale bills with automatic GST: CGST + SGST inside the shop's state, IGST across states, rounded to the rupee. Numbering `INV/2026-27/0001`, restarting each financial year. Printable tax invoice with amount in words.
-- Purchase bills from suppliers (duplicate bill numbers are caught). Purchases add meters to the rack you choose.
-- Rates per supplier and grade: each supplier's last rate for an article is remembered, per grade when grades were priced apart, and fills in the next bill from that supplier.
-- Hand-written bills can list their rolls under each line (roll no., meters, grade, weight). The line's meters become the rolls' total.
-- Mill bill details: PO no., transporter, LR no., e-way bill no., packages and weights, and freight/insurance, which is added to the taxable value and taxed at the bill's GST rate, as mills do.
-- Import a mill packing list (XLS, XLSX or CSV) to enter all its bills and rolls at once. See "Importing mill packing lists" below.
-- A sale can't take more meters from a rack than are on it.
-- Payments in and out, with a running ledger and balance per party (who owes whom).
+| Screen | Who | What it does |
+|---|---|---|
+| Home | All | Scan box and the job tiles. Supervisors see today's count and problems. |
+| Scan | All | One box for any label. A roll or piece shows where it is, meters left, and only the next jobs that make sense. A rack shows what's in it. |
+| New rolls | All | A delivery: merchant, invoice, date, one row per roll (material no., mill roll no., batch, category A–J, count, construction, finish, remark, mill meters). Import the mill's packing list (XLS, XLSX, CSV) to fill the rows. The 0.4 m trim comes off every roll. Saves, gives each roll a code, and opens the labels. |
+| Put in rack | All | Scan the rack, then any number of rolls. Each goes into that rack until a different rack is scanned. A roll already in another rack is moved and the move is logged. |
+| Take out | All | Scan the roll, then the rack it came from. If they don't match: "R7KQ2M4 is listed in K-A01-3, you scanned K-B04-1", logged, and two choices: put it back and look again, or record where it was really found. |
+| Cut | All | Scan the roll, or type the mill's material no. to list every roll of it with meters left and rack. Choose taga, thaan or cut piece, type the meters, choose where it's going if known. Refuses a cut longer than what's left. Prints the child label. Then: back to a rack, or keep at the table. |
+| Send | All | Scan one or many pieces, choose dispatch, retail, online (Meesho, Amazon, Flipkart), sample, Vadgaon or other, and write the reference (bill no., order no., person). "Storage" goes to Put in rack. |
+| Return | All | Scan the piece, choose why it came back and its condition: good, damaged (kept apart) or short (type the meters that came back; the shortage is logged). |
+| Move | All | Put in rack for a roll that's already racked: scan the new rack and the roll. |
+| Kundli | All | Now (status, rack or destination, meters left of usable), birth details, family tree with every child and where it is, meter check (usable = left + in pieces + found short), and every event with who and when. Mill numbers only for the owner. Supervisors can mark damaged; the owner can correct meters after a re-measure. |
+| Find stock | All | Search by our code or the mill's material no., filter by status, kind, category, rack and meters. Excel export for owner and supervisor (mill numbers only for the owner, only with `?mill=1`). |
+| Racks | All | Every rack with pieces and meters, main godown and Vadgaon. Supervisors add racks and print rack labels. |
+| Daily view | Owner, supervisor | Day totals (rolls received, meters cut, pieces sent by destination, returns, wrong rack scans), problems first (wrong racks, short and damaged returns, reprinted labels, corrections, samples out longer than the alert days), then every entry with filters. Any date or range, Excel export. |
+| Labels | Owner, supervisor | Reprint a label by scanning or typing the old code; the reprint is logged. Recent labels. |
+| Settings | Owner | People, roles and PINs; trim, alert days, categories, online sites, return reasons; destinations (name, what to write down, whether it's required, whether to flag when out long, whether suiting can go); merchants. |
 
-**Marketplace orders (Amazon, Flipkart, Meesho)**
-- Import the orders report and the returns report you download from each seller panel (CSV, TSV/TXT or XLSX). Columns are detected automatically and can be changed before importing. Importing the same report again only updates orders, so nothing is counted twice.
-- SKU mapping: each listing is linked to the article it is cut from and how many meters one unit uses. Order lines then take that many meters off the channel's dispatch rack. Lines for SKUs that aren't mapped yet wait, and catch up as soon as you map the SKU.
-- Cancelled orders put their meters back. An older report can't move a returned order back to delivered.
-- Returns: customer returns and courier returns (RTO) are listed for checking. Good cloth goes back to a rack you pick; damaged cloth is written off. Returns by article show which materials keep coming back and why.
-- API sync for Amazon (SP-API Orders) and Flipkart (Seller API) is built in and switches on when the keys are added to `.env`. See "Marketplace API sync" below.
+## Codes
 
-**Customer queries**
-- Log WhatsApp, phone, email, marketplace and walk-in queries. Enter a marketplace order ID and the query is linked to the channel, the order and the article automatically.
-- Status (open, waiting on customer, closed), category (size, colour, quality, delivery, return, billing), owner and a note thread per query.
-- Queries by material and by category, so you can see e.g. that most colour complaints are about one georgette.
+| Code | What it is |
+|---|---|
+| `R7KQ2M4` | Roll: R, 5 random characters, 1 check character. About 33 million codes; a draw that already exists is thrown away. |
+| `S4HD9W2` | Suiting book fold (arrives already folded, so it starts at book fold). |
+| `R7KQ2M4-01` | First piece made from that roll (taga, thaan or cut piece). Up to 99 per roll. |
+| `R7KQ2M4-01-02` | Second piece made from that taga. Three levels at most (roll → taga → thaan). |
+| `K-A01-3` | Rack A01, shelf 3. |
 
-**Money (owner only)**
-- Profit and loss for this month, last month, this financial year or any dates: counter and marketplace sales without GST, the cost of cloth sold (each article's average purchase cost per meter, freight included), running costs and damaged cloth written off, down to net profit and margin.
-- Expenses and money in that aren't bill payments: rent, salaries, electricity, transport, marketplace fees, packing, upkeep, owner drawings, marketplace payouts, other income and owner capital. A payout is money in but not extra profit, since its orders are already counted as sales; owner capital and drawings don't touch profit either.
-- Cash book of every payment and entry, with balances per mode (cash, UPI, bank, cheque) at the start and end of the period. Add the opening cash and bank balance once as owner capital.
-- Who owes whom: what customers owe the shop and what it owes suppliers, from each party's ledger.
-- Money in and out for the last six months, and a money summary on the owner's dashboard.
+Random codes are used instead of a running number so the codes say nothing about how many rolls came in or when. The kind (taga, thaan, cut piece) is saved with the code and printed on the label, not built into it.
 
-**Reports (owner only)**
-- Stock by article (with stock value at cost), stock by rack, sales and purchase registers with GST split, sales by article (shop and online), marketplace orders. Every report downloads as CSV for Excel, Tally or the accountant.
+## Labels and hardware
 
-**Logins**
-- Owner and staff roles. Staff can bill, move stock, import reports and handle queries but don't see money totals on the dashboard, reports or the users page. A switched-off login stops working straight away.
+- **Scanner:** a wireless handheld 2D scanner in keyboard (HID) mode. It types the code and presses Enter into whatever box is open, so no driver is needed. The app also catches a scan when the focus is on a button. Phone camera scanning is the backup (the Camera button on every scan box; Chrome on Android reads barcodes itself, other browsers use ZXing).
+- **Printer:** a 4-inch thermal printer, 203 dpi, thermal transfer with a wax-resin ribbon so labels last on stored rolls.
+- **Labels:** roll and rack labels 75 × 50 mm, piece labels 50 × 25 mm. Each has one Code 128 barcode with our code, the code in large type, and a few plain facts: roll labels show kind, category, count, usable meters, inward date and rack; piece labels show kind, meters, date made and destination. Never the mill's name or numbers.
+- **Printing:** the Print button opens the browser's print window with each label sized to its own page; choose the label printer there (install the printer's driver with the label sizes). For Zebra-language printers there is also a **ZPL file** button that gives the same labels as ZPL at 203 dpi.
+
+Try the printer with a test label before going live, since label stock and printer drivers differ.
+
+## Data
+
+- One `Item` table holds rolls, suiting, tagas, thaans and cut pieces, each pointing to its parent.
+- `MillRef` holds the mill's numbers, owner-only, kept apart so staff screens and exports never read it.
+- `Event` is append-only: every inward, label, put-away, take-out, wrong rack, cut, piece made, send, return, move, damage mark and correction, with who, when, racks, meters, destination and reference. Nothing is edited or deleted; a correction is a new event. Each item's status and rack change in the same database transaction as its event.
+- Meters are stored as whole centimetres (99.6 m is 9960), so sums never drift.
+
+## Assumptions (the plan's open questions, with the defaults used)
+
+Easy to change once the client answers:
+
+1. **Fold steps:** any child from any parent, up to three levels (roll → taga → thaan). A thaan can be cut straight from a roll.
+2. **Mill label:** covered by our label. The app doesn't need it either way; if it stays visible, buyers can read it.
+3. **Material lookup when cutting:** staff scan or type the mill's **material no.** (or the mill's barcode text) to list matching rolls. They see our codes and meters, not the mill numbers.
+4. **Trim on suiting:** no (a setting).
+5. **Vadgaon:** a second godown with its own racks (`K-V01-1` …). Sending to Vadgaon marks pieces as in transit; scanning a Vadgaon rack there puts them away.
+6. **Storage:** means back into a rack, so it goes to Put in rack.
+7. **References:** dispatch needs customer and bill no.; online needs the site and order no.; samples need the person; other needs where and why; retail and Vadgaon are optional. All editable in Settings.
+8. **Returns:** whoever scans it records the condition; damaged pieces are kept apart and can be cleared by a supervisor after a check. Damaged pieces can't be cut or sent until cleared.
+9. **Staff and devices:** up to about 5 people scanning at once, with signal across the godown. Two people scanning the same roll at the same moment is handled safely (the second gets a clear message).
+10. **Mill numbers:** only the owner sees them.
+11. **Count:** the yarn count, a whole number, copied from a roll to its pieces.
+12. **Existing stock:** enter it as deliveries (one per invoice, or one "opening stock" invoice per merchant) and print labels in batches.
+
+Also assumed: samples (and "other") are flagged on the daily view when out longer than 7 days (a setting); a roll whose last meters are cut is marked **used up** and taken off its rack.
 
 ## Tech
 
-Next.js 15 (App Router, server actions), React 19, TypeScript, Tailwind CSS 4, Prisma 6 with PostgreSQL. Auth is a signed HTTP-only cookie (jose) with bcrypt passwords. Report parsing uses papaparse and exceljs, plus SheetJS (`xlsx` 0.18.5 from npm) for old `.xls` files. That npm version has a known advisory and gets no more fixes on npm; it only reads files staff upload themselves, and can be swapped for the SheetJS CDN build.
+Next.js 15 (App Router, server actions), React 19, TypeScript, Tailwind CSS 4, Prisma 6 with PostgreSQL. Sign-in is a signed HTTP-only cookie (jose) with bcrypt-hashed PINs. Barcodes are drawn by bwip-js; the camera backup uses the browser's BarcodeDetector or ZXing. The mill packing list import (XLS, XLSX, CSV) is reused from RollCall.
 
 ```
-prisma/schema.prisma        data model (articles, racks, stock movements, invoices, channels, returns, queries)
-prisma/seed.ts              demo data, created through the same services the app uses
-src/lib/services/           stock and invoice logic (all stock changes go through here)
-src/lib/purchases/          packing list reading and parsing
-src/lib/channels/           report parsing, column detection, order/return import, API connectors
+prisma/schema.prisma        data model (Item, MillRef, Event, Inward, Merchant, Rack, Label, User, Setting)
+prisma/seed.ts              demo data with ten days of history, made through the same services the app uses
+src/lib/codes.ts            our codes, check character, reading a scan
+src/lib/services/tracking.ts  every floor action (inward, put-away, take-out, cut, send, return, fixes, kundli)
+src/lib/i18n.ts             English, Hindi and Marathi button words
+src/components/flows/       the floor screens (scan, put away, take out, cut, send, return, new rolls)
 src/app/(app)/              pages
-src/app/actions/            server actions (form handlers)
-samples/                    example marketplace reports and a mill packing list for trying the imports
-tests/                      unit tests and a database flow test
+src/app/api/                labels as ZPL, Excel (CSV) exports
+tests/                      code, meter and packing list tests, and a full database flow test
 ```
 
-## Run it locally
+## Run it
 
 You need Node.js 20+ and PostgreSQL 14+.
 
 ```bash
 # 1. Database
-createuser -P textile            # password: textile (or change DATABASE_URL)
-createdb -O textile textile_inventory
+createuser -P rolls                 # password: rolls (or change DATABASE_URL)
+createdb -O rolls roll_tracking
 
 # 2. Settings
-cp .env.example .env             # then set AUTH_SECRET and the shop details
+cp .env.example .env                # then set AUTH_SECRET and SHOP_NAME
 
-# 3. Install, create the tables, load demo data
+# 3. Install, create the tables, load the demo
 npm install
 npx prisma migrate deploy
 npm run db:seed
 
 # 4. Start
-npm run dev                      # http://localhost:3000
+npm run dev                         # http://localhost:3000
 ```
 
-Demo logins: `owner@demo.in` / `owner123` and `staff@demo.in` / `staff123`.
+**Demo logins** (tap the name, type the PIN): Rajesh Patil, owner, `1111` · Sunita Jadhav, supervisor, `2222` · Ganesh More and Imran Shaikh, staff, `3333`. All demo data is made up.
 
-For production: `npm run build && npm start`. Before using it for the real shop, run `npx prisma migrate deploy` on an empty database without the seed, set `DEMO_MODE="0"`, create the owner login (sign in with a demo owner once, add the real owner on the Users page, then switch the demo logins off), and use a long random `AUTH_SECRET`.
+For the godown: `npm run build && npm start` on a PC or small server on the godown's network, then open it in Chrome on the phones and desk PCs. Before real use, run `npx prisma migrate deploy` on an empty database without the seed, set `DEMO_MODE="0"` and a long random `AUTH_SECRET`, make the first owner login with `npm run create-owner -- "Owner name" 4821`, then add the real people and racks in Settings and Racks and print the rack labels.
 
 ### Tests
 
 ```bash
-npm test          # report and packing list parsing, column detection, GST and number formatting (no database)
-npm run test:db   # stock flow, mill bill freight, packing list import, grade rates and profit and loss against the database in .env (adds test records, use a throwaway DB)
-npm run lint      # type check
+npm test            # codes and check character, meters, packing list reading (no database)
+npm run test:db     # a roll's whole life against PostgreSQL: put DATABASE_URL for a throwaway database
+                    # whose name contains "test" in .env.test (the test empties its tables first)
+npm run lint        # type check
 ```
-
-## Importing marketplace reports
-
-1. Go to **Marketplace › Import report**, pick the marketplace and whether it is an orders or a returns report, and choose the file.
-2. Check the detected columns and the first rows, change any column that was picked wrong, and import.
-3. If the result lists unmapped SKUs, open **SKU mapping** and link each one to its article and meters per unit.
-
-Where to download the reports:
-
-| | Orders | Returns |
-|---|---|---|
-| Amazon | Seller Central › Reports › Fulfilment › All Orders (or Order Reports for seller-shipped orders) | Seller Central › Reports › Return Reports |
-| Flipkart | Seller Dashboard › Reports › Orders report | Seller Dashboard › Returns › Download returns |
-| Meesho | Supplier Panel › Orders › Download Order Data | Supplier Panel › Returns / RTO › Download |
-
-Seller panels change their menus and column names from time to time, which is why the import screen always shows the mapping before anything is saved. The files in `samples/` show the layouts the import was built against.
-
-## Importing mill packing lists
-
-Mills send a packing list (delivery note) with each dispatch: one or more bills, each with a roll table of design, lot, roll no., meters, grade, weights and pieces, and total rows.
-
-1. Go to **Purchases › Import packing list** and choose the file. `.xls`, `.xlsx` and `.csv` all work.
-2. The preview shows each bill with its roll count and meters, checked against the list's own totals. It warns about duplicate rolls and totals that don't match, and marks bills that were already entered.
-3. Pick the supplier (found by GSTIN, or created from the letterhead), match each design to an article or create a new one, enter the purchase rate per meter, and choose the rack for each design. Tick **Rate by grade** when the supplier charges grades differently. Rates start from what that supplier charged last time.
-4. Save. Each bill becomes a purchase bill with its rolls on the racks you chose. Saving the same list again skips the bills already entered.
-
-Columns are found by their names (e.g. Design No, Than No, Mtrs, Challan No also work), not by position, so lists from other mills can be read too. `samples/mill-packing-list.csv` is an invented example.
-
-## Marketplace API sync
-
-Report import works for all three marketplaces today. Live sync is scaffolded for the two that offer seller APIs:
-
-- **Amazon SP-API** (`src/lib/channels/api.ts`): pulls seller-fulfilled orders from the Orders API (FBA orders are skipped since Amazon ships those from its own stock). Needs an SP-API developer registration on the seller's Seller Central account, then `AMAZON_SP_CLIENT_ID`, `AMAZON_SP_CLIENT_SECRET` and `AMAZON_SP_REFRESH_TOKEN` in `.env`.
-- **Flipkart Seller API**: pulls shipments with the self-access app flow. Needs an app created in the seller's Flipkart Seller API console, then `FLIPKART_APP_ID` and `FLIPKART_APP_SECRET`.
-- **Meesho** has no public seller API, so it stays on report uploads.
-
-The API connectors have not been run against live accounts yet, because that needs the seller's own developer access. Once the keys are in `.env`, the **Sync now** button on the Marketplace page switches on, and you can schedule it:
-
-```bash
-npm run sync                                                     # from the server, e.g. in cron every 30 minutes
-curl -H "Authorization: Bearer $CRON_SECRET" https://your-host/api/cron/sync   # or over HTTP
-```
-
-## Demo and client copies
-
-This repository is the demo: everything in it, including the seed data and sample files, is made up. The shop's own copy runs the same code with its own database and settings in `.env`:
-
-- `SHOP_NAME`, `SHOP_ADDRESS`, `SHOP_GSTIN`, `SHOP_STATE` and `SHOP_PHONE` for the bills.
-- `DEMO_MODE=0` hides the demo logins on the sign-in page. Create the real owner login, then remove the demo users.
-- Marketplace API keys, if the shop sets up live sync.
-
-Nothing from the shop's database, bills or keys goes into this repository.
-
-## Assumptions to confirm with the shop
-
-These were decided to get the first version working and are easy to change:
-
-1. **Marketplace items are cut from rack rolls.** Each listing has a meters-per-unit figure (e.g. a 2.5 m suit piece) and orders take those meters off the rolls. If some items are pre-packed pieces, they can be set up as their own articles.
-2. **Stock is kept per article per rack**, with lot numbers optional on purchases, sales and transfers.
-3. **The shop ships marketplace orders itself** from one dispatch rack per channel (set on the SKU mapping page). Amazon FBA stock isn't tracked.
-4. **Report uploads are enough at the current order volume**, with API sync ready for when it's worth setting up.
-5. **GST bills for counter sales are made in this app**, and the sales register exports as CSV for the accountant or Tally. Marketplaces issue their own invoices for online orders.
-6. **Profit uses average cost.** Cloth sold is costed at the average purchase rate per meter of all bills for that article, not lot by lot. Marketplace GST is taken out at the article's GST rate.
-7. **The seller account owner registers for Amazon and Flipkart API access** when the shop wants live sync; nothing here signs up for anything.

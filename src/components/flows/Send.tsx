@@ -1,0 +1,165 @@
+"use client";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Destination } from "@/lib/settings";
+import { pieceInfo, sendAction } from "@/app/actions/scan";
+import { mtr } from "@/lib/meters";
+import { ScanBox } from "../ScanBox";
+import { Banner, type BannerState } from "../Banner";
+import { beep } from "../feedback";
+import { useT } from "../lang";
+import { IconTruck, IconX, IconRackIn } from "../icons";
+
+type Piece = { code: string; kind: string; leftCm: number; rack: string | null; status: string; suiting: boolean };
+const SENDABLE = ["RECEIVED", "IN_RACK", "OUT_OF_RACK", "RETURNED"];
+
+/** Send: scan one or many pieces, choose where they go and write the reference. */
+export function Send({ initialCode, destinations, platforms }: { initialCode: string; destinations: Destination[]; platforms: string[] }) {
+  const { t } = useT();
+  const [pieces, setPieces] = useState<Piece[]>([]);
+  const [dest, setDest] = useState<Destination | null>(null);
+  const [platform, setPlatform] = useState<string>("");
+  const [ref, setRef] = useState("");
+  const [banner, setBanner] = useState<BannerState>(null);
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState<{ codes: string[]; destination: string } | null>(null);
+  const started = useRef(false);
+
+  const add = useCallback(async (raw: string) => {
+    setSent(null);
+    setBusy(true);
+    const r = await pieceInfo(raw);
+    setBusy(false);
+    if (r.type === "error") { setBanner({ kind: "error", text: r.message }); beep("error"); return; }
+    if (r.type === "rack") { setBanner({ kind: "error", text: `That is rack ${r.code}`, sub: t("stepPiece") }); beep("error"); return; }
+    if (!SENDABLE.includes(r.status)) {
+      setBanner({ kind: "error", text: `${r.code} can't be sent: ${t(`st_${r.status}`)}` });
+      beep("error");
+      return;
+    }
+    let dup = false;
+    setPieces((x) => {
+      if (x.some((p) => p.code === r.code)) { dup = true; return x; }
+      return [...x, { code: r.code, kind: r.kind, leftCm: r.leftCm, rack: r.rack, status: r.status, suiting: r.kind === "SUITING" }];
+    });
+    if (dup) { setBanner({ kind: "warn", text: `${r.code} is already on the list` }); beep("warn"); return; }
+    setBanner({ kind: "ok", text: `${r.code} added · ${mtr(r.leftCm)}`, sub: r.rack ? `It is still listed in rack ${r.rack}. Sending takes it off the rack` : undefined });
+    beep(r.rack ? "warn" : "ok");
+  }, [t]);
+
+  useEffect(() => {
+    if (started.current || !initialCode) return;
+    started.current = true;
+    add(initialCode);
+  }, [initialCode, add]);
+
+  const total = pieces.reduce((a, p) => a + p.leftCm, 0);
+  const needsRef = dest?.refRequired && !ref.trim();
+  const needsPlatform = dest?.key === "online" && !platform;
+  const hasSuiting = pieces.some((p) => p.suiting);
+  const ready = pieces.length > 0 && dest && !needsRef && !needsPlatform && !busy;
+
+  const confirm = async () => {
+    if (!ready) return;
+    setBusy(true);
+    const r = await sendAction({ codes: pieces.map((p) => p.code), destination: dest!.key, reference: ref, platform: platform || null });
+    setBusy(false);
+    if (!r.ok) { setBanner({ kind: "error", text: r.error }); beep("error"); return; }
+    beep("ok");
+    setSent({ codes: r.codes, destination: r.destination });
+    setPieces([]);
+    setDest(null);
+    setRef("");
+    setPlatform("");
+    setBanner(null);
+  };
+
+  const dLabel = (d: Destination) => (t(`d_${d.key}`) === `d_${d.key}` ? d.label : t(`d_${d.key}`));
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-3 rounded-3xl bg-send px-4 py-3 text-white">
+        <IconTruck className="h-10 w-10" />
+        <div><h1>{t("send")}</h1><div className="text-base font-semibold opacity-90">{t("sendSub")}</div></div>
+      </div>
+
+      {sent && (
+        <div className="rounded-3xl bg-emerald-600 p-5 text-white shadow-lg">
+          <div className="text-lg font-extrabold tracking-widest opacity-90">✓ SENT</div>
+          <div className="text-2xl font-extrabold">{sent.codes.length} {sent.codes.length === 1 ? "piece" : "pieces"} sent to {sent.destination}</div>
+          <div className="mt-2 font-mono text-lg font-bold">{sent.codes.join("  ")}</div>
+        </div>
+      )}
+
+      <ScanBox prompt={pieces.length ? "Scan the next piece" : t("stepPiece")} sub="Scan every piece that is going together" onScan={add} busy={busy} tone="bg-send" />
+      <Banner state={banner} />
+
+      {pieces.length > 0 && (
+        <section className="card overflow-x-auto">
+          <div className="flex items-center justify-between px-4 pt-4">
+            <h2>{t("piecesScanned")}: {pieces.length}</h2>
+            <div className="text-xl font-extrabold">{mtr(total)}</div>
+          </div>
+          <table className="tbl mt-2">
+            <thead><tr><th>{t("code")}</th><th>{t("kind")}</th><th className="num">{t("meters")}</th><th>{t("rack")}</th><th></th></tr></thead>
+            <tbody>
+              {pieces.map((p) => (
+                <tr key={p.code}>
+                  <td className="code text-lg">{p.code}</td>
+                  <td>{t(`k_${p.kind}`)}</td>
+                  <td className="num text-lg font-bold">{mtr(p.leftCm)}</td>
+                  <td className="code">{p.rack ?? "—"}</td>
+                  <td className="text-right">
+                    <button onClick={() => setPieces((x) => x.filter((y) => y.code !== p.code))} className="btn btn-sm" aria-label={`Remove ${p.code}`}><IconX className="h-5 w-5" /> Remove</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+
+      {pieces.length > 0 && (
+        <section className="card card-pad space-y-4">
+          <h2>{t("whereGoing")}</h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {destinations.map((d) => {
+              const off = hasSuiting && !d.suiting;
+              return (
+                <button key={d.key} disabled={off} onClick={() => setDest(d)} className={`choice ${dest?.key === d.key ? "choice-on" : ""} ${off ? "opacity-30" : ""}`}>
+                  {dLabel(d)}
+                </button>
+              );
+            })}
+            <Link href={`/put-away?code=${pieces[0].code}`} className="choice text-base">
+              <IconRackIn className="h-6 w-6" />{t("d_storage")}
+            </Link>
+          </div>
+
+          {dest?.key === "online" && (
+            <div>
+              <div className="label">Which site?</div>
+              <div className="grid grid-cols-3 gap-3">
+                {platforms.map((p) => (
+                  <button key={p} onClick={() => setPlatform(p)} className={`choice min-h-14 ${platform === p ? "choice-on" : ""}`}>{p}</button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {dest && (
+            <label className="block">
+              <span className="label">{dest.refLabel}{dest.refRequired ? " *" : ""}</span>
+              <input value={ref} onChange={(e) => setRef(e.target.value)} className="input text-xl" placeholder={dest.refLabel} />
+            </label>
+          )}
+
+          <button onClick={confirm} disabled={!ready} className="btn btn-lg btn-go w-full text-2xl">
+            ➜ Send {pieces.length} {pieces.length === 1 ? "piece" : "pieces"}{dest ? ` to ${dLabel(dest)}` : ""}
+          </button>
+          {dest && needsRef && <div className="text-base font-bold text-ret">Write the {dest.refLabel.toLowerCase()} first</div>}
+        </section>
+      )}
+    </div>
+  );
+}

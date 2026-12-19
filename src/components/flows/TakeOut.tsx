@@ -1,0 +1,161 @@
+"use client";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { parseScan } from "@/lib/codes";
+import { lookupAction, takeOutAction } from "@/app/actions/scan";
+import { mtr } from "@/lib/meters";
+import { ScanBox } from "../ScanBox";
+import { Banner, type BannerState } from "../Banner";
+import { beep } from "../feedback";
+import { useT } from "../lang";
+import { IconAlert, IconRackOut } from "../icons";
+import { Step } from "./PutAway";
+
+type Picked = { code: string; rack: string | null; leftCm: number };
+type Mismatch = { code: string; listed: string | null; scanned: string };
+type Row = { code: string; rack: string; warning: boolean; at: string };
+
+/** Take-out: scan the roll, then the rack it came from. A wrong rack is caught and logged. */
+export function TakeOut({ initialCode }: { initialCode: string }) {
+  const { t } = useT();
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const [mismatch, setMismatch] = useState<Mismatch | null>(null);
+  const [banner, setBanner] = useState<BannerState>(null);
+  const [busy, setBusy] = useState(false);
+  const [rows, setRows] = useState<Row[]>([]);
+  const started = useRef(false);
+
+  const err = (text: string, sub?: string) => {
+    setBanner({ kind: "error", text, sub });
+    beep("error");
+  };
+
+  const pick = useCallback(async (raw: string) => {
+    setBusy(true);
+    const r = await lookupAction(raw);
+    setBusy(false);
+    if (r.type === "error") return err(r.message);
+    if (r.type === "rack") return err(`That is rack ${r.code}`, t("stepRoll"));
+    if (r.status !== "IN_RACK" && !(r.status === "DAMAGED" && r.rack)) return err(`${r.code} is not in a rack (${t(`st_${r.status}`)})`);
+    setPicked({ code: r.code, rack: r.rack, leftCm: r.leftCm });
+    setBanner({ kind: "ok", text: `${r.code}: listed in ${r.rack}`, sub: t("stepRackOut") });
+    beep("ok");
+  }, [t]);
+
+  const finish = (code: string, rack: string, warning: boolean, message: string) => {
+    setRows((x) => [{ code, rack, warning, at: new Date().toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) }, ...x]);
+    setBanner({ kind: warning ? "warn" : "ok", text: message, sub: "Scan the next roll" });
+    beep(warning ? "warn" : "ok");
+    setPicked(null);
+    setMismatch(null);
+  };
+
+  const onScan = useCallback(async (raw: string) => {
+    if (mismatch) return;
+    const p = parseScan(raw);
+    if (!picked) {
+      if (p.type === "rack") return err(`Scan the roll first`, "Roll first, then the rack");
+      return pick(raw);
+    }
+    if (p.type !== "rack") {
+      if (p.type === "item") return pick(raw); // changed their mind: a different roll
+      return err(p.type === "typo" ? p.message : `${raw} is not a rack code`, t("stepRackOut"));
+    }
+    setBusy(true);
+    const r = await takeOutAction(picked.code, p.code);
+    setBusy(false);
+    if (!r.ok) return err(r.error);
+    const res = r.result;
+    if (res.ok) return finish(res.code, res.rack, false, res.message);
+    setMismatch({ code: res.code, listed: res.listed, scanned: res.scanned });
+    setBanner(null);
+    beep("error");
+  }, [picked, mismatch, pick, t]);
+
+  const resolve = async (how: "found_here" | "look_again") => {
+    if (!mismatch) return;
+    setBusy(true);
+    const r = await takeOutAction(mismatch.code, mismatch.scanned, how);
+    setBusy(false);
+    if (!r.ok) return err(r.error);
+    if (r.result.ok) {
+      if (how === "look_again") {
+        setBanner({ kind: "warn", text: r.result.message, sub: `Look in ${mismatch.listed}, then scan the roll again` });
+        beep("warn");
+        setPicked(null);
+        setMismatch(null);
+      } else finish(r.result.code, r.result.rack, true, r.result.message);
+    }
+  };
+
+  useEffect(() => {
+    if (started.current || !initialCode) return;
+    started.current = true;
+    pick(initialCode);
+  }, [initialCode, pick]);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-3 rounded-3xl bg-out px-4 py-3 text-white">
+        <IconRackOut className="h-10 w-10" />
+        <div>
+          <h1>{t("takeOut")}</h1>
+          <div className="text-base font-semibold opacity-90">{t("takeOutSub")}</div>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Step n={1} done={!!picked} active={!picked} title={t("stepRoll")} value={picked?.code ?? null} />
+        <Step n={2} done={false} active={!!picked} title={t("stepRackOut")} value={picked ? `${picked.rack}?` : null} />
+      </div>
+
+      {mismatch ? (
+        <div className="space-y-4 rounded-3xl bg-rose-600 p-5 text-white shadow-lg">
+          <div className="flex items-center gap-3">
+            <IconAlert className="h-12 w-12" />
+            <div className="text-2xl font-extrabold leading-tight">WRONG RACK</div>
+          </div>
+          <div className="text-xl font-bold leading-snug">
+            <span className="code">{mismatch.code}</span> is listed in <span className="code rounded bg-white/20 px-1">{mismatch.listed}</span>,
+            you scanned <span className="code rounded bg-white/20 px-1">{mismatch.scanned}</span>.
+          </div>
+          <div className="text-base opacity-90">This has been noted for the owner.</div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <button disabled={busy} onClick={() => resolve("look_again")} className="btn btn-lg border-white bg-white text-rose-700">↩ {t("lookAgain")}</button>
+            <button disabled={busy} onClick={() => resolve("found_here")} className="btn btn-lg border-white bg-transparent text-white">✓ {t("foundHere")} ({mismatch.scanned})</button>
+          </div>
+        </div>
+      ) : (
+        <ScanBox
+          prompt={picked ? t("stepRackOut") : t("stepRoll")}
+          sub={picked ? `${picked.code} · ${mtr(picked.leftCm)} · listed in ${picked.rack}` : undefined}
+          onScan={onScan}
+          busy={busy}
+          tone="bg-out"
+        />
+      )}
+      <Banner state={banner} />
+
+      {rows.length > 0 && (
+        <div className="card overflow-x-auto">
+          <table className="tbl">
+            <thead><tr><th>{t("code")}</th><th>From {t("rack").toLowerCase()}</th><th>Check</th><th>Time</th></tr></thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={`${r.code}-${i}`}>
+                  <td><Link href={`/item/${r.code}`} className="code text-put">{r.code}</Link></td>
+                  <td className="code">{r.rack}</td>
+                  <td>{r.warning ? <span className="pill bg-amber-100 text-amber-900">⚠ Rack did not match</span> : <span className="pill bg-emerald-100 text-emerald-900">✓ Rack matched</span>}</td>
+                  <td className="text-slate-500">{r.at}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="flex gap-3">
+        <button className="btn" onClick={() => { setPicked(null); setMismatch(null); setBanner(null); }}>{t("startAgain")}</button>
+        <Link href="/" className="btn">{t("done")}</Link>
+      </div>
+    </div>
+  );
+}

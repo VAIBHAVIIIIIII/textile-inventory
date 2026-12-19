@@ -21,8 +21,18 @@ export async function requireUser(): Promise<SessionUser> {
   return user;
 }
 
+/** Owner and supervisor: daily view, labels, racks. */
+export async function requireSupervisor(): Promise<SessionUser> {
+  const user = await requireUser();
+  if (user.role === "STAFF") redirect("/?denied=1");
+  return user;
+}
+
 export async function requireOwner(): Promise<SessionUser> {
   const user = await requireUser();
   if (user.role !== "OWNER") redirect("/?denied=1");
   return user;
 }
+
+export const isOwner = (u: SessionUser) => u.role === "OWNER";
+export const isSupervisor = (u: SessionUser) => u.role !== "STAFF";

@@ -1,27 +1,29 @@
 {
-  "name": "textile-inventory",
+  "name": "roll-tracking",
   "version": "0.1.0",
   "private": true,
-  "description": "Inventory, billing and marketplace order management for a textile business",
+  "description": "Barcode roll tracking for a textile godown: our own roll codes, labels, rack scans, cuts, dispatch, returns and a full history for every roll",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "tsc --noEmit",
-    "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "db:reset": "prisma migrate reset --force",
-    "sync": "tsx --env-file=.env scripts/sync.ts",
-    "test": "tsx --test tests/parse.test.ts tests/packing.test.ts",
-    "test:db": "RUN_DB_TESTS=1 tsx --env-file=.env --test tests/flow.test.ts"
+    "test": "tsx --test tests/codes.test.ts tests/meters.test.ts tests/packing.test.ts",
+    "test:db": "RUN_DB_TESTS=1 tsx --env-file=.env.test --test tests/flow.test.ts",
+    "create-owner": "tsx --env-file=.env scripts/create-owner.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
+    "@zxing/browser": "^0.2.1",
+    "@zxing/library": "^0.23.0",
     "bcryptjs": "^3.0.3",
+    "bwip-js": "^4.11.4",
     "exceljs": "^4.4.0",
     "jose": "^6.3.1",
     "next": "15.5",
@@ -29,7 +31,6 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
-    "three": "0.170.0",
     "xlsx": "^0.18.5",
     "zod": "^4.6.7"
   },
@@ -43,6 +44,6 @@
     "prisma": "^6.19.3",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
-    "typescript": "^5.9.3"
+    "typescript": "5.9"
   }
 }

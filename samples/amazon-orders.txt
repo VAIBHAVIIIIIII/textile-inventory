@@ -1,7 +1,0 @@
-amazon-order-id	merchant-order-id	purchase-date	last-updated-date	order-status	fulfillment-channel	sales-channel	product-name	sku	asin	item-status	quantity	currency	item-price	ship-city	ship-state	ship-postal-code
-408-5521903-7781104		2026-12-14T09:12:44+00:00	2026-12-16T11:02:10+00:00	Shipped	Merchant	Amazon.in	Rayon printed unstitched suit fabric, red floral, 2.5 m	SUIT-RY205-RED	B0DEMO0001	Shipped	2	INR	1098.00	PUNE	MAHARASHTRA	411001
-408-5521903-7781104		2026-12-14T09:12:44+00:00	2026-12-16T11:02:10+00:00	Shipped	Merchant	Amazon.in	Chiffon dupatta length, navy, 2.25 m	DUP-CH120-NVY	B0DEMO0003	Shipped	1	INR	349.00	PUNE	MAHARASHTRA	411001
-171-0093315-2219367		2026-12-15T14:40:02+00:00	2026-12-17T06:15:00+00:00	Shipped	Merchant	Amazon.in	Plain georgette saree fabric, peach, 5.5 m	SAREE-GG310-PCH	B0DEMO0002	Shipped	1	INR	899.00	LUCKNOW	UTTAR PRADESH	226001
-402-7712045-3350921		2026-12-16T05:22:51+00:00	2026-12-16T05:22:51+00:00	Pending	Merchant	Amazon.in	Cotton cambric white 2 m	AMZ-CT115-WHT-2M	B0DEMO0009	Unshipped	3	INR	897.00	JAIPUR	RAJASTHAN	302001
-404-3381127-9904416		2026-12-16T18:03:09+00:00	2026-12-17T02:30:41+00:00	Cancelled	Merchant	Amazon.in	Rayon printed unstitched suit fabric, red floral, 2.5 m	SUIT-RY205-RED	B0DEMO0001	Cancelled	1	INR	549.00	SURAT	GUJARAT	395003
-406-1150098-6623388		2026-12-12T11:47:30+00:00	2026-12-15T09:10:12+00:00	Shipped	Merchant	Amazon.in	Chiffon dupatta length, navy, 2.25 m	DUP-CH120-NVY	B0DEMO0003	Shipped	2	INR	698.00	BENGALURU	KARNATAKA	560001
