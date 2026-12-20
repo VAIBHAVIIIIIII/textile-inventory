@@ -5,7 +5,8 @@
  * 0/O can't be confused when a code is typed. The check character (Luhn mod 32) catches a
  * single wrong character and most swapped neighbours.
  *
- * Child pieces take the parent's code plus a two-digit number: R7KQ2M4-01, R7KQ2M4-01-02.
+ * Child pieces take the parent's code plus a two-digit number: R7KQ2M4-01, R7KQ2M4-01-02, R7KQ2M4-01-02-03.
+ * Spots that aren't racks (open area, under the table) get rack-style codes like K-OPEN-1.
  * Rack codes start with K-: K-A01-3 is rack A01, shelf 3.
  */
 
@@ -13,7 +14,7 @@ export const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const N = ALPHABET.length; // 32
 export const RANDOM_LENGTH = 5;
 export const MAX_CHILDREN = 99;
-export const MAX_DEPTH = 2; // roll -> taga -> thaan (three levels)
+export const MAX_DEPTH = 3; // roll -> thaan -> cut piece, plus one more cut of a piece that came back (four levels)
 
 export type ItemPrefix = "R" | "S";
 

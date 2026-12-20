@@ -47,7 +47,11 @@ export default async function Page({ params }: { params: Promise<{ code: string 
         )}
         <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
           <Big label={t("metersLeft")} value={mtr(item.leftCm)} sub={`of ${mtr(item.usableCm)} usable`} />
-          <Big label={item.status === "SENT" ? "Sent to" : t("rack")} value={item.status === "SENT" ? destLabel(item.destination) ?? "—" : item.rack?.code ?? "—"} sub={item.status === "SENT" ? [item.platform, item.destRef].filter(Boolean).join(" · ") || undefined : item.rack ? (item.rack.godown === "VADGAON" ? "Vadgaon" : "Main godown") : undefined} mono={item.status !== "SENT"} />
+          {item.status === "AT_VADGAON" ? (
+            <Big label="Where" value="Vadgaon godown" sub="No racks there" />
+          ) : (
+            <Big label={item.status === "SENT" ? "Sent to" : t("rack")} value={item.status === "SENT" ? destLabel(item.destination) ?? "—" : item.rack?.code ?? "—"} sub={item.status === "SENT" ? [item.platform, item.destRef].filter(Boolean).join(" · ") || undefined : item.rack ? item.rack.name ?? (item.rack.godown === "VADGAON" ? "Vadgaon" : "Main godown") : undefined} mono={item.status !== "SENT"} />
+          )}
           <Big label={t("category")} value={item.category} sub={item.count !== null ? `Count ${item.count}` : undefined} />
           <Big label="Pieces made" value={String(k.children.length)} sub={`${k.labels} label${k.labels === 1 ? "" : "s"} printed`} />
         </div>
@@ -75,7 +79,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
           </dl>
           {owner && (
             <div className="mt-4 rounded-2xl bg-amber-50 p-3 ring-2 ring-amber-300">
-              <div className="mb-1 text-sm font-extrabold text-amber-900">🔒 Mill numbers · owner only</div>
+              <div className="mb-1 text-sm font-extrabold text-amber-900">🔒 Mill numbers · owner and partners only</div>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 font-mono">
                 <Row k="Material no." v={mill?.materialNo ?? "—"} />
                 <Row k="Mill roll no." v={mill?.rollNo ?? "—"} />

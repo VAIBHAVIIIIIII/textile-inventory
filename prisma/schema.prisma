@@ -30,6 +30,7 @@ enum ItemStatus {
   IN_RACK
   OUT_OF_RACK // taken out, at the table
   SENT // sent to a destination
+  AT_VADGAON // kept at the Vadgaon godown (no racks there)
   RETURNED // came back, waiting for a rack
   DAMAGED
   FINISHED // every meter was cut into child pieces
@@ -100,7 +101,8 @@ model Inward {
 
 model Rack {
   id        Int      @id @default(autoincrement())
-  code      String   @unique // K-A01-3
+  code      String   @unique // K-A01-3, or a spot like K-OPEN-1
+  name      String? // only for spots: "Open area", "Under the cutting table"
   row       String
   shelf     Int
   godown    Godown   @default(MAIN)
@@ -120,7 +122,7 @@ model Item {
   parentId      Int?
   parent        Item?      @relation("family", fields: [parentId], references: [id])
   children      Item[]     @relation("family")
-  depth         Int        @default(0) // 0 = roll / suiting, 1 = child, 2 = grandchild
+  depth         Int        @default(0) // 0 = roll / suiting, 1 = child, 2 = grandchild, 3 = great-grandchild
   nextChildNo   Int        @default(1)
   inwardId      Int?
   inward        Inward?    @relation(fields: [inwardId], references: [id])
@@ -139,7 +141,7 @@ model Item {
   rack          Rack?      @relation(fields: [rackId], references: [id])
   destination   String? // dispatch, retail, online, sample, other, vadgaon
   destRef       String? // bill no., order no., person
-  platform      String? // Meesho, Amazon, Flipkart (online only)
+  platform      String? // online: Meesho, Amazon, Flipkart. dispatch: the dispatch type (transport, courier...)
   sentAt        DateTime?
   createdById   Int
   createdBy     User       @relation(fields: [createdById], references: [id])

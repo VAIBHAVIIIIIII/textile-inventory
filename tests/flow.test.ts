@@ -15,10 +15,11 @@ before(async () => {
   if (!/test/.test(process.env.DATABASE_URL ?? "")) throw new Error("Point DATABASE_URL at a database whose name contains 'test'");
   await prisma.$executeRawUnsafe(`TRUNCATE "Event","Label","MillRef","Item","Inward","Merchant","Rack","User","Setting" RESTART IDENTITY CASCADE`);
   uid = (await prisma.user.create({ data: { name: "Tester", role: "OWNER", pinHash: "x" } })).id;
-  for (const code of ["K-A01-1", "K-A01-2", "K-V01-1"]) {
+  for (const code of ["K-A01-1", "K-A01-2"]) {
     const [, row, shelf] = code.split("-");
-    await prisma.rack.create({ data: { code, row, shelf: Number(shelf), godown: row.startsWith("V") ? "VADGAON" : "MAIN" } });
+    await prisma.rack.create({ data: { code, row, shelf: Number(shelf) } });
   }
+  await prisma.rack.create({ data: { code: "K-OPEN-1", row: "OPEN", shelf: 1, name: "Open area" } });
 });
 after(async () => {
   await prisma.$disconnect();
@@ -55,21 +56,26 @@ test("a roll's whole life: inward, rack, cut, send, return, kundli", { skip }, a
   const right = await svc.takeOut(a, "K-A01-1", uid);
   assert.equal(right.ok, true);
 
-  // Cutting: too much is refused; taga then thaan; three levels at most.
+  // Cutting: too much is refused; a thaan straight from the roll; four levels at most.
   await assert.rejects(svc.cut({ parentCode: a, kind: "CUT", cm: 9961 }, uid), /Only 99.6 m is left/);
   const taga = await svc.cut({ parentCode: a, kind: "TAGA", cm: 4000 }, uid);
   assert.equal(taga.code, `${a}-01`);
   assert.equal(taga.leftCm, 5960);
   const thaan = await svc.cut({ parentCode: taga.code, kind: "THAAN", cm: 2000, destination: "dispatch" }, uid);
   assert.equal(thaan.code, `${a}-01-01`);
-  await assert.rejects(svc.cut({ parentCode: thaan.code, kind: "CUT", cm: 100 }, uid), /can't be split further/);
+  const p3 = await svc.cut({ parentCode: thaan.code, kind: "CUT", cm: 100 }, uid);
+  assert.equal(p3.code, `${a}-01-01-01`);
+  await assert.rejects(svc.cut({ parentCode: p3.code, kind: "CUT", cm: 10 }, uid), /can't be split further/);
   const piece = await svc.cut({ parentCode: a, kind: "CUT", cm: 600 }, uid);
   assert.equal(piece.code, `${a}-02`);
 
   // Sending needs a reference where the settings say so, and a site for online.
-  await assert.rejects(svc.send({ codes: [thaan.code], destination: "dispatch" }, uid), /Enter customer and bill no/);
+  await assert.rejects(svc.send({ codes: [thaan.code], destination: "dispatch", platform: "Transport" }, uid), /Enter customer and bill no/);
+  await assert.rejects(svc.send({ codes: [thaan.code], destination: "dispatch", reference: "Shop A, bill 9" }, uid), /dispatch type/);
   await assert.rejects(svc.send({ codes: [piece.code], destination: "online", reference: "X1" }, uid), /Meesho/);
-  await svc.send({ codes: [thaan.code], destination: "dispatch", reference: "Shop A, bill 9" }, uid);
+  await svc.send({ codes: [thaan.code], destination: "dispatch", platform: "Transport", reference: "Shop A, bill 9" }, uid);
+  const sentThaan = await prisma.item.findUniqueOrThrow({ where: { code: thaan.code } });
+  assert.equal(sentThaan.platform, "Transport", "the dispatch type is kept");
   await svc.send({ codes: [piece.code], destination: "online", platform: "Meesho", reference: "M-1" }, uid);
   await assert.rejects(svc.send({ codes: [piece.code], destination: "retail" }, uid), /already sent/);
 
@@ -79,7 +85,12 @@ test("a roll's whole life: inward, rack, cut, send, return, kundli", { skip }, a
   await svc.putAway("K-A01-2", piece.code, uid);
   const dmg = await svc.returnPiece({ code: thaan.code, reason: "Quality complaint", condition: "damaged" }, uid);
   assert.equal(dmg.condition, "damaged");
-  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: thaan.code } })).status, "DAMAGED");
+  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: thaan.code } })).status, "RETURNED", "a damaged piece is noted, not locked");
+  assert.equal(await prisma.event.count({ where: { type: "MARKED_DAMAGED", item: { code: thaan.code } } }), 1);
+  // It waits in a spot, then is cut again under its own code (different from the roll's).
+  assert.match((await svc.putAway("K-OPEN-1", thaan.code, uid)).message, /placed in K-OPEN-1/);
+  const again = await svc.cut({ parentCode: thaan.code, kind: "CUT", cm: 500 }, uid);
+  assert.equal(again.code, `${a}-01-01-02`);
 
   // Kundli: family tree and meters add up; mill numbers only for the owner.
   const k = await svc.kundli(a, false);
@@ -101,21 +112,28 @@ test("a roll's whole life: inward, rack, cut, send, return, kundli", { skip }, a
   await assert.rejects(svc.putAway("K-A01-1", a, uid), /used up/);
 });
 
-test("suiting has no trim and can't go to sample", { skip }, async () => {
+test("suiting loses the 0.4 m trim too, and can't go to sample", { skip }, async () => {
   const inw = await svc.createInward({ merchantName: "Suit Co", invoiceNo: "S-1", inwardDate: new Date(), kind: "SUITING", rows: [{ category: "G", millCm: 2500 }] }, uid);
   const [s] = inw.codes;
   assert.match(s, /^S/);
-  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: s } })).usableCm, 2500);
+  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: s } })).usableCm, 2460);
   await assert.rejects(svc.send({ codes: [s], destination: "sample", reference: "x" }, uid), /Suiting can't go/);
 });
 
-test("Vadgaon: sent in transit, then racked there", { skip }, async () => {
-  const inw = await svc.createInward({ merchantName: "Test Mills", invoiceNo: "INV-9", inwardDate: new Date(), kind: "ROLL", rows: [{ category: "B", millCm: 5000 }] }, uid);
-  const [c] = inw.codes;
-  await svc.send({ codes: [c], destination: "vadgaon" }, uid);
-  const r = await svc.putAway("K-V01-1", c, uid);
-  assert.match(r.message, /placed in K-V01-1/);
-  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: c } })).status, "IN_RACK");
+test("Vadgaon: a store with no racks; pieces there can be cut, sent on or brought back", { skip }, async () => {
+  const inw = await svc.createInward({ merchantName: "Test Mills", invoiceNo: "INV-9", inwardDate: new Date(), kind: "ROLL", rows: [{ category: "B", millCm: 5000 }, { category: "B", millCm: 5000 }] }, uid);
+  const [c, d] = inw.codes;
+  await svc.send({ codes: [c, d], destination: "vadgaon" }, uid);
+  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: c } })).status, "AT_VADGAON");
+  await assert.rejects(svc.send({ codes: [c], destination: "vadgaon" }, uid), /already at Vadgaon/);
+  const piece = await svc.cut({ parentCode: c, kind: "THAAN", cm: 1000 }, uid);
+  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: piece.code } })).status, "AT_VADGAON", "a piece cut there stays there");
+  await svc.send({ codes: [piece.code], destination: "retail" }, uid);
+  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: piece.code } })).status, "SENT");
+  const back = await svc.putAway("K-A01-1", d, uid);
+  assert.match(back.message, /placed in K-A01-1/);
+  const ev = await prisma.event.findFirstOrThrow({ where: { type: "PUT_AWAY", item: { code: d } }, orderBy: { id: "desc" } });
+  assert.equal(ev.note, "Back from Vadgaon");
 });
 
 test("labels: the second print of a code is a reprint", { skip }, async () => {

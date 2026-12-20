@@ -17,9 +17,12 @@ export default async function Page() {
   const sums = await prisma.item.groupBy({ by: ["rackId"], where: { rackId: { not: null } }, _count: true, _sum: { leftCm: true } });
   const by = new Map(sums.map((x) => [x.rackId, x]));
   const groups = [
-    { name: "Main godown", list: racks.filter((r) => r.godown === "MAIN") },
-    { name: "Vadgaon", list: racks.filter((r) => r.godown === "VADGAON") },
+    { name: "Racks", list: racks.filter((r) => r.godown === "MAIN" && !r.name) },
+    { name: "Spots (open area, under the table)", list: racks.filter((r) => r.name) },
+    // Vadgaon has no racks now; older Vadgaon racks still show until switched off.
+    { name: "Vadgaon racks (old)", list: racks.filter((r) => r.godown === "VADGAON" && !r.name) },
   ].filter((g) => g.list.length);
+  const vadgaon = await prisma.item.aggregate({ where: { status: "AT_VADGAON" }, _count: true, _sum: { leftCm: true } });
   const maxCm = Math.max(1, ...sums.map((x) => x._sum.leftCm ?? 0));
 
   return (
@@ -38,6 +41,7 @@ export default async function Page() {
               return (
                 <Link key={r.id} href={`/racks/${r.code}`} className={`rounded-2xl p-4 shadow-sm ring-2 hover:brightness-95 ${n ? "bg-white ring-slate-200" : "bg-slate-50 ring-dashed ring-slate-200"}`}>
                   <div className="code text-2xl">{r.code}</div>
+                  {r.name && <div className="text-base font-bold text-slate-600">{r.name}</div>}
                   <div className="mt-1 text-lg font-bold">{n ? `${n} pieces` : "Empty"}</div>
                   <div className="text-base text-slate-600">{n ? mtr(cm) : "\u00a0"}</div>
                   <div className="mt-2 h-2 rounded-full bg-slate-200"><div className="h-2 rounded-full bg-put" style={{ width: `${Math.round((cm / maxCm) * 100)}%` }} /></div>
@@ -47,6 +51,13 @@ export default async function Page() {
           </div>
         </section>
       ))}
+      <section>
+        <h2 className="mb-2 text-xl">Vadgaon godown</h2>
+        <Link href="/stock?status=AT_VADGAON" className="block max-w-md rounded-2xl bg-white p-4 shadow-sm ring-2 ring-cyan-200 hover:brightness-95">
+          <div className="text-2xl font-extrabold">{vadgaon._count} pieces · {mtr(vadgaon._sum.leftCm ?? 0)}</div>
+          <div className="text-base text-slate-600">No racks there. Pieces sent to Vadgaon stay in stock until they are sent on or brought back.</div>
+        </Link>
+      </section>
       {!racks.length && <p className="text-lg">No racks yet.</p>}
       {isSupervisor(user) && <AddRacks />}
     </div>

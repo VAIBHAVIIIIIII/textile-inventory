@@ -2,7 +2,7 @@
 
 Barcode roll tracking for a textile godown. Every roll that comes in gets **our own random code and label**, and every scan after that is saved, so any roll or cut piece can be looked up with its full history (its *kundli*).
 
-- **Our code, not the mill's.** A roll gets a random code like `R7KQ2M4`. The mill's material no., roll no. and batch no. are kept apart, visible only to the owner, and never printed on a label or put in a code. Nothing on the label leads back to them.
+- **Our code, not the mill's.** A roll gets a random code like `R7KQ2M4`. The mill's material no., roll no. and batch no. are kept apart, visible only to the owner and partners (owner logins), and never printed on a label or put in a code. Nothing on the label leads back to them.
 - **Children carry the parent's code.** A taga, thaan or cut piece made from that roll gets `R7KQ2M4-01`, with its own label, so it can be followed to dispatch, a return or a rack.
 - **Racks are checked by scanning.** Put away: scan the rack, then the roll. Take out: scan the roll, then the rack. A wrong rack is caught, logged and shown to the owner.
 - **The owner sees everything.** A daily view of every inward, move, cut, dispatch and return, problems first, and the history of any code.
@@ -29,13 +29,13 @@ Many people using it may not read much, so the floor screens are built around sc
 | New rolls | All | A delivery: merchant, invoice, date, one row per roll (material no., mill roll no., batch, category A–J, count, construction, finish, remark, mill meters). Import the mill's packing list (XLS, XLSX, CSV) to fill the rows. The 0.4 m trim comes off every roll. Saves, gives each roll a code, and opens the labels. |
 | Put in rack | All | Scan the rack, then any number of rolls. Each goes into that rack until a different rack is scanned. A roll already in another rack is moved and the move is logged. |
 | Take out | All | Scan the roll, then the rack it came from. If they don't match: "R7KQ2M4 is listed in K-A01-3, you scanned K-B04-1", logged, and two choices: put it back and look again, or record where it was really found. |
-| Cut | All | Scan the roll, or type the mill's material no. to list every roll of it with meters left and rack. Choose taga, thaan or cut piece, type the meters, choose where it's going if known. Refuses a cut longer than what's left. Prints the child label. Then: back to a rack, or keep at the table. |
-| Send | All | Scan one or many pieces, choose dispatch, retail, online (Meesho, Amazon, Flipkart), sample, Vadgaon or other, and write the reference (bill no., order no., person). "Storage" goes to Put in rack. |
+| Cut | All | Scan the roll, or scan a rack or spot to list every roll and piece in it with meters left. The owner can also type the mill's material no. Choose taga, thaan or cut piece, type the meters, choose where it's going if known. Refuses a cut longer than what's left. Prints the child label. Then: back to a rack, or keep at the table. |
+| Send | All | Scan one or many pieces, choose dispatch, retail, online (Meesho, Amazon, Flipkart), sample, Vadgaon or other, and write the reference (bill no., order no., person). Dispatch also asks the dispatch type (transport, courier, hand delivery, customer pickup; editable). Sending to Vadgaon keeps the pieces in stock there. "Storage" goes to Put in rack (a rack or a spot). |
 | Return | All | Scan the piece, choose why it came back and its condition: good, damaged (kept apart) or short (type the meters that came back; the shortage is logged). |
 | Move | All | Put in rack for a roll that's already racked: scan the new rack and the roll. |
 | Kundli | All | Now (status, rack or destination, meters left of usable), birth details, family tree with every child and where it is, meter check (usable = left + in pieces + found short), and every event with who and when. Mill numbers only for the owner. Supervisors can mark damaged; the owner can correct meters after a re-measure. |
-| Find stock | All | Search by our code or the mill's material no., filter by status, kind, category, rack and meters. Excel export for owner and supervisor (mill numbers only for the owner, only with `?mill=1`). |
-| Racks | All | Every rack with pieces and meters, main godown and Vadgaon. Supervisors add racks and print rack labels. |
+| Find stock | All | Search by our code (the owner can also search by the mill's material no.), filter by status, kind, category, rack and meters. Excel export for owner and supervisor (mill numbers only for the owner, only with `?mill=1`). |
+| Racks | All | Every rack and spot (open area, under the table) with pieces and meters, and what is at Vadgaon. Supervisors add racks and spots and print their labels. |
 | Daily view | Owner, supervisor | Day totals (rolls received, meters cut, pieces sent by destination, returns, wrong rack scans), problems first (wrong racks, short and damaged returns, reprinted labels, corrections, samples out longer than the alert days), then every entry with filters. Any date or range, Excel export. |
 | Labels | Owner, supervisor | Reprint a label by scanning or typing the old code; the reprint is logged. Recent labels. |
 | Settings | Owner | People, roles and PINs; trim, alert days, categories, online sites, return reasons; destinations (name, what to write down, whether it's required, whether to flag when out long, whether suiting can go); merchants. |
@@ -47,8 +47,10 @@ Many people using it may not read much, so the floor screens are built around sc
 | `R7KQ2M4` | Roll: R, 5 random characters, 1 check character. About 33 million codes; a draw that already exists is thrown away. |
 | `S4HD9W2` | Suiting book fold (arrives already folded, so it starts at book fold). |
 | `R7KQ2M4-01` | First piece made from that roll (taga, thaan or cut piece). Up to 99 per roll. |
-| `R7KQ2M4-01-02` | Second piece made from that taga. Three levels at most (roll → taga → thaan). |
+| `R7KQ2M4-01-02` | Second piece cut from that piece. |
+| `R7KQ2M4-01-02-03` | A piece cut from that one, for example after it came back. Four levels at most. |
 | `K-A01-3` | Rack A01, shelf 3. |
+| `K-OPEN-1` | A spot that isn't a rack, like the open area (its name is on the label). |
 
 Random codes are used instead of a running number so the codes say nothing about how many rolls came in or when. The kind (taga, thaan, cut piece) is saved with the code and printed on the label, not built into it.
 
@@ -68,22 +70,22 @@ Try the printer with a test label before going live, since label stock and print
 - `Event` is append-only: every inward, label, put-away, take-out, wrong rack, cut, piece made, send, return, move, damage mark and correction, with who, when, racks, meters, destination and reference. Nothing is edited or deleted; a correction is a new event. Each item's status and rack change in the same database transaction as its event.
 - Meters are stored as whole centimetres (99.6 m is 9960), so sums never drift.
 
-## Assumptions (the plan's open questions, with the defaults used)
+## Client answers (Dec 2026)
 
-Easy to change once the client answers:
+The plan's open questions, as the client answered them:
 
-1. **Fold steps:** any child from any parent, up to three levels (roll → taga → thaan). A thaan can be cut straight from a roll.
-2. **Mill label:** covered by our label. The app doesn't need it either way; if it stays visible, buyers can read it.
-3. **Material lookup when cutting:** staff scan or type the mill's **material no.** (or the mill's barcode text) to list matching rolls. They see our codes and meters, not the mill numbers.
-4. **Trim on suiting:** no (a setting).
-5. **Vadgaon:** a second godown with its own racks (`K-V01-1` …). Sending to Vadgaon marks pieces as in transit; scanning a Vadgaon rack there puts them away.
-6. **Storage:** means back into a rack, so it goes to Put in rack.
-7. **References:** dispatch needs customer and bill no.; online needs the site and order no.; samples need the person; other needs where and why; retail and Vadgaon are optional. All editable in Settings.
-8. **Returns:** whoever scans it records the condition; damaged pieces are kept apart and can be cleared by a supervisor after a check. Damaged pieces can't be cut or sent until cleared.
-9. **Staff and devices:** up to about 5 people scanning at once, with signal across the godown. Two people scanning the same roll at the same moment is handled safely (the second gets a clear message).
-10. **Mill numbers:** only the owner sees them.
-11. **Count:** the yarn count, a whole number, copied from a roll to its pieces.
-12. **Existing stock:** enter it as deliveries (one per invoice, or one "opening stock" invoice per merchant) and print labels in batches.
+1. **Fold steps:** rolls are cut straight into thaans (book folds) or cut pieces. Taga stays available. A piece can be cut up to four levels deep (`R7KQ2M4-01-02-03`), so a piece that comes back can be cut again.
+2. **Mill label:** covered by our label.
+3. **Finding rolls when cutting:** staff use our code and the rack no. Scanning a rack on the Cut screen lists every roll and piece in it. Only the owner can search by the mill's material no. (on Cut and Find stock).
+4. **Trim:** 0.4 m comes off every roll, suiting too (a setting).
+5. **Vadgaon:** a second godown run like a stock keeper, with no rack checks. Sending to Vadgaon marks pieces **At Vadgaon**: still in stock, can be cut, sent on, or brought back to a main rack by Put in rack. A piece cut at Vadgaon stays at Vadgaon.
+6. **Storage:** a rack or a spot in the godown, like the open area or under the cutting table. Spots are added on the Racks page (short code `OPEN` makes `K-OPEN-1`), get a label, and are scanned like racks.
+7. **References:** dispatch needs the dispatch type, the customer and the bill no.; online needs the site and order no.; samples need the person; other needs where and why. All editable in Settings.
+8. **Returns:** a damaged piece is noted on return (it shows on the daily view), kept in a spot like the open area, then racked and sold or cut again under its own code, which differs from its roll's. A supervisor can still put a piece on hold with Mark damaged.
+9. **Staff and devices:** 3 to 5 people at once, on Wi-Fi with mobile data as backup. The app works the same on either.
+10. **Mill numbers:** only the owner and the owner's partners. Give each partner an "Owner or partner" login in Settings.
+11. **Count:** still to confirm. For now it is the yarn count, a whole number, copied from a roll to its pieces.
+12. **Existing stock:** about 400 rolls. Enter them as deliveries (one per invoice, or one "opening stock" invoice per merchant), using the packing list import where the mill's file is at hand, and print labels in batches from the New rolls screen.
 
 Also assumed: samples (and "other") are flagged on the daily view when out longer than 7 days (a setting); a roll whose last meters are cut is marked **used up** and taken off its rack.
 

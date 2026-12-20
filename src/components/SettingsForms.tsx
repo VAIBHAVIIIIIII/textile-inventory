@@ -30,7 +30,7 @@ export function UsersEditor({ users, me }: { users: U[]; me: number }) {
               <tr key={u.id} className={u.active ? "" : "opacity-50"}>
                 <td className="font-bold">{u.name}{u.id === me && " (you)"}</td>
                 <td>{u.phone ?? "—"}</td>
-                <td>{{ OWNER: "Owner", SUPERVISOR: "Supervisor", STAFF: "Staff" }[u.role]}</td>
+                <td>{{ OWNER: "Owner or partner", SUPERVISOR: "Supervisor", STAFF: "Staff" }[u.role]}</td>
                 <td>{u.active ? "On" : "Off"}</td>
                 <td className="text-right"><button className="btn btn-sm" onClick={() => setEdit({ ...u, phone: u.phone ?? "", pin: "" })}>Edit</button></td>
               </tr>
@@ -44,7 +44,7 @@ export function UsersEditor({ users, me }: { users: U[]; me: number }) {
           <label className="block"><span className="label">Phone</span><input value={edit.phone} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} className="input input-sm" /></label>
           <label className="block"><span className="label">Role</span>
             <select value={edit.role} onChange={(e) => setEdit({ ...edit, role: e.target.value as U["role"] })} className="input input-sm">
-              <option value="STAFF">Staff</option><option value="SUPERVISOR">Supervisor</option><option value="OWNER">Owner</option>
+              <option value="STAFF">Staff</option><option value="SUPERVISOR">Supervisor</option><option value="OWNER">Owner or partner (sees mill numbers)</option>
             </select>
           </label>
           <label className="block"><span className="label">{edit.id ? "New PIN (blank = keep)" : "PIN (4 to 6 digits)"}</span><input value={edit.pin} onChange={(e) => setEdit({ ...edit, pin: e.target.value.replace(/\D/g, "").slice(0, 6) })} inputMode="numeric" className="input input-sm" /></label>
@@ -63,7 +63,7 @@ export function UsersEditor({ users, me }: { users: U[]; me: number }) {
   );
 }
 
-type SettingsInit = { trimM: string; trimSuiting: boolean; alertDays: number; categories: string; platforms: string; returnReasons: string; destinations: Destination[] };
+type SettingsInit = { trimM: string; trimSuiting: boolean; alertDays: number; categories: string; platforms: string; dispatchTypes: string; returnReasons: string; destinations: Destination[] };
 
 export function SettingsEditor({ initial }: { initial: SettingsInit }) {
   const router = useRouter();
@@ -80,6 +80,7 @@ export function SettingsEditor({ initial }: { initial: SettingsInit }) {
         <label className="block"><span className="label">Flag samples out longer than (days)</span><input value={v.alertDays} onChange={(e) => setV({ ...v, alertDays: Number(e.target.value.replace(/\D/g, "")) || 0 })} inputMode="numeric" className="input" /></label>
         <label className="block"><span className="label">Categories (comma between)</span><input value={v.categories} onChange={(e) => setV({ ...v, categories: e.target.value })} className="input" /></label>
         <label className="block"><span className="label">Online sites</span><input value={v.platforms} onChange={(e) => setV({ ...v, platforms: e.target.value })} className="input" /></label>
+        <label className="block"><span className="label">Dispatch types (comma between)</span><input value={v.dispatchTypes} onChange={(e) => setV({ ...v, dispatchTypes: e.target.value })} className="input" /></label>
         <label className="block"><span className="label">Return reasons (one per line)</span><textarea value={v.returnReasons} onChange={(e) => setV({ ...v, returnReasons: e.target.value })} rows={4} className="input" /></label>
       </div>
       <div className="overflow-x-auto">

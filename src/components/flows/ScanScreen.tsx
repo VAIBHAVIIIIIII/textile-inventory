@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ScanResult } from "@/lib/services/tracking";
 import { lookupAction } from "@/app/actions/scan";
 import { mtr } from "@/lib/meters";
+import { MAX_DEPTH } from "@/lib/codes";
 import { ScanBox } from "../ScanBox";
 import { Banner } from "../Banner";
 import { beep } from "../feedback";
@@ -12,7 +13,7 @@ import { IconRackIn, IconRackOut, IconScissors, IconTruck, IconReturn, IconMove,
 
 const STATUS_TONE: Record<string, string> = {
   RECEIVED: "bg-sky-100 text-sky-900", IN_RACK: "bg-emerald-100 text-emerald-900", OUT_OF_RACK: "bg-violet-100 text-violet-900",
-  SENT: "bg-slate-800 text-white", RETURNED: "bg-amber-100 text-amber-900", DAMAGED: "bg-rose-100 text-rose-900", FINISHED: "bg-slate-200 text-slate-700",
+  SENT: "bg-slate-800 text-white", AT_VADGAON: "bg-cyan-100 text-cyan-900", RETURNED: "bg-amber-100 text-amber-900", DAMAGED: "bg-rose-100 text-rose-900", FINISHED: "bg-slate-200 text-slate-700",
 };
 
 /** One box for any label. A roll or piece shows what can be done with it next; a rack shows what's in it. */
@@ -49,9 +50,9 @@ export function ScanScreen({ initial }: { initial: string }) {
         <div className="card card-pad space-y-4">
           <div className="flex flex-wrap items-baseline gap-3">
             <span className="code text-4xl">{res.code}</span>
-            <span className="text-lg font-bold text-slate-600">{res.godown === "VADGAON" ? "Vadgaon godown" : "Main godown"}</span>
+            <span className="text-lg font-bold text-slate-600">{res.name ?? (res.godown === "VADGAON" ? "Vadgaon godown" : "Main godown")}</span>
           </div>
-          <div className="text-2xl font-extrabold">{res.itemCount} pieces in this rack</div>
+          <div className="text-2xl font-extrabold">{res.itemCount} pieces {res.name ? "here" : "in this rack"}</div>
           <div className="grid gap-3 sm:grid-cols-2">
             <A href={`/put-away?rack=${res.code}`} tone="bg-put" icon={<IconRackIn className="h-9 w-9" />} k="putAway" />
             <A href={`/racks/${res.code}`} tone="bg-ink" icon={<IconRacks className="h-9 w-9" />} k="racks" />
@@ -78,14 +79,14 @@ export function ScanScreen({ initial }: { initial: string }) {
             {["RECEIVED", "OUT_OF_RACK", "RETURNED"].includes(res.status) && (
               <A href={`/put-away?code=${res.code}`} tone="bg-put" icon={<IconRackIn className="h-9 w-9" />} k="putAway" />
             )}
-            {res.status === "SENT" && res.destination === "vadgaon" && (
+            {(res.status === "AT_VADGAON" || (res.status === "SENT" && res.destination === "vadgaon")) && (
               <A href={`/put-away?code=${res.code}`} tone="bg-put" icon={<IconRackIn className="h-9 w-9" />} k="putAway" />
             )}
             {res.status === "IN_RACK" && <A href={`/put-away?mode=move&code=${res.code}`} tone="bg-mov" icon={<IconMove className="h-9 w-9" />} k="move" />}
-            {["RECEIVED", "IN_RACK", "OUT_OF_RACK", "RETURNED"].includes(res.status) && res.leftCm > 0 && res.code.split("-").length < 3 && (
+            {["RECEIVED", "IN_RACK", "OUT_OF_RACK", "AT_VADGAON", "RETURNED"].includes(res.status) && res.leftCm > 0 && res.code.split("-").length <= MAX_DEPTH && (
               <A href={`/cut?code=${res.code}`} tone="bg-cut" icon={<IconScissors className="h-9 w-9" />} k="cut" />
             )}
-            {["RECEIVED", "IN_RACK", "OUT_OF_RACK", "RETURNED"].includes(res.status) && (
+            {["RECEIVED", "IN_RACK", "OUT_OF_RACK", "AT_VADGAON", "RETURNED"].includes(res.status) && (
               <A href={`/send?code=${res.code}`} tone="bg-send" icon={<IconTruck className="h-9 w-9" />} k="send" />
             )}
             {res.status === "SENT" && <A href={`/return?code=${res.code}`} tone="bg-ret" icon={<IconReturn className="h-9 w-9" />} k="returnPiece" />}

@@ -2,7 +2,7 @@ import { requireUser } from "@/lib/auth";
 import { labelData } from "@/lib/labelData";
 import { code128Svg } from "@/lib/barcode";
 import { mtr } from "@/lib/meters";
-import type { LabelData } from "@/lib/labels";
+import { rackLine, type LabelData } from "@/lib/labels";
 import { PrintBar } from "@/components/PrintBar";
 
 export const metadata = { title: "Print labels" };
@@ -54,7 +54,7 @@ function Label({ l }: { l: LabelData }) {
       <div className="lbl lbl-roll flex flex-col">
         <div style={{ height: "22mm" }} dangerouslySetInnerHTML={{ __html: svg }} />
         <div style={{ fontSize: "11mm", fontWeight: 800, fontFamily: "JetBrains Mono, monospace", lineHeight: 1.05, marginTop: "2mm" }}>{l.code}</div>
-        <div style={{ fontSize: "3.2mm", fontWeight: 700 }}>RACK · {l.godown === "VADGAON" ? "VADGAON" : "MAIN GODOWN"}</div>
+        <div style={{ fontSize: "3.2mm", fontWeight: 700 }}>{rackLine(l)}</div>
       </div>
     );
   }

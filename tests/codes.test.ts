@@ -51,9 +51,11 @@ test("scans are read as racks, items or typing mistakes", () => {
   assert.deepEqual(parseScan(` ${code.toLowerCase()} `), { type: "item", code, top: code, depth: 0 });
   assert.deepEqual(parseScan(`${code}-3`), { type: "item", code: `${code}-03`, top: code, depth: 1 });
   assert.deepEqual(parseScan(`${code}-01-02`), { type: "item", code: `${code}-01-02`, top: code, depth: 2 });
-  assert.equal(parseScan(`${code}-01-02-03`).type, "typo");
+  assert.deepEqual(parseScan(`${code}-01-02-03`), { type: "item", code: `${code}-01-02-03`, top: code, depth: 3 });
+  assert.equal(parseScan(`${code}-01-02-03-04`).type, "typo");
   assert.deepEqual(parseScan("k-a01-3"), { type: "rack", code: "K-A01-3" });
   assert.deepEqual(parseScan("KA01-03"), { type: "rack", code: "K-A01-3" });
+  assert.deepEqual(parseScan("k-open-1"), { type: "rack", code: "K-OPEN-1" }, "spots scan like racks");
   assert.equal(parseScan("R12345").type, "typo");
   assert.equal(parseScan("hello").type, "unknown");
   // O typed for 0 is mended

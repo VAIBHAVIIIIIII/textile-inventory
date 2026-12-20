@@ -37,7 +37,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
       <div className="grid grid-cols-3 gap-3 sm:max-w-2xl">
         <Stat label="Pieces" value={rack.items.length} />
         <Stat label={t("metersLeft")} value={mtr(total)} />
-        <Stat label="Godown" value={rack.godown === "VADGAON" ? "Vadgaon" : "Main"} />
+        <Stat label={rack.name ? "Spot" : "Godown"} value={rack.name ?? (rack.godown === "VADGAON" ? "Vadgaon" : "Main")} />
       </div>
       <div className="card overflow-x-auto">
         <table className="tbl">

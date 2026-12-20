@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
-import { requireUser, isSupervisor } from "@/lib/auth";
+import { requireUser, isSupervisor, isOwner } from "@/lib/auth";
 import { getT } from "@/lib/lang";
 import { getSettings } from "@/lib/settings";
 import { stockWhere, type StockFilter } from "@/lib/stockQuery";
@@ -17,7 +17,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sto
   const { lang, t } = await getT();
   const f = await searchParams;
   const s = await getSettings();
-  const where = stockWhere(f);
+  const where = stockWhere(f, isOwner(user));
   const [items, agg, racks] = await Promise.all([
     prisma.item.findMany({ where, include: { rack: { select: { code: true } } }, orderBy: [{ createdAt: "desc" }, { code: "asc" }], take: 300 }),
     prisma.item.aggregate({ where, _count: true, _sum: { leftCm: true } }),
@@ -33,7 +33,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sto
       </PageHead>
       <form className="card card-pad mb-4 grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">
         <label className="col-span-2 block"><span className="label">{t("search")}: code or material no.</span><input name="q" defaultValue={f.q} className="input" placeholder="R7KQ2M4" /></label>
-        <Sel name="status" label={t("status")} value={f.status} options={[["", "In the godown"], ["all", "Everything"], ...["RECEIVED", "IN_RACK", "OUT_OF_RACK", "SENT", "RETURNED", "DAMAGED", "FINISHED"].map((x) => [x, t(`st_${x}`)] as [string, string])]} />
+        <Sel name="status" label={t("status")} value={f.status} options={[["", "In the godown"], ["all", "Everything"], ...["RECEIVED", "IN_RACK", "OUT_OF_RACK", "AT_VADGAON", "SENT", "RETURNED", "DAMAGED", "FINISHED"].map((x) => [x, t(`st_${x}`)] as [string, string])]} />
         <Sel name="kind" label={t("kind")} value={f.kind} options={[["", "All"], ...["ROLL", "SUITING", "TAGA", "THAAN", "CUT"].map((x) => [x, t(`k_${x}`)] as [string, string])]} />
         <Sel name="category" label={t("category")} value={f.category} options={[["", "All"], ...s.categories.map((c) => [c, c] as [string, string])]} />
         <Sel name="rack" label={t("rack")} value={f.rack} options={[["", "All"], ...racks.map((r) => [r.code, r.code] as [string, string])]} />

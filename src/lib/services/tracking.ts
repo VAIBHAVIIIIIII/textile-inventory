@@ -55,7 +55,7 @@ const KIND_WORD: Record<ItemKind, string> = { ROLL: "roll", SUITING: "suiting", 
 // ---------------------------------------------------------------- lookup
 
 export type ScanResult =
-  | { type: "rack"; code: string; id: number; godown: string; itemCount: number }
+  | { type: "rack"; code: string; id: number; godown: string; name: string | null; itemCount: number }
   | { type: "item"; code: string; kind: ItemKind; status: ItemStatus; rack: string | null; leftCm: number; usableCm: number; category: string; destination: string | null }
   | { type: "error"; message: string };
 
@@ -66,7 +66,7 @@ export async function lookup(raw: string): Promise<ScanResult> {
   if (p.type === "rack") {
     const rack = await prisma.rack.findUnique({ where: { code: p.code }, include: { _count: { select: { items: true } } } });
     if (!rack) return { type: "error", message: `No rack with code ${p.code}` };
-    return { type: "rack", code: rack.code, id: rack.id, godown: rack.godown, itemCount: rack._count.items };
+    return { type: "rack", code: rack.code, id: rack.id, godown: rack.godown, name: rack.name, itemCount: rack._count.items };
   }
   const item = await prisma.item.findUnique({ where: { code: p.code }, include: itemWithRack });
   if (!item) return { type: "error", message: `No roll or piece with code ${p.code}` };
@@ -205,6 +205,7 @@ export async function putAway(rackRaw: string, itemRaw: string, userId: number):
       const rack = await findRack(t, rackRaw);
       const item = await findItem(t, itemRaw);
       if (item.status === "FINISHED") fail(`${item.code} is used up. Nothing is left on it`);
+      // Older data marked Vadgaon pieces as sent; they can come back to a rack too.
       if (item.status === "SENT" && item.destination !== "vadgaon") {
         fail(`${item.code} was sent out (${item.destination}). Scan it on Return first`);
       }
@@ -212,6 +213,7 @@ export async function putAway(rackRaw: string, itemRaw: string, userId: number):
         return { ok: true as const, code: item.code, rack: rack.code, moved: null, message: `${item.code} is already in ${rack.code}` };
       }
       const from = item.rack?.code ?? null;
+      const fromVadgaon = item.status === "AT_VADGAON" || (item.status === "SENT" && item.destination === "vadgaon");
       const wasInRack = item.status === "IN_RACK" || (item.status === "DAMAGED" && item.rackId !== null);
       await t.item.update({
         where: { id: item.id },
@@ -224,7 +226,7 @@ export async function putAway(rackRaw: string, itemRaw: string, userId: number):
       await t.event.create({
         data: {
           type: wasInRack ? "MOVED" : "PUT_AWAY", itemId: item.id, fromRackId: wasInRack ? item.rackId : null, toRackId: rack.id, userId,
-          note: item.status === "SENT" ? "Arrived at Vadgaon" : item.status === "RETURNED" ? "Back after return" : null,
+          note: fromVadgaon ? "Back from Vadgaon" : item.status === "RETURNED" ? "Back after return" : null,
         },
       });
       return {
@@ -300,8 +302,8 @@ export async function cut(input: CutInput, userId: number) {
       const parent = await findItem(t, input.parentCode);
       if (parent.status === "SENT") fail(`${parent.code} was sent out. It can't be cut`);
       if (parent.status === "FINISHED" || parent.leftCm <= 0) fail(`${parent.code} is used up. Nothing is left to cut`);
-      if (parent.status === "DAMAGED") fail(`${parent.code} is marked damaged. Ask the supervisor first`);
-      if (parent.depth >= MAX_DEPTH) fail(`${parent.code} is already a ${KIND_WORD[parent.kind]} of a ${parent.depth === 2 ? "taga" : "roll"}. It can't be split further`);
+      if (parent.status === "DAMAGED") fail(`${parent.code} is on hold as damaged. Ask the supervisor first`);
+      if (parent.depth >= MAX_DEPTH) fail(`${parent.code} has already been cut ${MAX_DEPTH} times from its roll. It can't be split further`);
       if (parent.nextChildNo > MAX_CHILDREN) fail(`${parent.code} already has ${MAX_CHILDREN} pieces`);
       if (input.cm > parent.leftCm) fail(`Only ${mtr(parent.leftCm)} is left on ${parent.code}. You entered ${mtr(input.cm)}`);
 
@@ -319,7 +321,10 @@ export async function cut(input: CutInput, userId: number) {
         data: {
           code, kind: input.kind, parentId: parent.id, depth: parent.depth + 1, category: parent.category, count: parent.count,
           construction: parent.construction, finish: parent.finish, remark: parent.remark,
-          usableCm: input.cm, leftCm: input.cm, status: "OUT_OF_RACK", destination: input.destination || null, createdById: userId,
+          usableCm: input.cm, leftCm: input.cm,
+          // A piece cut at Vadgaon stays at Vadgaon until it is sent on or brought back.
+          status: parent.status === "AT_VADGAON" ? "AT_VADGAON" : "OUT_OF_RACK",
+          destination: parent.status === "AT_VADGAON" ? "vadgaon" : input.destination || null, createdById: userId,
         },
       });
       await t.event.create({
@@ -347,27 +352,37 @@ export async function send(input: SendInput, userId: number) {
   if (!input.codes.length) fail("Scan at least one piece");
   if (dest!.refRequired && !input.reference?.trim()) fail(`Enter ${dest!.refLabel.toLowerCase()}`);
   if (dest!.key === "online" && !input.platform) fail("Choose Meesho, Amazon or Flipkart");
+  if (dest!.key === "dispatch" && s.dispatchTypes.length && !input.platform) fail("Choose the dispatch type");
+  // Online keeps the site, dispatch keeps the dispatch type, in the same field.
+  const subType = dest!.key === "online" || dest!.key === "dispatch" ? input.platform?.trim() || null : null;
+  const toVadgaon = dest!.key === "vadgaon";
   return withRetry(() =>
     tx(async (t) => {
       const done: string[] = [];
       for (const raw of input.codes) {
         const item = await findItem(t, raw);
         if (item.status === "SENT") fail(`${item.code} was already sent (${item.destination})`);
+        if (toVadgaon && item.status === "AT_VADGAON") fail(`${item.code} is already at Vadgaon`);
         if (item.status === "FINISHED") fail(`${item.code} is used up`);
         if (item.status === "DAMAGED") fail(`${item.code} is marked damaged`);
         if (item.kind === "SUITING" && !dest!.suiting) fail(`Suiting can't go to ${dest!.label}`);
         await t.item.update({
           where: { id: item.id },
           data: {
-            status: "SENT", destination: dest!.key, destRef: input.reference?.trim() || null,
-            platform: dest!.key === "online" ? input.platform : null, sentAt: new Date(), rackId: null,
+            // Vadgaon is a second godown with no racks: pieces there are still stock.
+            status: toVadgaon ? "AT_VADGAON" : "SENT", destination: dest!.key, destRef: input.reference?.trim() || null,
+            platform: subType, sentAt: new Date(), rackId: null,
           },
         });
         await t.event.create({
           data: {
             type: "SENT", itemId: item.id, cm: item.leftCm, destination: dest!.key, fromRackId: item.rackId, userId,
-            reference: [dest!.key === "online" ? input.platform : null, input.reference?.trim()].filter(Boolean).join(" · ") || null,
-            note: [item.rackId ? `Taken straight from ${item.rack?.code}` : null, input.note?.trim() || null].filter(Boolean).join(". ") || null,
+            reference: [subType, input.reference?.trim()].filter(Boolean).join(" · ") || null,
+            note: [
+              item.rackId ? `Taken straight from ${item.rack?.code}` : null,
+              item.status === "AT_VADGAON" ? "Sent from Vadgaon" : null,
+              input.note?.trim() || null,
+            ].filter(Boolean).join(". ") || null,
           },
         });
         done.push(item.code);
@@ -396,11 +411,13 @@ export async function returnPiece(input: ReturnInput, userId: number) {
         loss = item.leftCm - back;
         left = back;
       }
+      // A damaged piece is noted, then kept in a spot (like the open area) or a rack and sold or
+      // cut again under its own code, the same as any other piece.
       const damaged = input.condition === "damaged";
       await t.item.update({
         where: { id: item.id },
         data: {
-          status: damaged ? "DAMAGED" : "RETURNED", leftCm: left, lossCm: { increment: loss },
+          status: "RETURNED", leftCm: left, lossCm: { increment: loss },
           destination: null, destRef: null, platform: null, sentAt: null,
         },
       });
@@ -410,7 +427,7 @@ export async function returnPiece(input: ReturnInput, userId: number) {
           note: [input.reason, input.condition === "good" ? "Good" : damaged ? "Damaged" : `Short by ${mtr(loss)}`, input.note?.trim()].filter(Boolean).join(". "),
         },
       });
-      if (damaged) await t.event.create({ data: { type: "MARKED_DAMAGED", itemId: item.id, userId, warning: true, note: "On return" } });
+      if (damaged) await t.event.create({ data: { type: "MARKED_DAMAGED", itemId: item.id, userId, warning: true, note: "Came back damaged. Can be racked, cut or sold again" } });
       return { code: item.code, condition: input.condition, leftCm: left, lossCm: loss };
     }),
   );
@@ -552,7 +569,7 @@ export async function kundli(raw: string, withMill: boolean) {
 
 export function statusWord(s: ItemStatus) {
   return {
-    RECEIVED: "received, not in a rack yet", IN_RACK: "in rack", OUT_OF_RACK: "out of rack", SENT: "sent out",
+    RECEIVED: "received, not in a rack yet", IN_RACK: "in rack", OUT_OF_RACK: "out of rack", SENT: "sent out", AT_VADGAON: "at Vadgaon godown",
     RETURNED: "returned, waiting for a rack", DAMAGED: "damaged", FINISHED: "used up",
   }[s];
 }

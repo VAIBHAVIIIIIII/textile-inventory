@@ -44,7 +44,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <thead>
             <tr>
               <th>Our code</th><th>{t("category")}</th><th className="num">{t("count")}</th><th className="num">Mill m</th><th className="num">Usable m</th><th className="num">{t("metersLeft")}</th><th>{t("status")}</th><th>{t("rack")}</th>
-              {owner && <th className="bg-amber-50">Mill material / roll / batch (owner only)</th>}
+              {owner && <th className="bg-amber-50">Mill material / roll / batch (owner and partners only)</th>}
             </tr>
           </thead>
           <tbody>

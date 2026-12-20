@@ -14,10 +14,11 @@ type Kind = "TAGA" | "THAAN" | "CUT";
 type Done = { code: string; parent: string; leftCm: number; finished: boolean; parentInRack: string | null; cm: number };
 
 /**
- * Cutting: find the roll (scan it, or type the mill's material no. to list every roll of it),
+ * Cutting: find the roll (scan it, or scan its rack to list every roll in that rack; the owner can
+ * also type the mill's material no.),
  * choose what you're making and how many meters. The new piece gets its own code and label.
  */
-export function Cut({ initialCode, destinations }: { initialCode: string; destinations: { key: string; label: string }[] }) {
+export function Cut({ initialCode, destinations, owner }: { initialCode: string; destinations: { key: string; label: string }[]; owner: boolean }) {
   const { t } = useT();
   const [list, setList] = useState<Roll[] | null>(null);
   const [roll, setRoll] = useState<Roll | null>(null);
@@ -38,7 +39,7 @@ export function Cut({ initialCode, destinations }: { initialCode: string; destin
     if (!rows.length) {
       setList(null);
       setRoll(null);
-      setBanner({ kind: "error", text: `Nothing to cut found for ${q}`, sub: "Check the code, or the roll may be used up or sent" });
+      setBanner({ kind: "error", text: `Nothing to cut found for ${q}`, sub: "Scan our roll label or the rack label. The roll may be used up or sent" });
       beep("error");
       return;
     }
@@ -134,12 +135,13 @@ export function Cut({ initialCode, destinations }: { initialCode: string; destin
   return (
     <div className="space-y-4">
       <Head />
-      <ScanBox prompt={t("stepRoll")} sub="Or type the mill's material no. to see all its rolls" onScan={search} busy={busy} tone="bg-cut" autoFocus={!roll} />
+      <ScanBox prompt={t("stepRollOrRack")} sub={owner ? "A rack shows every roll in it. You can also type the mill's material no." : "A rack shows every roll in it"} onScan={search} busy={busy} tone="bg-cut" autoFocus={!roll} />
       <Banner state={banner} />
 
       {list && (
         <section className="card card-pad">
           <h2 className="mb-3">1. Choose the roll</h2>
+          {list.length > 1 && <div className="mb-2 text-base font-semibold text-slate-600">{list.length} rolls and pieces with meters left. Tap the one on the table.</div>}
           <div className="grid gap-2">
             {list.map((r) => (
               <button key={r.code} onClick={() => { setRoll(r); setKind(null); setMeters(""); }} className={`flex flex-wrap items-center gap-x-5 gap-y-1 rounded-2xl border-[3px] p-3 text-left ${roll?.code === r.code ? "border-ink bg-ink text-white" : "border-slate-200 bg-white hover:border-slate-400"}`}>

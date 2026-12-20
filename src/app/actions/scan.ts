@@ -1,8 +1,9 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
-import { parseScan } from "@/lib/codes";
+import type { ItemStatus, Prisma } from "@prisma/client";
+import { requireUser, isOwner } from "@/lib/auth";
+import { MAX_DEPTH, parseScan } from "@/lib/codes";
 import * as svc from "@/lib/services/tracking";
 import { run } from "./result";
 
@@ -56,31 +57,41 @@ export async function pieceInfo(raw: string) {
 }
 
 /**
- * For Cut: list the rolls that still have meters, found by our code or by the mill's
- * material no. Staff see our codes and meters, never the mill numbers themselves.
+ * For Cut: list what still has meters to cut, found by our roll code or by scanning a rack or spot
+ * (every roll and piece in it). The owner can also type the mill's material no.; staff never search
+ * by mill numbers, so they can't link one to our code.
  */
 export async function findRollsToCut(query: string) {
-  await requireUser();
+  const u = await requireUser();
   const q = query.trim();
   if (!q) return [];
   const p = parseScan(q);
-  const where =
-    p.type === "item"
-      ? { code: p.code }
-      : { millRef: { OR: [{ materialNo: { equals: q, mode: "insensitive" as const } }, { millBarcode: { equals: q, mode: "insensitive" as const } }] } };
-  const roots = await prisma.item.findMany({ where, select: { id: true, code: true } });
-  if (!roots.length) return [];
-  // The roll itself plus its tagas and thaans that still have meters.
-  const items = await prisma.item.findMany({
-    where: {
-      OR: roots.flatMap((r) => [{ id: r.id }, { code: { startsWith: `${r.code}-` } }]),
-      leftCm: { gt: 0 },
-      status: { in: ["RECEIVED", "IN_RACK", "OUT_OF_RACK", "RETURNED"] },
-      depth: { lt: 2 },
-    },
-    include: { rack: { select: { code: true } } },
-    orderBy: [{ code: "asc" }],
-    take: 60,
-  });
+  const cuttable = {
+    leftCm: { gt: 0 },
+    status: { in: ["RECEIVED", "IN_RACK", "OUT_OF_RACK", "AT_VADGAON", "RETURNED"] as ItemStatus[] },
+    depth: { lt: MAX_DEPTH },
+  } satisfies Prisma.ItemWhereInput;
+  const include = { rack: { select: { code: true } } } as const;
+  let items;
+  if (p.type === "rack") {
+    items = await prisma.item.findMany({ where: { ...cuttable, rack: { code: p.code } }, include, orderBy: [{ code: "asc" }], take: 80 });
+  } else {
+    const where: Prisma.ItemWhereInput | null =
+      p.type === "item"
+        ? { code: p.code }
+        : isOwner(u)
+          ? { millRef: { OR: [{ materialNo: { equals: q, mode: "insensitive" } }, { millBarcode: { equals: q, mode: "insensitive" } }] } }
+          : null;
+    if (!where) return [];
+    const roots = await prisma.item.findMany({ where, select: { id: true, code: true } });
+    if (!roots.length) return [];
+    // The piece itself plus everything cut from it that still has meters.
+    items = await prisma.item.findMany({
+      where: { ...cuttable, OR: roots.flatMap((r) => [{ id: r.id }, { code: { startsWith: `${r.code}-` } }]) },
+      include,
+      orderBy: [{ code: "asc" }],
+      take: 60,
+    });
+  }
   return items.map((i) => ({ code: i.code, kind: i.kind, leftCm: i.leftCm, usableCm: i.usableCm, rack: i.rack?.code ?? null, status: i.status, category: i.category, count: i.count }));
 }

@@ -11,10 +11,10 @@ import { useT } from "../lang";
 import { IconTruck, IconX, IconRackIn } from "../icons";
 
 type Piece = { code: string; kind: string; leftCm: number; rack: string | null; status: string; suiting: boolean };
-const SENDABLE = ["RECEIVED", "IN_RACK", "OUT_OF_RACK", "RETURNED"];
+const SENDABLE = ["RECEIVED", "IN_RACK", "OUT_OF_RACK", "AT_VADGAON", "RETURNED"];
 
 /** Send: scan one or many pieces, choose where they go and write the reference. */
-export function Send({ initialCode, destinations, platforms }: { initialCode: string; destinations: Destination[]; platforms: string[] }) {
+export function Send({ initialCode, destinations, platforms, dispatchTypes }: { initialCode: string; destinations: Destination[]; platforms: string[]; dispatchTypes: string[] }) {
   const { t } = useT();
   const [pieces, setPieces] = useState<Piece[]>([]);
   const [dest, setDest] = useState<Destination | null>(null);
@@ -55,7 +55,7 @@ export function Send({ initialCode, destinations, platforms }: { initialCode: st
 
   const total = pieces.reduce((a, p) => a + p.leftCm, 0);
   const needsRef = dest?.refRequired && !ref.trim();
-  const needsPlatform = dest?.key === "online" && !platform;
+  const needsPlatform = (dest?.key === "online" || (dest?.key === "dispatch" && dispatchTypes.length > 0)) && !platform;
   const hasSuiting = pieces.some((p) => p.suiting);
   const ready = pieces.length > 0 && dest && !needsRef && !needsPlatform && !busy;
 
@@ -126,7 +126,7 @@ export function Send({ initialCode, destinations, platforms }: { initialCode: st
             {destinations.map((d) => {
               const off = hasSuiting && !d.suiting;
               return (
-                <button key={d.key} disabled={off} onClick={() => setDest(d)} className={`choice ${dest?.key === d.key ? "choice-on" : ""} ${off ? "opacity-30" : ""}`}>
+                <button key={d.key} disabled={off} onClick={() => { if (dest?.key !== d.key) setPlatform(""); setDest(d); }} className={`choice ${dest?.key === d.key ? "choice-on" : ""} ${off ? "opacity-30" : ""}`}>
                   {dLabel(d)}
                 </button>
               );
@@ -147,6 +147,17 @@ export function Send({ initialCode, destinations, platforms }: { initialCode: st
             </div>
           )}
 
+          {dest?.key === "dispatch" && dispatchTypes.length > 0 && (
+            <div>
+              <div className="label">{t("dispatchType")} *</div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {dispatchTypes.map((p) => (
+                  <button key={p} onClick={() => setPlatform(p)} className={`choice min-h-14 text-base ${platform === p ? "choice-on" : ""}`}>{p}</button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {dest && (
             <label className="block">
               <span className="label">{dest.refLabel}{dest.refRequired ? " *" : ""}</span>
@@ -157,6 +168,7 @@ export function Send({ initialCode, destinations, platforms }: { initialCode: st
           <button onClick={confirm} disabled={!ready} className="btn btn-lg btn-go w-full text-2xl">
             ➜ Send {pieces.length} {pieces.length === 1 ? "piece" : "pieces"}{dest ? ` to ${dLabel(dest)}` : ""}
           </button>
+          {dest && needsPlatform && <div className="text-base font-bold text-ret">{dest.key === "online" ? "Choose the site first" : "Choose the dispatch type first"}</div>}
           {dest && needsRef && <div className="text-base font-bold text-ret">Write the {dest.refLabel.toLowerCase()} first</div>}
         </section>
       )}

@@ -15,6 +15,7 @@ export type Settings = {
   alertDays: number; // pieces out longer than this are flagged (watched destinations)
   categories: string[];
   platforms: string[];
+  dispatchTypes: string[]; // chosen when sending to dispatch
   destinations: Destination[];
   returnReasons: string[];
   kinds: { taga: string; thaan: string; cut: string };
@@ -22,16 +23,17 @@ export type Settings = {
 
 export const DEFAULT_SETTINGS: Settings = {
   trimCm: 40,
-  trimSuiting: false,
+  trimSuiting: true, // the client: every roll loses 0.4 m, suiting too
   alertDays: 7,
   categories: ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"],
   platforms: ["Meesho", "Amazon", "Flipkart"],
+  dispatchTypes: ["Transport", "Courier", "Hand delivery", "Customer pickup"],
   destinations: [
     { key: "dispatch", label: "Dispatch", refLabel: "Customer and bill no.", refRequired: true, watch: false, suiting: true },
     { key: "retail", label: "Retail", refLabel: "Bill no. (if any)", refRequired: false, watch: false, suiting: true },
     { key: "online", label: "Online", refLabel: "Order no.", refRequired: true, watch: false, suiting: true },
     { key: "sample", label: "Sample", refLabel: "Given to (person)", refRequired: true, watch: true, suiting: false },
-    { key: "vadgaon", label: "Vadgaon", refLabel: "Note (if any)", refRequired: false, watch: false, suiting: false },
+    { key: "vadgaon", label: "Vadgaon", refLabel: "Note (if any)", refRequired: false, watch: false, suiting: true },
     { key: "other", label: "Other", refLabel: "Where and why", refRequired: true, watch: true, suiting: false },
   ],
   returnReasons: ["Customer returned", "Wrong piece sent", "Quality complaint", "Courier return (RTO)", "Sample came back", "Other"],

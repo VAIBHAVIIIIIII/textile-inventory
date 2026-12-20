@@ -45,8 +45,10 @@ const dict = {
   back: { en: "Back", hi: "पीछे", mr: "मागे" },
   done: { en: "Done", hi: "हो गया", mr: "झाले" },
   startAgain: { en: "Start again", hi: "फिर से शुरू", mr: "पुन्हा सुरू" },
-  stepRack: { en: "Scan the RACK label", hi: "रैक का लेबल स्कैन करें", mr: "रॅकचे लेबल स्कॅन करा" },
+  stepRack: { en: "Scan the RACK or SPOT label", hi: "रैक या जगह का लेबल स्कैन करें", mr: "रॅक किंवा जागेचे लेबल स्कॅन करा" },
   stepRoll: { en: "Scan the ROLL label", hi: "रोल का लेबल स्कैन करें", mr: "रोलचे लेबल स्कॅन करा" },
+  stepRollOrRack: { en: "Scan the ROLL or the RACK", hi: "रोल या रैक स्कैन करें", mr: "रोल किंवा रॅक स्कॅन करा" },
+  dispatchType: { en: "Dispatch type", hi: "डिस्पैच का तरीका", mr: "डिस्पॅचचा प्रकार" },
   stepPiece: { en: "Scan the PIECE label", hi: "पीस का लेबल स्कैन करें", mr: "पीसचे लेबल स्कॅन करा" },
   stepRolls: { en: "Now scan the rolls", hi: "अब रोल स्कैन करें", mr: "आता रोल स्कॅन करा" },
   stepRackOut: { en: "Now scan the rack it came from", hi: "अब वह रैक स्कैन करें जहाँ से निकाला", mr: "आता ज्या रॅकमधून काढला ते स्कॅन करा" },
@@ -82,6 +84,7 @@ const dict = {
   st_IN_RACK: { en: "In rack", hi: "रैक में", mr: "रॅकमध्ये" },
   st_OUT_OF_RACK: { en: "Out of rack", hi: "रैक से बाहर", mr: "रॅकबाहेर" },
   st_SENT: { en: "Sent", hi: "भेजा गया", mr: "पाठवले" },
+  st_AT_VADGAON: { en: "At Vadgaon", hi: "वडगांव में", mr: "वडगावला" },
   st_RETURNED: { en: "Returned", hi: "वापस आया", mr: "परत आले" },
   st_DAMAGED: { en: "Damaged", hi: "खराब", mr: "खराब" },
   st_FINISHED: { en: "Used up", hi: "खत्म", mr: "संपले" },
@@ -98,7 +101,7 @@ const dict = {
   d_sample: { en: "Sample", hi: "सैंपल", mr: "सॅम्पल" },
   d_vadgaon: { en: "Vadgaon", hi: "वडगांव", mr: "वडगाव" },
   d_other: { en: "Other", hi: "अन्य", mr: "इतर" },
-  d_storage: { en: "Storage (rack)", hi: "स्टोरेज (रैक)", mr: "स्टोरेज (रॅक)" },
+  d_storage: { en: "Storage (rack or spot)", hi: "स्टोरेज (रैक या जगह)", mr: "स्टोरेज (रॅक किंवा जागा)" },
 } as const;
 
 export type Key = keyof typeof dict;

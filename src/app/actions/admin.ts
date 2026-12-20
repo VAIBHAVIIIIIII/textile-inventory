@@ -35,7 +35,7 @@ export async function saveUser(input: { id?: number; name: string; phone?: strin
 }
 
 // ---- racks (supervisor)
-export async function addRacks(input: { row: string; shelves: number; godown: "MAIN" | "VADGAON" }) {
+export async function addRacks(input: { row: string; shelves: number }) {
   await requireSupervisor();
   const r = await run(async () => {
     const row = input.row.trim().toUpperCase();
@@ -44,10 +44,31 @@ export async function addRacks(input: { row: string; shelves: number; godown: "M
     const codes: string[] = [];
     for (let s = 1; s <= input.shelves; s++) {
       const code = rackCode(row, s);
-      await prisma.rack.upsert({ where: { code }, create: { code, row, shelf: s, godown: input.godown }, update: { active: true } });
+      await prisma.rack.upsert({ where: { code }, create: { code, row, shelf: s }, update: { active: true } });
       codes.push(code);
     }
     return { codes };
+  });
+  revalidatePath("/racks");
+  return r;
+}
+
+/**
+ * A spot that isn't a rack, like the open area or under the cutting table. It gets a rack-style
+ * code (OPEN gives K-OPEN-1) and a label, and is scanned the same way as a rack.
+ */
+export async function addSpot(input: { name: string; short: string }) {
+  await requireSupervisor();
+  const r = await run(async () => {
+    const name = input.name.trim();
+    const row = input.short.trim().toUpperCase();
+    if (!name) fail("Write the spot's name, like Open area");
+    if (!/^[A-Z]{2,6}$/.test(row)) fail("Short code: 2 to 6 letters, like OPEN or TABLE");
+    const code = rackCode(row, 1);
+    const old = await prisma.rack.findUnique({ where: { code } });
+    if (old && old.active && old.name !== name) fail(`${code} is already used${old.name ? ` for ${old.name}` : " by a rack"}`);
+    await prisma.rack.upsert({ where: { code }, create: { code, row, shelf: 1, name }, update: { active: true, name } });
+    return { codes: [code] };
   });
   revalidatePath("/racks");
   return r;
@@ -83,7 +104,7 @@ export async function saveMerchant(input: { id?: number; name: string; gstin?: s
 }
 
 // ---- settings (owner)
-export async function saveSettings(input: { trimM: string; trimSuiting: boolean; alertDays: number; categories: string; platforms: string; returnReasons: string; destinations: Settings["destinations"] }) {
+export async function saveSettings(input: { trimM: string; trimSuiting: boolean; alertDays: number; categories: string; platforms: string; dispatchTypes: string; returnReasons: string; destinations: Settings["destinations"] }) {
   await requireOwner();
   const r = await run(async () => {
     const trim = toCm(input.trimM);
@@ -103,6 +124,7 @@ export async function saveSettings(input: { trimM: string; trimSuiting: boolean;
     await saveSetting("alertDays", input.alertDays);
     await saveSetting("categories", categories);
     await saveSetting("platforms", list(input.platforms));
+    await saveSetting("dispatchTypes", list(input.dispatchTypes));
     await saveSetting("returnReasons", list(input.returnReasons));
     await saveSetting("destinations", dests);
     return {};

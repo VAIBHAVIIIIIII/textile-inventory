@@ -50,8 +50,12 @@ async function main() {
   const m2 = await prisma.merchant.create({ data: { name: "Shree Krishna Fabrics", gstin: "24AAAFS5678K1Z5", city: "Surat" } });
   const m3 = await prisma.merchant.create({ data: { name: "Indrayani Suitings", city: "Bhiwandi" } });
 
-  for (const [row, shelves, godown] of [["A01", 4, "MAIN"], ["A02", 4, "MAIN"], ["A03", 4, "MAIN"], ["A04", 4, "MAIN"], ["B01", 3, "MAIN"], ["B02", 3, "MAIN"], ["V01", 3, "VADGAON"], ["V02", 3, "VADGAON"]] as const) {
+  for (const [row, shelves, godown] of [["A01", 4, "MAIN"], ["A02", 4, "MAIN"], ["A03", 4, "MAIN"], ["A04", 4, "MAIN"], ["B01", 3, "MAIN"], ["B02", 3, "MAIN"]] as const) {
     for (let s = 1; s <= shelves; s++) await prisma.rack.create({ data: { code: rackCode(row, s), row, shelf: s, godown } });
+  }
+  // Spots that aren't racks, scanned like racks (Vadgaon has no racks).
+  for (const [row, name] of [["OPEN", "Open area"], ["TABLE", "Under the cutting table"]] as const) {
+    await prisma.rack.create({ data: { code: rackCode(row, 1), row, shelf: 1, name } });
   }
   await stamp(-12, 9, 0);
 
@@ -104,13 +108,13 @@ async function main() {
   await svc.logLabels([t1.code, t2.code, th1.code, th2.code], ganesh.id);
   await svc.putAway("K-A03-1", t2.code, ganesh.id);
   await svc.putAway("K-A01-1", d1.codes[1], ganesh.id);
-  await svc.send({ codes: [th1.code, th2.code], destination: "dispatch", reference: "Balaji Cloth Stores, bill 2231" }, sup.id);
+  await svc.send({ codes: [th1.code, th2.code], destination: "dispatch", platform: "Transport", reference: "Balaji Cloth Stores, bill 2231" }, sup.id);
   await stamp(-5, 10, 15);
 
   await svc.takeOut(d2.codes[0], "K-B01-1", imran.id);
   const c1 = await svc.cut({ parentCode: d2.codes[0], kind: "CUT", cm: 1250, destination: "dispatch" }, imran.id);
   await svc.logLabels([c1.code], imran.id);
-  await svc.send({ codes: [c1.code], destination: "dispatch", reference: "Sai Fashion, bill 2232" }, imran.id);
+  await svc.send({ codes: [c1.code], destination: "dispatch", platform: "Courier", reference: "Sai Fashion, bill 2232" }, imran.id);
   await svc.putAway("K-B01-1", d2.codes[0], imran.id);
   await stamp(-5, 14, 40);
 
@@ -135,8 +139,6 @@ async function main() {
   }
   await svc.send({ codes: [d2.codes[6], d2.codes[7]], destination: "vadgaon", reference: "Tempo MH12 AB 4521" }, imran.id);
   await stamp(-3, 17, 10);
-  await svc.putAway("K-V01-1", d2.codes[6], sup.id);
-  await svc.putAway("K-V01-1", d2.codes[7], sup.id);
   await stamp(-2, 9, 30);
 
   // ---- Day -1: returns, a wrong rack scan and a reprinted label
@@ -144,6 +146,9 @@ async function main() {
   await svc.putAway("K-A03-2", c1.code, sup.id);
   await svc.returnPiece({ code: s2.code, reason: "Sample came back", condition: "good" }, ganesh.id);
   await svc.putAway("K-A03-2", s2.code, ganesh.id);
+  // A damaged piece comes back, waits in the open area, and can be sold or cut again under its own code.
+  await svc.returnPiece({ code: th2.code, reason: "Quality complaint", condition: "damaged", note: "Stain near one edge" }, sup.id);
+  await svc.putAway("K-OPEN-1", th2.code, sup.id);
   await stamp(-1, 11, 0);
   await svc.takeOut(d1.codes[6], "K-A02-2", ganesh.id); // listed in K-A02-1
   await svc.takeOut(d1.codes[6], "K-A02-2", ganesh.id, "found_here");

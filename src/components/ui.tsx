@@ -7,13 +7,14 @@ export const STATUS_STYLE: Record<ItemStatus, string> = {
   IN_RACK: "bg-emerald-100 text-emerald-900 ring-1 ring-emerald-300",
   OUT_OF_RACK: "bg-violet-100 text-violet-900 ring-1 ring-violet-300",
   SENT: "bg-slate-800 text-white",
+  AT_VADGAON: "bg-cyan-100 text-cyan-900 ring-1 ring-cyan-300",
   RETURNED: "bg-amber-100 text-amber-900 ring-1 ring-amber-300",
   DAMAGED: "bg-rose-100 text-rose-900 ring-1 ring-rose-300",
   FINISHED: "bg-slate-200 text-slate-600",
 };
 
 const STATUS_DOT: Record<ItemStatus, string> = {
-  RECEIVED: "●", IN_RACK: "●", OUT_OF_RACK: "●", SENT: "➜", RETURNED: "↩", DAMAGED: "✕", FINISHED: "○",
+  RECEIVED: "●", IN_RACK: "●", OUT_OF_RACK: "●", SENT: "➜", AT_VADGAON: "⌂", RETURNED: "↩", DAMAGED: "✕", FINISHED: "○",
 };
 
 export function StatusPill({ s, lang }: { s: ItemStatus; lang: Lang }) {

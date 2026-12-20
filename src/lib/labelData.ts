@@ -16,7 +16,7 @@ export async function labelData(codesParam: string): Promise<LabelData[]> {
     const p = parseScan(c);
     if (p.type === "rack") {
       const r = await prisma.rack.findUnique({ where: { code: p.code } });
-      if (r) out.push({ type: "rack", code: r.code, godown: r.godown });
+      if (r) out.push({ type: "rack", code: r.code, godown: r.godown, name: r.name });
     } else if (p.type === "item") {
       const i = await prisma.item.findUnique({ where: { code: p.code }, include: { rack: { select: { code: true } }, inward: { select: { inwardDate: true } } } });
       if (!i) continue;

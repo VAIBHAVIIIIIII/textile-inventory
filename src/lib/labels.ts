@@ -3,12 +3,18 @@ import { mtr } from "./meters";
 export type LabelData =
   | { type: "roll"; code: string; kindLabel: string; category: string; count: number | null; meters: number; date: string; rack: string | null }
   | { type: "piece"; code: string; kindLabel: string; meters: number; date: string; destination: string | null }
-  | { type: "rack"; code: string; godown: string };
+  | { type: "rack"; code: string; godown: string; name: string | null };
 
 /** Label sizes in mm, from the plan: roll and rack 75 x 50, pieces 50 x 25. */
 export const LABEL_SIZE = { roll: [75, 50], rack: [75, 50], piece: [50, 25] } as const;
 
 const esc = (s: string) => s.replace(/[\^~\\]/g, " ");
+
+/** The small line under a rack or spot code. */
+export function rackLine(l: { godown: string; name: string | null }) {
+  if (l.name) return `SPOT · ${l.name.toUpperCase()}`;
+  return `RACK · ${l.godown === "VADGAON" ? "VADGAON" : "MAIN GODOWN"}`;
+}
 
 /**
  * ZPL for Zebra-language thermal printers at 203 dpi (8 dots per mm), for shops that print
@@ -20,7 +26,7 @@ export function zpl(l: LabelData): string {
       "^XA^CI28^PW600^LL400",
       `^FO40,40^BY3^BCN,180,N,N,N^FD${esc(l.code)}^FS`,
       `^FO40,250^A0N,90,90^FD${esc(l.code)}^FS`,
-      `^FO40,350^A0N,30,30^FD${l.godown === "VADGAON" ? "VADGAON" : "MAIN GODOWN"}^FS`,
+      `^FO40,350^A0N,30,30^FD${esc(rackLine(l))}^FS`,
       "^XZ",
     ].join("\n");
   }

@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
   if (!u || u.role === "STAFF") return NextResponse.json({ error: "Owner or supervisor only" }, { status: 403 });
   const sp = Object.fromEntries(req.nextUrl.searchParams);
   const withMill = u.role === "OWNER" && sp.mill === "1";
-  const items = await prisma.item.findMany({ where: stockWhere(sp), include: { rack: { select: { code: true } }, millRef: withMill }, orderBy: { code: "asc" }, take: 50000 });
+  const items = await prisma.item.findMany({ where: stockWhere(sp, u.role === "OWNER"), include: { rack: { select: { code: true } }, millRef: withMill }, orderBy: { code: "asc" }, take: 50000 });
   const head = ["Code", "Kind", "Category", "Count", "Construction", "Finish", "Remark", "Usable m", "Left m", "Status", "Rack", "Sent to", "Reference", "Came in"];
   if (withMill) head.push("Material no.", "Mill roll no.", "Batch no.");
   const rows = items.map((i) => {

@@ -7,7 +7,7 @@ import { IconHome } from "@/components/icons";
 import { logout } from "../actions/auth";
 import { translate } from "@/lib/i18n";
 
-const ROLE = { OWNER: "Owner", SUPERVISOR: "Supervisor", STAFF: "Staff" } as const;
+const ROLE = { OWNER: "Owner or partner", SUPERVISOR: "Supervisor", STAFF: "Staff" } as const;
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
