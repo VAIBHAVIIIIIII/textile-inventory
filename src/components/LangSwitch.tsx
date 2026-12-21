@@ -5,21 +5,28 @@ import { LANGS } from "@/lib/i18n";
 import { setLang } from "@/app/actions/auth";
 import { useT } from "./lang";
 
-export function LangSwitch() {
-  const { lang } = useT();
+/**
+ * Language switch: English, Hindi or Marathi. The choice is saved on this phone or computer and
+ * every page then loads in that language.
+ */
+export function LangSwitch({ big = false }: { big?: boolean }) {
+  const { lang, t } = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
-    <select
-      value={lang}
-      disabled={pending}
-      aria-label="Language"
-      onChange={(e) => start(async () => { await setLang(e.target.value); router.refresh(); })}
-      className="rounded-xl border border-white/30 bg-transparent px-2 py-2 text-sm font-bold [&>option]:text-ink"
-    >
+    <div role="group" aria-label={t("Language")} className={`flex overflow-hidden rounded-xl border border-white/40 ${pending ? "opacity-60" : ""}`}>
       {LANGS.map((l) => (
-        <option key={l.key} value={l.key}>{l.label}</option>
+        <button
+          key={l.key}
+          type="button"
+          aria-pressed={lang === l.key}
+          disabled={pending}
+          onClick={() => l.key !== lang && start(async () => { await setLang(l.key); router.refresh(); })}
+          className={`${big ? "min-h-14 px-5 text-lg" : "min-h-10 px-2.5 text-sm sm:px-3"} font-bold ${lang === l.key ? "bg-white text-ink" : "text-white hover:bg-white/15"}`}
+        >
+          {big ? l.label : <><span className="sm:hidden">{l.short}</span><span className="hidden sm:inline">{l.label}</span></>}
+        </button>
       ))}
-    </select>
+    </div>
   );
 }

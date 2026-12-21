@@ -7,5 +7,5 @@ import { useT } from "./lang";
 export function HomeScan() {
   const router = useRouter();
   const { t } = useT();
-  return <ScanBox prompt={t("scanAnything")} sub="Roll, piece or rack" onScan={(c) => router.push(`/scan?code=${encodeURIComponent(c)}`)} autoFocus={false} />;
+  return <ScanBox prompt={t("scanAnything")} sub={t("Roll, piece or rack")} onScan={(c) => router.push(`/scan?code=${encodeURIComponent(c)}`)} autoFocus={false} />;
 }

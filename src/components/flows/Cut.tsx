@@ -39,7 +39,7 @@ export function Cut({ initialCode, destinations, owner }: { initialCode: string;
     if (!rows.length) {
       setList(null);
       setRoll(null);
-      setBanner({ kind: "error", text: `Nothing to cut found for ${q}`, sub: "Scan our roll label or the rack label. The roll may be used up or sent" });
+      setBanner({ kind: "error", text: t("Nothing to cut found for {code}", { code: q }), sub: t("Scan our roll label or the rack label. The roll may be used up or sent") });
       beep("error");
       return;
     }
@@ -97,21 +97,21 @@ export function Cut({ initialCode, destinations, owner }: { initialCode: string;
       <div className="space-y-4">
         <Head />
         <div className="space-y-4 rounded-3xl bg-emerald-600 p-5 text-white shadow-lg">
-          <div className="text-lg font-extrabold tracking-widest opacity-90">✓ NEW PIECE MADE</div>
+          <div className="text-lg font-extrabold tracking-widest opacity-90">{t("✓ NEW PIECE MADE")}</div>
           <div className="code text-5xl sm:text-6xl">{done.code}</div>
-          <div className="text-2xl font-bold">{mtr(done.cm)} cut from <span className="code">{done.parent}</span></div>
+          <div className="text-2xl font-bold">{t("{m} cut from {code}", { m: mtr(done.cm), code: done.parent })}</div>
           <Link href={`/labels/print?codes=${done.code}&auto=1`} className="btn btn-lg w-full border-white bg-white text-emerald-800 sm:w-auto">
             <IconPrinter /> {t("printLabel")}
           </Link>
         </div>
         <div className="card card-pad space-y-3">
           {done.finished ? (
-            <div className="text-xl font-extrabold">Roll <span className="code">{done.parent}</span> is used up. Nothing is left on it.</div>
+            <div className="text-xl font-extrabold">{t("{code} is used up. Nothing is left on it", { code: done.parent })}</div>
           ) : (
             <>
-              <div className="text-xl font-extrabold">{mtr(done.leftCm)} left on <span className="code">{done.parent}</span></div>
+              <div className="text-xl font-extrabold">{t("{m} left on {code}", { m: mtr(done.leftCm), code: done.parent })}</div>
               {done.parentInRack ? (
-                <div className="text-lg">It is still listed in rack <span className="code">{done.parentInRack}</span>.</div>
+                <div className="text-lg">{t("It is still listed in rack {rack}", { rack: done.parentInRack })}</div>
               ) : (
                 <>
                   <div className="text-lg font-bold">{t("restOfRoll")}</div>
@@ -124,7 +124,7 @@ export function Cut({ initialCode, destinations, owner }: { initialCode: string;
             </>
           )}
           <div className="flex flex-wrap gap-3 pt-2">
-            {!done.finished && <button onClick={again} className="btn btn-lg bg-cut border-cut text-white"><IconScissors /> Cut more from this roll</button>}
+            {!done.finished && <button onClick={again} className="btn btn-lg bg-cut border-cut text-white"><IconScissors /> {t("Cut more from this roll")}</button>}
             <Link href={`/item/${done.code}`} className="btn btn-lg">{t("history")}</Link>
           </div>
         </div>
@@ -135,21 +135,21 @@ export function Cut({ initialCode, destinations, owner }: { initialCode: string;
   return (
     <div className="space-y-4">
       <Head />
-      <ScanBox prompt={t("stepRollOrRack")} sub={owner ? "A rack shows every roll in it. You can also type the mill's material no." : "A rack shows every roll in it"} onScan={search} busy={busy} tone="bg-cut" autoFocus={!roll} />
+      <ScanBox prompt={t("stepRollOrRack")} sub={owner ? t("A rack shows every roll in it. You can also type the mill's material no.") : t("A rack shows every roll in it")} onScan={search} busy={busy} tone="bg-cut" autoFocus={!roll} />
       <Banner state={banner} />
 
       {list && (
         <section className="card card-pad">
-          <h2 className="mb-3">1. Choose the roll</h2>
-          {list.length > 1 && <div className="mb-2 text-base font-semibold text-slate-600">{list.length} rolls and pieces with meters left. Tap the one on the table.</div>}
+          <h2 className="mb-3">{t("1. Choose the roll")}</h2>
+          {list.length > 1 && <div className="mb-2 text-base font-semibold text-slate-600">{t("{n} rolls and pieces with meters left. Tap the one on the table.", { n: list.length })}</div>}
           <div className="grid gap-2">
             {list.map((r) => (
               <button key={r.code} onClick={() => { setRoll(r); setKind(null); setMeters(""); }} className={`flex flex-wrap items-center gap-x-5 gap-y-1 rounded-2xl border-[3px] p-3 text-left ${roll?.code === r.code ? "border-ink bg-ink text-white" : "border-slate-200 bg-white hover:border-slate-400"}`}>
                 <span className="code text-2xl">{r.code}</span>
                 <span className="text-lg font-bold">{t(`k_${r.kind}`)}</span>
-                <span className="text-2xl font-extrabold tabular-nums">{mtr(r.leftCm)} <span className="text-base font-semibold opacity-70">left</span></span>
+                <span className="text-2xl font-extrabold tabular-nums">{mtr(r.leftCm)} <span className="text-base font-semibold opacity-70">{t("left")}</span></span>
                 <span className="text-lg">{t("rack")}: <b className="font-mono">{r.rack ?? "—"}</b></span>
-                <span className="text-lg">Cat {r.category}{r.count !== null ? ` · Count ${r.count}` : ""}</span>
+                <span className="text-lg">{t("Cat {c}", { c: r.category })}{r.count !== null ? ` · ${t("Count {n}", { n: r.count })}` : ""}</span>
               </button>
             ))}
           </div>
@@ -184,21 +184,21 @@ export function Cut({ initialCode, destinations, owner }: { initialCode: string;
               onKeyDown={(e) => { if (e.key === "Enter") confirm(); }}
             />
             <span className="text-3xl font-extrabold">m</span>
-            <span className="text-lg">of <b>{mtr(roll.leftCm)}</b> left</span>
-            <button type="button" onClick={() => setMeters(m(roll.leftCm))} className="btn">All ({mtr(roll.leftCm)})</button>
+            <span className="text-lg">{t("of {m} left", { m: mtr(roll.leftCm) })}</span>
+            <button type="button" onClick={() => setMeters(m(roll.leftCm))} className="btn">{t("All ({m})", { m: mtr(roll.leftCm) })}</button>
           </div>
-          {tooMuch && <div className="rounded-xl bg-rose-100 p-3 text-lg font-bold text-rose-800">✕ Only {mtr(roll.leftCm)} is left. Enter less.</div>}
+          {tooMuch && <div className="rounded-xl bg-rose-100 p-3 text-lg font-bold text-rose-800">✕ {t("Only {m} is left. Enter less.", { m: mtr(roll.leftCm) })}</div>}
 
           <h2 className="pt-2">4. {t("whereGoing")}</h2>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <button onClick={() => setDest("")} className={`choice min-h-14 text-base ${dest === "" ? "choice-on" : ""}`}>{t("notKnown")}</button>
             {destinations.map((d) => (
-              <button key={d.key} onClick={() => setDest(d.key)} className={`choice min-h-14 text-base ${dest === d.key ? "choice-on" : ""}`}>{t(`d_${d.key}`) === `d_${d.key}` ? d.label : t(`d_${d.key}`)}</button>
+              <button key={d.key} onClick={() => setDest(d.key)} className={`choice min-h-14 text-base ${dest === d.key ? "choice-on" : ""}`}>{t(d.label)}</button>
             ))}
           </div>
 
           <button onClick={confirm} disabled={!canGo} className="btn btn-lg btn-go mt-2 w-full text-2xl">
-            ✂ Cut {cm ? mtr(cm) : ""} {kind ? `· ${t(`k_${kind}`)}` : ""}
+            ✂ {t("Cut")} {cm ? mtr(cm) : ""} {kind ? `· ${t(`k_${kind}`)}` : ""}
           </button>
         </section>
       )}

@@ -1,12 +1,18 @@
 /**
- * Button and heading words in English, Hindi and Marathi. Codes, numbers and names stay as
- * they are. Missing words fall back to English. Staff pick their language on the home screen.
+ * Every word on the screens in English, Hindi and Marathi. Staff choose a language and each page
+ * loads fully in it; codes, numbers and names stay as they are.
+ *
+ * Words are looked up by short keys (below) or by their English text (TEXT in i18n-text.ts), with
+ * {name} placeholders for values. Anything missing falls back to English, so a new English line
+ * still shows while its translation is added.
  */
+import { TEXT } from "./i18n-text";
+
 export type Lang = "en" | "hi" | "mr";
-export const LANGS: { key: Lang; label: string }[] = [
-  { key: "en", label: "English" },
-  { key: "hi", label: "हिंदी" },
-  { key: "mr", label: "मराठी" },
+export const LANGS: { key: Lang; label: string; short: string }[] = [
+  { key: "en", label: "English", short: "EN" },
+  { key: "hi", label: "हिंदी", short: "हिं" },
+  { key: "mr", label: "मराठी", short: "मरा" },
 ];
 
 const dict = {
@@ -105,17 +111,80 @@ const dict = {
 } as const;
 
 export type Key = keyof typeof dict;
+export type Params = Record<string, string | number | null | undefined>;
+/** A message to show in the reader's language: English text with {placeholders}, and their values. */
+export type Msg = { k: string; p?: Params };
 
-export function translate(lang: Lang, key: Key | string): string {
-  const e = (dict as Record<string, Record<Lang, string>>)[key];
-  if (!e) return key;
-  return e[lang] || e.en;
+const SHORT = dict as Record<string, Record<Lang, string>>;
+const LONG = TEXT as Record<string, { hi: string; mr: string }>;
+
+function word(lang: Lang, key: string): string | null {
+  const s = SHORT[key];
+  if (s) return s[lang] || s.en;
+  if (lang === "en") return LONG[key] ? key : null;
+  return LONG[key]?.[lang] ?? null;
 }
 
-/** English plus the chosen language underneath, for the big buttons. */
-export function both(lang: Lang, key: Key) {
-  const en = translate("en", key);
-  return lang === "en" ? { main: en, sub: null } : { main: translate(lang, key), sub: en };
+/**
+ * The text for a key in a language. A value starting with @ is itself a key (a status, kind or
+ * destination), so it is translated too.
+ */
+export function translate(lang: Lang, key: Key | string, params?: Params): string {
+  let s = word(lang, key) ?? key;
+  // English only: "1 pieces" → "1 piece" (Hindi and Marathi use the same word for one or many).
+  if (lang === "en" && params?.n === 1) s = s.replace(/\{n\} (piece|roll|label|scan|digit)s\b/g, "{n} $1");
+  if (params) {
+    s = s.replace(/\{(\w+)\}/g, (m, name) => {
+      const v = params[name];
+      if (v === null || v === undefined) return "";
+      const str = String(v);
+      return str.startsWith("@") ? translate(lang, str.slice(1)) : str;
+    });
+  }
+  return s;
 }
+
+export const render = (lang: Lang, m: Msg) => translate(lang, m.k, m.p);
+
+// English lines with {placeholders} turned into patterns, so saved English notes (and older data)
+// can be shown in the chosen language.
+const PATTERNS = Object.keys(LONG)
+  .filter((k) => k.includes("{"))
+  .map((k) => {
+    const names: string[] = [];
+    const re = new RegExp(
+      "^" + k.split(/(\{\w+\})/).map((part) => {
+        const m = part.match(/^\{(\w+)\}$/);
+        if (m) { names.push(m[1]); return "(.+?)"; }
+        return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      }).join("") + "$",
+    );
+    return { k, re, names };
+  });
+
+function onePart(lang: Lang, text: string): string {
+  if (word(lang, text)) return translate(lang, text);
+  for (const p of PATTERNS) {
+    const m = text.match(p.re);
+    if (m) return translate(lang, p.k, Object.fromEntries(p.names.map((n, i) => [n, m[i + 1]])));
+  }
+  return text;
+}
+
+/** Saved English text (an event note, a list item from settings) in the chosen language where known. */
+export function translateText(lang: Lang, text: string | null | undefined): string {
+  if (!text) return "";
+  if (lang === "en") return text;
+  const whole = onePart(lang, text);
+  if (whole !== text) return whole;
+  return text.split(/(?<=\.) /).map((part) => {
+    const dot = part.endsWith(".");
+    const t = onePart(lang, dot ? part.slice(0, -1) : part);
+    return dot ? t + "।" : t;
+  }).join(" ");
+}
+
+/** Dates and times in the chosen language, always with ordinary 0-9 digits. */
+export const locale = (lang: Lang) => (lang === "hi" ? "hi-IN-u-nu-latn" : lang === "mr" ? "mr-IN-u-nu-latn" : "en-IN");
 
 export const parseLang = (v: string | undefined): Lang => (v === "hi" || v === "mr" ? v : "en");

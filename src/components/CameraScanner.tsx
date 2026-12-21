@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { IconX } from "./icons";
+import { useT } from "./lang";
 
 type Detector = { detect: (v: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
 
@@ -10,6 +11,7 @@ type Detector = { detect: (v: HTMLVideoElement) => Promise<{ rawValue: string }[
  */
 export function CameraScanner({ onCode, onClose }: { onCode: (code: string) => void; onClose: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
+  const { t } = useT();
   const [error, setError] = useState<string | null>(null);
   const cb = useRef(onCode);
   cb.current = onCode;
@@ -51,7 +53,7 @@ export function CameraScanner({ onCode, onClose }: { onCode: (code: string) => v
           });
         }
       } catch {
-        setError("The camera could not start. Allow camera use for this site, or type the code.");
+        setError(t("The camera could not start. Allow camera use for this site, or type the code."));
       }
     })();
     return () => {
@@ -64,8 +66,8 @@ export function CameraScanner({ onCode, onClose }: { onCode: (code: string) => v
   return (
     <div data-camera-open className="fixed inset-0 z-50 flex flex-col bg-black/90 p-4 text-white">
       <div className="flex items-center justify-between">
-        <div className="text-lg font-bold">Point the camera at the barcode</div>
-        <button type="button" onClick={onClose} className="rounded-full bg-white/20 p-3" aria-label="Close camera">
+        <div className="text-lg font-bold">{t("Point the camera at the barcode")}</div>
+        <button type="button" onClick={onClose} className="rounded-full bg-white/20 p-3" aria-label={t("Close camera")}>
           <IconX className="h-7 w-7" />
         </button>
       </div>

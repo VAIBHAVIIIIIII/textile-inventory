@@ -30,16 +30,14 @@ export function Code({ code, link = true }: { code: string; link?: boolean }) {
   return link ? <Link href={`/item/${code}`} className="code text-put hover:underline">{code}</Link> : <span className="code">{code}</span>;
 }
 
-/** Coloured page header: icon, title in the chosen language with English under it. */
+/** Coloured page header: icon and title in the chosen language. */
 export function PageHead({ icon, k, title, tone, lang, children }: { icon: React.ReactNode; k?: Key; title?: string; tone: string; lang: Lang; children?: React.ReactNode }) {
   const main = title ?? translate(lang, k!);
-  const en = k ? translate("en", k) : null;
   return (
     <div className={`mb-4 flex flex-wrap items-center gap-3 rounded-3xl px-4 py-3 text-white sm:px-5 ${tone}`}>
       <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/20">{icon}</span>
       <div className="leading-tight">
         <h1>{main}</h1>
-        {lang !== "en" && en && en !== main && <div className="text-sm font-semibold opacity-80">{en}</div>}
       </div>
       <div className="ml-auto flex flex-wrap gap-2">{children}</div>
     </div>

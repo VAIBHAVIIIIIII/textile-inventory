@@ -36,13 +36,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
     const F = FLOWS[f];
     const Icon = ICONS[f];
     const main = translate(lang, F.k);
-    const en = translate("en", F.k);
     return (
       <Link href={F.href} className={`tile ${F.tone}`}>
         <Icon className="h-10 w-10" />
         <span className="leading-tight">
           <span className="block text-2xl font-extrabold">{main}</span>
-          {lang !== "en" && <span className="block text-sm font-bold opacity-80">{en}</span>}
           <span className="block text-sm font-semibold opacity-85">{translate(lang, F.sub)}</span>
         </span>
       </Link>
@@ -52,13 +50,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
   const Small = ({ href, icon, k }: { href: string; icon: React.ReactNode; k: Parameters<typeof translate>[1] }) => (
     <Link href={href} className="flex min-h-16 items-center gap-3 rounded-2xl bg-white px-4 py-3 text-lg font-extrabold shadow-sm ring-1 ring-slate-200 hover:bg-slate-50 active:scale-[0.98]">
       <span className="text-ink">{icon}</span>
-      <span className="leading-tight">{t(k)}{lang !== "en" && <span className="block text-xs font-bold text-slate-500">{translate("en", k)}</span>}</span>
+      <span className="leading-tight">{t(k)}</span>
     </Link>
   );
 
   return (
     <div className="space-y-5">
-      {sp.denied && <Notice kind="error">That page is for the owner or supervisor.</Notice>}
+      {sp.denied && <Notice kind="error">{t("That page is for the owner or supervisor.")}</Notice>}
       <HomeScan />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         <Tile f="inward" />
@@ -79,10 +77,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
       {today && (
         <Link href="/today" className="card card-pad flex flex-wrap items-center gap-x-8 gap-y-2 hover:bg-slate-50">
           <div className="text-lg font-extrabold">{t("today")}</div>
-          <div className="text-lg"><b className="tabular-nums">{today.received}</b> rolls came in</div>
-          <div className="text-lg"><b className="tabular-nums">{today.events}</b> scans and entries</div>
+          <div className="text-lg">{t("{n} rolls came in", { n: today.received })}</div>
+          <div className="text-lg">{t("{n} scans and entries", { n: today.events })}</div>
           <div className={`text-lg ${today.problems ? "font-extrabold text-ret" : ""}`}>
-            {today.problems ? `⚠ ${today.problems} to check` : "✓ No problems"}
+            {today.problems ? `⚠ ${t("{n} to check", { n: today.problems })}` : `✓ ${t("No problems")}`}
           </div>
         </Link>
       )}

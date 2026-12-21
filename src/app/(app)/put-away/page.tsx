@@ -1,6 +1,10 @@
+import { getT } from "@/lib/lang";
 import { PutAway } from "@/components/flows/PutAway";
 
-export const metadata = { title: "Put in rack" };
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("Put in rack") };
+}
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ rack?: string; code?: string; mode?: string }> }) {
   const sp = await searchParams;

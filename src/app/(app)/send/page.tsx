@@ -1,7 +1,11 @@
+import { getT } from "@/lib/lang";
 import { Send } from "@/components/flows/Send";
 import { getSettings } from "@/lib/settings";
 
-export const metadata = { title: "Send" };
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("Send") };
+}
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
   const sp = await searchParams;

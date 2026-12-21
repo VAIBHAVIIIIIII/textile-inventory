@@ -70,7 +70,7 @@ test("a roll's whole life: inward, rack, cut, send, return, kundli", { skip }, a
   assert.equal(piece.code, `${a}-02`);
 
   // Sending needs a reference where the settings say so, and a site for online.
-  await assert.rejects(svc.send({ codes: [thaan.code], destination: "dispatch", platform: "Transport" }, uid), /Enter customer and bill no/);
+  await assert.rejects(svc.send({ codes: [thaan.code], destination: "dispatch", platform: "Transport" }, uid), /Fill in: Customer and bill no/);
   await assert.rejects(svc.send({ codes: [thaan.code], destination: "dispatch", reference: "Shop A, bill 9" }, uid), /dispatch type/);
   await assert.rejects(svc.send({ codes: [piece.code], destination: "online", reference: "X1" }, uid), /Meesho/);
   await svc.send({ codes: [thaan.code], destination: "dispatch", platform: "Transport", reference: "Shop A, bill 9" }, uid);

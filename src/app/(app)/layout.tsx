@@ -24,7 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <LangSwitch />
             <div className="hidden text-right leading-tight sm:block">
               <div className="text-sm font-bold">{user.name}</div>
-              <div className="text-xs opacity-70">{ROLE[user.role]}</div>
+              <div className="text-xs opacity-70">{translate(lang, ROLE[user.role])}</div>
             </div>
             <form action={logout}>
               <button className="rounded-xl border border-white/30 px-3 py-2 text-sm font-bold hover:bg-white/10">{translate(lang, "signOut")}</button>

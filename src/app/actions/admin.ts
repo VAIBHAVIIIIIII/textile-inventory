@@ -10,8 +10,8 @@ import { correctMeters, markDamaged, clearDamaged, TrackError } from "@/lib/serv
 import { GSTIN_RE } from "@/lib/gst";
 import { run } from "./result";
 
-const fail = (m: string): never => {
-  throw new TrackError(m);
+const fail = (k: string, p?: Record<string, string | number>): never => {
+  throw new TrackError({ k, p });
 };
 
 // ---- users (owner)
@@ -66,7 +66,7 @@ export async function addSpot(input: { name: string; short: string }) {
     if (!/^[A-Z]{2,6}$/.test(row)) fail("Short code: 2 to 6 letters, like OPEN or TABLE");
     const code = rackCode(row, 1);
     const old = await prisma.rack.findUnique({ where: { code } });
-    if (old && old.active && old.name !== name) fail(`${code} is already used${old.name ? ` for ${old.name}` : " by a rack"}`);
+    if (old && old.active && old.name !== name) fail(old.name ? "{code} is already used for {name}" : "{code} is already used by a rack", { code, name: old.name ?? "" });
     await prisma.rack.upsert({ where: { code }, create: { code, row, shelf: 1, name }, update: { active: true, name } });
     return { codes: [code] };
   });
@@ -79,7 +79,7 @@ export async function setRackActive(id: number, active: boolean) {
   return run(async () => {
     if (!active) {
       const n = await prisma.item.count({ where: { rackId: id } });
-      if (n) fail(`This rack still holds ${n} pieces. Move them first`);
+      if (n) fail("This rack still holds {n} pieces. Move them first", { n });
     }
     await prisma.rack.update({ where: { id }, data: { active } });
     revalidatePath("/racks");
@@ -116,7 +116,7 @@ export async function saveSettings(input: { trimM: string; trimSuiting: boolean;
     const current = await getSettings();
     // Categories already used on pieces can't be removed.
     const used = await prisma.item.findMany({ where: { category: { notIn: categories } }, select: { category: true }, distinct: ["category"] });
-    if (used.length) fail(`Category ${used.map((u) => u.category).join(", ")} is used on pieces, so it can't be removed`);
+    if (used.length) fail("Category {c} is used on pieces, so it can't be removed", { c: used.map((u) => u.category).join(", ") });
     const dests = input.destinations.map((d) => ({ ...d, label: d.label.trim() || d.key, refLabel: d.refLabel.trim() || "Reference" }));
     for (const d of current.destinations) if (!dests.find((x) => x.key === d.key)) fail("Destinations can be renamed but not removed");
     await saveSetting("trimCm", trim!);

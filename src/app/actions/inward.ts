@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { readGrid } from "@/lib/purchases/grid";
 import { parsePackingList } from "@/lib/purchases/packingList";
-import { createInward, type InwardInput } from "@/lib/services/tracking";
+import { createInward, TrackError, type InwardInput } from "@/lib/services/tracking";
 import { run } from "./result";
 
 export type InwardForm = Omit<InwardInput, "inwardDate"> & { inwardDate: string };
@@ -35,8 +35,8 @@ export async function readPackingListAction(form: FormData) {
   await requireUser();
   return run<PackingPreview>(async () => {
     const file = form.get("file");
-    if (!(file instanceof File) || !file.size) throw new Error("Choose the packing list file");
-    if (file.size > 8 * 1024 * 1024) throw new Error("This file is too big (8 MB at most)");
+    if (!(file instanceof File) || !file.size) throw new TrackError({ k: "Choose the packing list file" });
+    if (file.size > 8 * 1024 * 1024) throw new TrackError({ k: "This file is too big (8 MB at most)" });
     const list = parsePackingList(await readGrid(file.name, Buffer.from(await file.arrayBuffer())));
     const docs = [];
     for (const d of list.docs) {

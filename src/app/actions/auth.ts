@@ -4,17 +4,20 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { SESSION_COOKIE, signSession } from "@/lib/session";
-import { parseLang } from "@/lib/i18n";
+import { parseLang, translate } from "@/lib/i18n";
+import { getLang } from "@/lib/lang";
 
 const MAX_TRIES = 5;
 const LOCK_MINUTES = 5;
 
 export async function loginWithPin(userId: number, pin: string): Promise<{ ok: false; error: string } | { ok: true }> {
+  const lang = await getLang();
+  const t = (k: string, p?: Record<string, number>) => translate(lang, k, p);
   const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user || !user.active) return { ok: false, error: "This login is switched off" };
+  if (!user || !user.active) return { ok: false, error: t("This login is switched off") };
   if (user.lockedUntil && user.lockedUntil > new Date()) {
     const mins = Math.ceil((user.lockedUntil.getTime() - Date.now()) / 60000);
-    return { ok: false, error: `Too many wrong PINs. Try again in ${mins} min` };
+    return { ok: false, error: t("Too many wrong PINs. Try again in {n} min", { n: mins }) };
   }
   const good = /^\d{4,6}$/.test(pin) && (await bcrypt.compare(pin, user.pinHash));
   if (!good) {
@@ -23,7 +26,7 @@ export async function loginWithPin(userId: number, pin: string): Promise<{ ok: f
       where: { id: user.id },
       data: tries >= MAX_TRIES ? { failedTries: 0, lockedUntil: new Date(Date.now() + LOCK_MINUTES * 60000) } : { failedTries: tries },
     });
-    return { ok: false, error: tries >= MAX_TRIES ? `Wrong PIN. Locked for ${LOCK_MINUTES} min` : `Wrong PIN (${MAX_TRIES - tries} tries left)` };
+    return { ok: false, error: tries >= MAX_TRIES ? t("Wrong PIN. Locked for {n} min", { n: LOCK_MINUTES }) : t("Wrong PIN ({n} tries left)", { n: MAX_TRIES - tries }) };
   }
   await prisma.user.update({ where: { id: user.id }, data: { failedTries: 0, lockedUntil: null } });
   const token = await signSession({ uid: user.id, name: user.name, role: user.role });

@@ -10,12 +10,15 @@ import { EVENT_WORD } from "@/lib/eventWords";
 import { Code, KindPill, PageHead, StatusPill, Stat } from "@/components/ui";
 import { IconPrinter, IconRackIn, IconRacks } from "@/components/icons";
 
-export const metadata = { title: "Rack" };
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("Rack") };
+}
 export const dynamic = "force-dynamic";
 
 export default async function Page({ params }: { params: Promise<{ code: string }> }) {
   await requireUser();
-  const { lang, t } = await getT();
+  const { lang, t, tx } = await getT();
   const p = parseScan(decodeURIComponent((await params).code));
   if (p.type !== "rack") notFound();
   const rack = await prisma.rack.findUnique({
@@ -32,12 +35,12 @@ export default async function Page({ params }: { params: Promise<{ code: string 
     <div className="space-y-4">
       <PageHead icon={<IconRacks className="h-8 w-8" />} title={rack.code} tone="bg-ink" lang={lang}>
         <Link href={`/put-away?rack=${rack.code}`} className="btn border-white bg-white text-put"><IconRackIn className="h-5 w-5" /> {t("putAway")}</Link>
-        <Link href={`/labels/print?codes=${rack.code}`} className="btn border-white bg-transparent text-white"><IconPrinter className="h-5 w-5" /> Rack label</Link>
+        <Link href={`/labels/print?codes=${rack.code}`} className="btn border-white bg-transparent text-white"><IconPrinter className="h-5 w-5" /> {t("Rack label")}</Link>
       </PageHead>
       <div className="grid grid-cols-3 gap-3 sm:max-w-2xl">
-        <Stat label="Pieces" value={rack.items.length} />
+        <Stat label={t("Pieces")} value={rack.items.length} />
         <Stat label={t("metersLeft")} value={mtr(total)} />
-        <Stat label={rack.name ? "Spot" : "Godown"} value={rack.name ?? (rack.godown === "VADGAON" ? "Vadgaon" : "Main")} />
+        <Stat label={rack.name ? t("Spot") : t("Godown")} value={rack.name ? t(rack.name) : rack.godown === "VADGAON" ? t("Vadgaon") : t("Main")} />
       </div>
       <div className="card overflow-x-auto">
         <table className="tbl">
@@ -53,20 +56,20 @@ export default async function Page({ params }: { params: Promise<{ code: string 
                 <td><StatusPill s={i.status} lang={lang} /></td>
               </tr>
             ))}
-            {!rack.items.length && <tr><td colSpan={6} className="p-8 text-center text-lg text-slate-500">This rack is empty.</td></tr>}
+            {!rack.items.length && <tr><td colSpan={6} className="p-8 text-center text-lg text-slate-500">{t("This rack is empty.")}</td></tr>}
           </tbody>
         </table>
       </div>
       <section className="card overflow-x-auto">
-        <h2 className="px-4 pt-4">Recent activity</h2>
+        <h2 className="px-4 pt-4">{t("Recent activity")}</h2>
         <table className="tbl mt-2">
           <tbody>
             {events.map((e) => (
               <tr key={e.id} className={e.warning ? "[&>td]:bg-rose-50/70" : ""}>
-                <td className="whitespace-nowrap text-sm">{fmtDateTime(e.at)}</td>
-                <td><span className={`pill ${EVENT_WORD[e.type].tone}`}>{EVENT_WORD[e.type].text}</span></td>
+                <td className="whitespace-nowrap text-sm">{fmtDateTime(e.at, lang)}</td>
+                <td><span className={`pill ${EVENT_WORD[e.type].tone}`}>{t(EVENT_WORD[e.type].text)}</span></td>
                 <td>{e.item && <Code code={e.item.code} />}</td>
-                <td>{e.note}</td>
+                <td>{tx(e.note)}</td>
                 <td>{e.user.name}</td>
               </tr>
             ))}

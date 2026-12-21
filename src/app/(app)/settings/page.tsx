@@ -7,7 +7,10 @@ import { PageHead } from "@/components/ui";
 import { UsersEditor, MerchantsEditor, SettingsEditor } from "@/components/SettingsForms";
 import { IconGear } from "@/components/icons";
 
-export const metadata = { title: "Settings" };
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("Settings") };
+}
 export const dynamic = "force-dynamic";
 
 export default async function Page() {

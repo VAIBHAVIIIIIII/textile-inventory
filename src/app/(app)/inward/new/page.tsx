@@ -1,10 +1,14 @@
+import { getT } from "@/lib/lang";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { istDay } from "@/lib/dates";
 import { InwardForm } from "@/components/flows/InwardForm";
 
-export const metadata = { title: "New rolls" };
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("New rolls") };
+}
 
 export default async function Page() {
   await requireUser();

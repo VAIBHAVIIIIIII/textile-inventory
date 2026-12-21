@@ -5,11 +5,12 @@ import type { ItemStatus, Prisma } from "@prisma/client";
 import { requireUser, isOwner } from "@/lib/auth";
 import { MAX_DEPTH, parseScan } from "@/lib/codes";
 import * as svc from "@/lib/services/tracking";
-import { run } from "./result";
+import { run, localize } from "./result";
+import { getLang } from "@/lib/lang";
 
 export async function lookupAction(raw: string) {
   await requireUser();
-  return svc.lookup(raw);
+  return localize(await getLang(), await svc.lookup(raw));
 }
 
 export async function putAwayAction(rack: string, item: string) {
@@ -53,7 +54,7 @@ export async function logLabelsAction(codes: string[]) {
 /** For Send and Return: what a scanned piece is, before it goes on the list. */
 export async function pieceInfo(raw: string) {
   await requireUser();
-  return svc.lookup(raw);
+  return localize(await getLang(), await svc.lookup(raw));
 }
 
 /**

@@ -8,7 +8,10 @@ import { mtr } from "@/lib/meters";
 import { Code, Notice, PageHead, StatusPill } from "@/components/ui";
 import { IconInward, IconPrinter } from "@/components/icons";
 
-export const metadata = { title: "Delivery" };
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("Delivery") };
+}
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ new?: string }> }) {
   const user = await requireUser();
@@ -27,24 +30,24 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const codes = inward.items.map((i) => i.code).join(",");
   return (
     <div>
-      <PageHead icon={<IconInward className="h-8 w-8" />} title={`Delivery ${inward.invoiceNo}`} tone="bg-inw" lang={lang}>
-        <Link href={`/labels/print?codes=${codes}`} className="btn border-white bg-white text-inw"><IconPrinter /> Print all {inward.items.length} labels</Link>
+      <PageHead icon={<IconInward className="h-8 w-8" />} title={t("Delivery {bill}", { bill: inward.invoiceNo })} tone="bg-inw" lang={lang}>
+        <Link href={`/labels/print?codes=${codes}`} className="btn border-white bg-white text-inw"><IconPrinter /> {t("Print all {n} labels", { n: inward.items.length })}</Link>
       </PageHead>
       {sp.new && (
-        <Notice kind="ok">✓ {inward.items.length} rolls saved with new codes. Print the labels and stick one on each roll, then put them in racks.</Notice>
+        <Notice kind="ok">✓ {t("{n} rolls saved with new codes. Print the labels and stick one on each roll, then put them in racks.", { n: inward.items.length })}</Notice>
       )}
       <div className="mb-4 grid gap-3 sm:grid-cols-4">
-        <Fact k="Merchant" v={inward.merchant.name} />
-        <Fact k="Invoice no." v={inward.invoiceNo} />
-        <Fact k="Inward date" v={fmtDate(inward.inwardDate)} />
-        <Fact k="Entered by" v={inward.createdBy.name} />
+        <Fact k={t("Merchant")} v={inward.merchant.name} />
+        <Fact k={t("Invoice no.")} v={inward.invoiceNo} />
+        <Fact k={t("Inward date")} v={fmtDate(inward.inwardDate, lang)} />
+        <Fact k={t("Entered by")} v={inward.createdBy.name} />
       </div>
       <div className="card overflow-x-auto">
         <table className="tbl">
           <thead>
             <tr>
-              <th>Our code</th><th>{t("category")}</th><th className="num">{t("count")}</th><th className="num">Mill m</th><th className="num">Usable m</th><th className="num">{t("metersLeft")}</th><th>{t("status")}</th><th>{t("rack")}</th>
-              {owner && <th className="bg-amber-50">Mill material / roll / batch (owner and partners only)</th>}
+              <th>{t("Our code")}</th><th>{t("category")}</th><th className="num">{t("count")}</th><th className="num">{t("Mill m")}</th><th className="num">{t("Usable m")}</th><th className="num">{t("metersLeft")}</th><th>{t("status")}</th><th>{t("rack")}</th>
+              {owner && <th className="bg-amber-50">{t("Mill material / roll / batch (owner and partners only)")}</th>}
             </tr>
           </thead>
           <tbody>
@@ -64,7 +67,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </tbody>
         </table>
       </div>
-      <div className="mt-4"><Link href={`/put-away`} className="btn btn-lg bg-put border-put text-white">Put these rolls in racks →</Link></div>
+      <div className="mt-4"><Link href={`/put-away`} className="btn btn-lg bg-put border-put text-white">{t("Put these rolls in racks →")}</Link></div>
     </div>
   );
 }

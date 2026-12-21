@@ -1,3 +1,4 @@
+import { getT } from "@/lib/lang";
 import { requireUser } from "@/lib/auth";
 import { labelData } from "@/lib/labelData";
 import { code128Svg } from "@/lib/barcode";
@@ -5,10 +6,14 @@ import { mtr } from "@/lib/meters";
 import { rackLine, type LabelData } from "@/lib/labels";
 import { PrintBar } from "@/components/PrintBar";
 
-export const metadata = { title: "Print labels" };
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("Print labels") };
+}
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ codes?: string; auto?: string }> }) {
   await requireUser();
+  const { t } = await getT();
   const sp = await searchParams;
   const labels = await labelData(sp.codes ?? "");
   return (
@@ -29,7 +34,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         }
       `}</style>
       <PrintBar codes={labels.map((l) => l.code)} auto={sp.auto === "1"} />
-      {!labels.length && <p className="text-lg">No labels to print.</p>}
+      {!labels.length && <p className="text-lg">{t("No labels to print.")}</p>}
       <div className="sheet flex flex-wrap gap-4">
         {labels.map((l, i) => <Label key={`${l.code}-${i}`} l={l} />)}
       </div>

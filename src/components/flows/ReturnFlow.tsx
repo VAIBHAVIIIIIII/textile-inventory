@@ -31,7 +31,7 @@ export function ReturnFlow({ initialCode, reasons }: { initialCode: string; reas
     setBusy(false);
     if (r.type === "error") { setBanner({ kind: "error", text: r.message }); beep("error"); return; }
     if (r.type === "rack") { setBanner({ kind: "error", text: `That is rack ${r.code}`, sub: t("stepPiece") }); beep("error"); return; }
-    if (r.status !== "SENT") { setBanner({ kind: "error", text: `${r.code} was not sent out`, sub: t(`st_${r.status}`) }); beep("error"); return; }
+    if (r.status !== "SENT") { setBanner({ kind: "error", text: t("{code} was not sent out", { code: r.code }), sub: t(`st_${r.status}`) }); beep("error"); return; }
     setPiece({ code: r.code, kind: r.kind, leftCm: r.leftCm, destination: r.destination });
     setReason("");
     setCond(null);
@@ -69,13 +69,13 @@ export function ReturnFlow({ initialCode, reasons }: { initialCode: string; reas
 
       {done && (
         <div className={`space-y-3 rounded-3xl p-5 shadow-lg ${done.condition === "damaged" ? "bg-rose-600 text-white" : "bg-emerald-600 text-white"}`}>
-          <div className="text-lg font-extrabold tracking-widest opacity-90">✓ RETURN SAVED</div>
-          <div className="text-2xl font-extrabold"><span className="code">{done.code}</span> is back · {mtr(done.leftCm)}</div>
-          {done.lossCm > 0 && <div className="text-lg font-bold">Short by {mtr(done.lossCm)} (noted for the owner)</div>}
+          <div className="text-lg font-extrabold tracking-widest opacity-90">{t("✓ RETURN SAVED")}</div>
+          <div className="text-2xl font-extrabold">{t("{code} is back · {m}", { code: done.code, m: mtr(done.leftCm) })}</div>
+          {done.lossCm > 0 && <div className="text-lg font-bold">{t("Short by {m} (noted for the owner)", { m: mtr(done.lossCm) })}</div>}
           {done.condition === "damaged" ? (
-            <div className="text-xl font-bold">Marked damaged. Keep it apart from good stock.</div>
+            <div className="text-xl font-bold">{t("Marked damaged. Keep it apart from good stock.")}</div>
           ) : (
-            <Link href={`/put-away?code=${done.code}`} className="btn btn-lg border-white bg-white text-emerald-800"><IconRackIn /> Now put it in a rack</Link>
+            <Link href={`/put-away?code=${done.code}`} className="btn btn-lg border-white bg-white text-emerald-800"><IconRackIn /> {t("Now put it in a rack")}</Link>
           )}
         </div>
       )}
@@ -88,14 +88,14 @@ export function ReturnFlow({ initialCode, reasons }: { initialCode: string; reas
           <div className="flex flex-wrap items-center gap-3">
             <span className="code text-3xl">{piece.code}</span>
             <span className="text-lg font-bold">{t(`k_${piece.kind}`)} · {mtr(piece.leftCm)}</span>
-            {piece.destination && <span className="pill bg-slate-800 text-white">Sent to {t(`d_${piece.destination}`)}</span>}
+            {piece.destination && <span className="pill bg-slate-800 text-white">{t("Sent to {dest}", { dest: `@d_${piece.destination}` })}</span>}
           </div>
 
           <div>
             <h2 className="mb-2">1. {t("why")}</h2>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {reasons.map((r) => (
-                <button key={r} onClick={() => setReason(r)} className={`choice min-h-14 text-base ${reason === r ? "choice-on" : ""}`}>{r}</button>
+                <button key={r} onClick={() => setReason(r)} className={`choice min-h-14 text-base ${reason === r ? "choice-on" : ""}`}>{t(r)}</button>
               ))}
             </div>
           </div>
@@ -111,14 +111,14 @@ export function ReturnFlow({ initialCode, reasons }: { initialCode: string; reas
 
           {cond === "short" && (
             <div className="flex flex-wrap items-center gap-3">
-              <span className="text-lg font-bold">Meters that came back:</span>
+              <span className="text-lg font-bold">{t("Meters that came back:")}</span>
               <input value={back} onChange={(e) => setBack(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" className="w-40 rounded-2xl border-[3px] border-ink px-4 py-3 text-right font-mono text-3xl font-extrabold" />
               <span className="text-2xl font-extrabold">m</span>
-              <span className="text-lg">went out with {mtr(piece.leftCm)}</span>
+              <span className="text-lg">{t("went out with {m}", { m: mtr(piece.leftCm) })}</span>
             </div>
           )}
 
-          <button onClick={confirm} disabled={!ready} className="btn btn-lg btn-go w-full text-2xl">↩ Save return</button>
+          <button onClick={confirm} disabled={!ready} className="btn btn-lg btn-go w-full text-2xl">{t("↩ Save return")}</button>
         </section>
       )}
     </div>

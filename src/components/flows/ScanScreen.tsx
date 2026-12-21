@@ -44,15 +44,15 @@ export function ScanScreen({ initial }: { initial: string }) {
 
   return (
     <div className="space-y-4">
-      <ScanBox prompt={t("scanAnything")} sub="Roll, piece or rack" onScan={scan} busy={busy} />
+      <ScanBox prompt={t("scanAnything")} sub={t("Roll, piece or rack")} onScan={scan} busy={busy} />
       {res?.type === "error" && <Banner state={{ kind: "error", text: res.message }} />}
       {res?.type === "rack" && (
         <div className="card card-pad space-y-4">
           <div className="flex flex-wrap items-baseline gap-3">
             <span className="code text-4xl">{res.code}</span>
-            <span className="text-lg font-bold text-slate-600">{res.name ?? (res.godown === "VADGAON" ? "Vadgaon godown" : "Main godown")}</span>
+            <span className="text-lg font-bold text-slate-600">{res.name ? t(res.name) : res.godown === "VADGAON" ? t("Vadgaon godown") : t("Main godown")}</span>
           </div>
-          <div className="text-2xl font-extrabold">{res.itemCount} pieces {res.name ? "here" : "in this rack"}</div>
+          <div className="text-2xl font-extrabold">{t(res.name ? "{n} pieces here" : "{n} pieces in this rack", { n: res.itemCount })}</div>
           <div className="grid gap-3 sm:grid-cols-2">
             <A href={`/put-away?rack=${res.code}`} tone="bg-put" icon={<IconRackIn className="h-9 w-9" />} k="putAway" />
             <A href={`/racks/${res.code}`} tone="bg-ink" icon={<IconRacks className="h-9 w-9" />} k="racks" />
@@ -70,7 +70,7 @@ export function ScanScreen({ initial }: { initial: string }) {
             <Fact label={t("metersLeft")} value={mtr(res.leftCm)} big />
             <Fact label={t("rack")} value={res.rack ?? "—"} mono />
             <Fact label={t("category")} value={res.category} />
-            <Fact label="Sent to" value={res.destination ? t(`d_${res.destination}`) : "—"} />
+            <Fact label={t("Sent to")} value={res.destination ? t(`d_${res.destination}`) : "—"} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(res.status === "IN_RACK" || (res.status === "DAMAGED" && res.rack)) && (

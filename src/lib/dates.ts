@@ -1,3 +1,5 @@
+import { locale, type Lang } from "./i18n";
+
 /** All days are IST calendar days. */
 const IST = 330 * 60000;
 
@@ -12,14 +14,14 @@ export function dayRange(from: string, to: string = from) {
   return { start, end };
 }
 
-export function fmtTime(d: Date) {
-  return d.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
+export function fmtTime(d: Date, lang: Lang = "en") {
+  return d.toLocaleTimeString(locale(lang), { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
 }
-export function fmtDate(d: Date) {
-  return d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" });
+export function fmtDate(d: Date, lang: Lang = "en") {
+  return d.toLocaleDateString(locale(lang), { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" });
 }
-export function fmtDateTime(d: Date) {
-  return `${fmtDate(d)}, ${fmtTime(d)}`;
+export function fmtDateTime(d: Date, lang: Lang = "en") {
+  return `${fmtDate(d, lang)}, ${fmtTime(d, lang)}`;
 }
 export function daysSince(d: Date, now = new Date()) {
   return Math.floor((now.getTime() - d.getTime()) / 86400000);

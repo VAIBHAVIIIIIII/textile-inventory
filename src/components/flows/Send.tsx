@@ -33,7 +33,7 @@ export function Send({ initialCode, destinations, platforms, dispatchTypes }: { 
     if (r.type === "error") { setBanner({ kind: "error", text: r.message }); beep("error"); return; }
     if (r.type === "rack") { setBanner({ kind: "error", text: `That is rack ${r.code}`, sub: t("stepPiece") }); beep("error"); return; }
     if (!SENDABLE.includes(r.status)) {
-      setBanner({ kind: "error", text: `${r.code} can't be sent: ${t(`st_${r.status}`)}` });
+      setBanner({ kind: "error", text: t("{code} can't be sent: {status}", { code: r.code, status: `@st_${r.status}` }) });
       beep("error");
       return;
     }
@@ -42,8 +42,8 @@ export function Send({ initialCode, destinations, platforms, dispatchTypes }: { 
       if (x.some((p) => p.code === r.code)) { dup = true; return x; }
       return [...x, { code: r.code, kind: r.kind, leftCm: r.leftCm, rack: r.rack, status: r.status, suiting: r.kind === "SUITING" }];
     });
-    if (dup) { setBanner({ kind: "warn", text: `${r.code} is already on the list` }); beep("warn"); return; }
-    setBanner({ kind: "ok", text: `${r.code} added · ${mtr(r.leftCm)}`, sub: r.rack ? `It is still listed in rack ${r.rack}. Sending takes it off the rack` : undefined });
+    if (dup) { setBanner({ kind: "warn", text: t("{code} is already on the list", { code: r.code }) }); beep("warn"); return; }
+    setBanner({ kind: "ok", text: t("{code} added · {m}", { code: r.code, m: mtr(r.leftCm) }), sub: r.rack ? t("It is still listed in rack {rack}. Sending takes it off the rack", { rack: r.rack }) : undefined });
     beep(r.rack ? "warn" : "ok");
   }, [t]);
 
@@ -74,7 +74,7 @@ export function Send({ initialCode, destinations, platforms, dispatchTypes }: { 
     setBanner(null);
   };
 
-  const dLabel = (d: Destination) => (t(`d_${d.key}`) === `d_${d.key}` ? d.label : t(`d_${d.key}`));
+  const dLabel = (d: Destination) => t(d.label);
 
   return (
     <div className="space-y-4">
@@ -85,13 +85,13 @@ export function Send({ initialCode, destinations, platforms, dispatchTypes }: { 
 
       {sent && (
         <div className="rounded-3xl bg-emerald-600 p-5 text-white shadow-lg">
-          <div className="text-lg font-extrabold tracking-widest opacity-90">✓ SENT</div>
-          <div className="text-2xl font-extrabold">{sent.codes.length} {sent.codes.length === 1 ? "piece" : "pieces"} sent to {sent.destination}</div>
+          <div className="text-lg font-extrabold tracking-widest opacity-90">{t("✓ SENT")}</div>
+          <div className="text-2xl font-extrabold">{t(sent.codes.length === 1 ? "{n} piece sent to {dest}" : "{n} pieces sent to {dest}", { n: sent.codes.length, dest: t(sent.destination) })}</div>
           <div className="mt-2 font-mono text-lg font-bold">{sent.codes.join("  ")}</div>
         </div>
       )}
 
-      <ScanBox prompt={pieces.length ? "Scan the next piece" : t("stepPiece")} sub="Scan every piece that is going together" onScan={add} busy={busy} tone="bg-send" />
+      <ScanBox prompt={pieces.length ? "Scan the next piece" : t("stepPiece")} sub={t("Scan every piece that is going together")} onScan={add} busy={busy} tone="bg-send" />
       <Banner state={banner} />
 
       {pieces.length > 0 && (
@@ -110,7 +110,7 @@ export function Send({ initialCode, destinations, platforms, dispatchTypes }: { 
                   <td className="num text-lg font-bold">{mtr(p.leftCm)}</td>
                   <td className="code">{p.rack ?? "—"}</td>
                   <td className="text-right">
-                    <button onClick={() => setPieces((x) => x.filter((y) => y.code !== p.code))} className="btn btn-sm" aria-label={`Remove ${p.code}`}><IconX className="h-5 w-5" /> Remove</button>
+                    <button onClick={() => setPieces((x) => x.filter((y) => y.code !== p.code))} className="btn btn-sm" aria-label={`Remove ${p.code}`}><IconX className="h-5 w-5" /> {t("Remove")}</button>
                   </td>
                 </tr>
               ))}
@@ -138,10 +138,10 @@ export function Send({ initialCode, destinations, platforms, dispatchTypes }: { 
 
           {dest?.key === "online" && (
             <div>
-              <div className="label">Which site?</div>
+              <div className="label">{t("Which site?")}</div>
               <div className="grid grid-cols-3 gap-3">
                 {platforms.map((p) => (
-                  <button key={p} onClick={() => setPlatform(p)} className={`choice min-h-14 ${platform === p ? "choice-on" : ""}`}>{p}</button>
+                  <button key={p} onClick={() => setPlatform(p)} className={`choice min-h-14 ${platform === p ? "choice-on" : ""}`}>{t(p)}</button>
                 ))}
               </div>
             </div>
@@ -161,15 +161,15 @@ export function Send({ initialCode, destinations, platforms, dispatchTypes }: { 
           {dest && (
             <label className="block">
               <span className="label">{dest.refLabel}{dest.refRequired ? " *" : ""}</span>
-              <input value={ref} onChange={(e) => setRef(e.target.value)} className="input text-xl" placeholder={dest.refLabel} />
+              <input value={ref} onChange={(e) => setRef(e.target.value)} className="input text-xl" placeholder={t(dest.refLabel)} />
             </label>
           )}
 
           <button onClick={confirm} disabled={!ready} className="btn btn-lg btn-go w-full text-2xl">
-            ➜ Send {pieces.length} {pieces.length === 1 ? "piece" : "pieces"}{dest ? ` to ${dLabel(dest)}` : ""}
+            ➜ {dest ? t(pieces.length === 1 ? "Send {n} piece to {dest}" : "Send {n} pieces to {dest}", { n: pieces.length, dest: dLabel(dest) }) : t(pieces.length === 1 ? "Send {n} piece" : "Send {n} pieces", { n: pieces.length })}
           </button>
-          {dest && needsPlatform && <div className="text-base font-bold text-ret">{dest.key === "online" ? "Choose the site first" : "Choose the dispatch type first"}</div>}
-          {dest && needsRef && <div className="text-base font-bold text-ret">Write the {dest.refLabel.toLowerCase()} first</div>}
+          {dest && needsPlatform && <div className="text-base font-bold text-ret">{dest.key === "online" ? t("Choose the site first") : t("Choose the dispatch type first")}</div>}
+          {dest && needsRef && <div className="text-base font-bold text-ret">{t("Fill in first: {what}", { what: `@${dest.refLabel}` })}</div>}
         </section>
       )}
     </div>

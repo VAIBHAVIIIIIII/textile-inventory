@@ -1,4 +1,5 @@
 "use client";
+import { locale } from "@/lib/i18n";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { parseScan } from "@/lib/codes";
@@ -17,7 +18,7 @@ type Row = { code: string; rack: string; warning: boolean; at: string };
 
 /** Take-out: scan the roll, then the rack it came from. A wrong rack is caught and logged. */
 export function TakeOut({ initialCode }: { initialCode: string }) {
-  const { t } = useT();
+  const { lang, t } = useT();
   const [picked, setPicked] = useState<Picked | null>(null);
   const [mismatch, setMismatch] = useState<Mismatch | null>(null);
   const [banner, setBanner] = useState<BannerState>(null);
@@ -35,16 +36,16 @@ export function TakeOut({ initialCode }: { initialCode: string }) {
     const r = await lookupAction(raw);
     setBusy(false);
     if (r.type === "error") return err(r.message);
-    if (r.type === "rack") return err(`That is rack ${r.code}`, t("stepRoll"));
-    if (r.status !== "IN_RACK" && !(r.status === "DAMAGED" && r.rack)) return err(`${r.code} is not in a rack (${t(`st_${r.status}`)})`);
+    if (r.type === "rack") return err(t("That is rack {rack}", { rack: r.code }), t("stepRoll"));
+    if (r.status !== "IN_RACK" && !(r.status === "DAMAGED" && r.rack)) return err(t("{code} is not in a rack right now ({status})", { code: r.code, status: `@st_${r.status}` }));
     setPicked({ code: r.code, rack: r.rack, leftCm: r.leftCm });
-    setBanner({ kind: "ok", text: `${r.code}: listed in ${r.rack}`, sub: t("stepRackOut") });
+    setBanner({ kind: "ok", text: t("{code}: listed in {rack}", { code: r.code, rack: r.rack }), sub: t("stepRackOut") });
     beep("ok");
   }, [t]);
 
   const finish = (code: string, rack: string, warning: boolean, message: string) => {
-    setRows((x) => [{ code, rack, warning, at: new Date().toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) }, ...x]);
-    setBanner({ kind: warning ? "warn" : "ok", text: message, sub: "Scan the next roll" });
+    setRows((x) => [{ code, rack, warning, at: new Date().toLocaleTimeString(locale(lang), { hour: "numeric", minute: "2-digit" }) }, ...x]);
+    setBanner({ kind: warning ? "warn" : "ok", text: message, sub: t("Scan the next roll") });
     beep(warning ? "warn" : "ok");
     setPicked(null);
     setMismatch(null);
@@ -54,12 +55,12 @@ export function TakeOut({ initialCode }: { initialCode: string }) {
     if (mismatch) return;
     const p = parseScan(raw);
     if (!picked) {
-      if (p.type === "rack") return err(`Scan the roll first`, "Roll first, then the rack");
+      if (p.type === "rack") return err(t("Scan the roll first"), t("Roll first, then the rack"));
       return pick(raw);
     }
     if (p.type !== "rack") {
       if (p.type === "item") return pick(raw); // changed their mind: a different roll
-      return err(p.type === "typo" ? p.message : `${raw} is not a rack code`, t("stepRackOut"));
+      return err(p.type === "typo" ? t(p.message) : t("{code} is not a rack code. Rack codes start with K-", { code: raw }), t("stepRackOut"));
     }
     setBusy(true);
     const r = await takeOutAction(picked.code, p.code);
@@ -80,7 +81,7 @@ export function TakeOut({ initialCode }: { initialCode: string }) {
     if (!r.ok) return err(r.error);
     if (r.result.ok) {
       if (how === "look_again") {
-        setBanner({ kind: "warn", text: r.result.message, sub: `Look in ${mismatch.listed}, then scan the roll again` });
+        setBanner({ kind: "warn", text: r.result.message, sub: t("Look in {rack}, then scan the roll again", { rack: mismatch.listed }) });
         beep("warn");
         setPicked(null);
         setMismatch(null);
@@ -112,13 +113,12 @@ export function TakeOut({ initialCode }: { initialCode: string }) {
         <div className="space-y-4 rounded-3xl bg-rose-600 p-5 text-white shadow-lg">
           <div className="flex items-center gap-3">
             <IconAlert className="h-12 w-12" />
-            <div className="text-2xl font-extrabold leading-tight">WRONG RACK</div>
+            <div className="text-2xl font-extrabold leading-tight">{t("WRONG RACK")}</div>
           </div>
           <div className="text-xl font-bold leading-snug">
-            <span className="code">{mismatch.code}</span> is listed in <span className="code rounded bg-white/20 px-1">{mismatch.listed}</span>,
-            you scanned <span className="code rounded bg-white/20 px-1">{mismatch.scanned}</span>.
+            {t("{code} is listed in {listed}, you scanned {rack}", { code: mismatch.code, listed: mismatch.listed, rack: mismatch.scanned })}
           </div>
-          <div className="text-base opacity-90">This has been noted for the owner.</div>
+          <div className="text-base opacity-90">{t("This has been noted for the owner.")}</div>
           <div className="grid gap-3 sm:grid-cols-2">
             <button disabled={busy} onClick={() => resolve("look_again")} className="btn btn-lg border-white bg-white text-rose-700">↩ {t("lookAgain")}</button>
             <button disabled={busy} onClick={() => resolve("found_here")} className="btn btn-lg border-white bg-transparent text-white">✓ {t("foundHere")} ({mismatch.scanned})</button>
@@ -127,7 +127,7 @@ export function TakeOut({ initialCode }: { initialCode: string }) {
       ) : (
         <ScanBox
           prompt={picked ? t("stepRackOut") : t("stepRoll")}
-          sub={picked ? `${picked.code} · ${mtr(picked.leftCm)} · listed in ${picked.rack}` : undefined}
+          sub={picked ? t("{code} · {m} · listed in {rack}", { code: picked.code, m: mtr(picked.leftCm), rack: picked.rack }) : undefined}
           onScan={onScan}
           busy={busy}
           tone="bg-out"
@@ -138,13 +138,13 @@ export function TakeOut({ initialCode }: { initialCode: string }) {
       {rows.length > 0 && (
         <div className="card overflow-x-auto">
           <table className="tbl">
-            <thead><tr><th>{t("code")}</th><th>From {t("rack").toLowerCase()}</th><th>Check</th><th>Time</th></tr></thead>
+            <thead><tr><th>{t("code")}</th><th>{t("From rack")}</th><th>{t("Check")}</th><th>{t("Time")}</th></tr></thead>
             <tbody>
               {rows.map((r, i) => (
                 <tr key={`${r.code}-${i}`}>
                   <td><Link href={`/item/${r.code}`} className="code text-put">{r.code}</Link></td>
                   <td className="code">{r.rack}</td>
-                  <td>{r.warning ? <span className="pill bg-amber-100 text-amber-900">⚠ Rack did not match</span> : <span className="pill bg-emerald-100 text-emerald-900">✓ Rack matched</span>}</td>
+                  <td>{r.warning ? <span className="pill bg-amber-100 text-amber-900">{t("⚠ Rack did not match")}</span> : <span className="pill bg-emerald-100 text-emerald-900">{t("✓ Rack matched")}</span>}</td>
                   <td className="text-slate-500">{r.at}</td>
                 </tr>
               ))}
