@@ -33,11 +33,11 @@ export default async function Page({ params }: { params: Promise<{ code: string 
   const mill = k.millRef as { materialNo: string | null; rollNo: string | null; batchNo: string | null; millBarcode: string | null } | null;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="card card-pad">
         <div className="flex flex-wrap items-center gap-3">
-          <IconTree className="h-9 w-9" />
-          <span className="code text-4xl sm:text-5xl">{item.code}</span>
+          <span className="chip h-12 w-12 bg-slate-800"><IconTree className="h-6 w-6" /></span>
+          <span className="code text-3xl sm:text-4xl">{item.code}</span>
           <KindPill k={item.kind} lang={lang} />
           <StatusPill s={item.status} lang={lang} />
           <div className="ml-auto flex flex-wrap gap-2">
@@ -46,7 +46,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
           </div>
         </div>
         {k.ancestors.length > 0 && (
-          <div className="mt-2 text-lg">{t("Made from")} {k.ancestors.map((a, i) => <span key={a}>{i > 0 && " → "}<Link className="code text-put" href={`/item/${a}`}>{a}</Link></span>)}</div>
+          <div className="mt-2 text-lg">{t("Made from")} {k.ancestors.map((a, i) => <span key={a}>{i > 0 && " → "}<Link className="code text-brand" href={`/item/${a}`}>{a}</Link></span>)}</div>
         )}
         <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
           <Big label={t("metersLeft")} value={mtr(item.leftCm)} sub={t("of {m} usable", { m: mtr(item.usableCm) })} />
@@ -69,7 +69,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="card card-pad">
           <h2 className="mb-3">{t("Birth details")}</h2>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-lg">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5">
             {item.parentId && <Row k={t("Piece made")} v={fmtDate(item.createdAt, lang)} />}
             <Row k={item.parentId ? t("Roll came in") : t("Came in")} v={k.inward ? fmtDate(k.inward.inwardDate, lang) : fmtDate(item.createdAt, lang)} />
             <Row k={t("Merchant")} v={k.inward?.merchant.name ?? "—"} />
@@ -82,7 +82,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
           </dl>
           {owner && (
             <div className="mt-4 rounded-2xl bg-amber-50 p-3 ring-2 ring-amber-300">
-              <div className="mb-1 text-sm font-extrabold text-amber-900">{t("🔒 Mill numbers · owner and partners only")}</div>
+              <div className="mb-1 text-sm font-bold text-amber-900">{t("🔒 Mill numbers · owner and partners only")}</div>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 font-mono">
                 <Row k={t("Material no.")} v={mill?.materialNo ?? "—"} />
                 <Row k={t("Mill roll no.")} v={mill?.rollNo ?? "—"} />
@@ -97,7 +97,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
           <h2 className="mb-3">{t("Family tree")}</h2>
           {tree ? <Tree node={tree} current={item.code} lang={lang} destLabel={destLabel} /> : <p>—</p>}
           <div className="mt-4 rounded-2xl bg-slate-50 p-3 text-base ring-1 ring-slate-200">
-            <div className="font-extrabold">{t("Meter check for {code}", { code: item.code })}</div>
+            <div className="font-bold">{t("Meter check for {code}", { code: item.code })}</div>
             <div className="mt-1 tabular-nums">
               {t("{a} usable = {b} left + {c} in pieces", { a: mtr(mc.usableCm), b: mtr(mc.leftCm), c: mtr(mc.inChildrenCm) })}{mc.lossCm ? ` + ${t("{m} found short", { m: mtr(mc.lossCm) })}` : ""}
               {" "}{mc.gapCm === 0 ? <b className="text-emerald-700">{t("✓ adds up")}</b> : <b className="text-ret">✕ {t("off by {m}", { m: mtr(mc.gapCm) })}</b>}
@@ -124,7 +124,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
                     tx(e.reference),
                     tx(e.note),
                   ].filter(Boolean).join(" · ")}
-                  {e.childCode && <> {t("· made")} <Link href={`/item/${e.childCode}`} className="code text-put">{e.childCode}</Link></>}
+                  {e.childCode && <> {t("· made")} <Link href={`/item/${e.childCode}`} className="code text-brand">{e.childCode}</Link></>}
                 </td>
                 <td className="whitespace-nowrap">{e.user.name}</td>
               </tr>
@@ -140,16 +140,16 @@ export default async function Page({ params }: { params: Promise<{ code: string 
 
 function Big({ label, value, sub, mono }: { label: string; value: string; sub?: string; mono?: boolean }) {
   return (
-    <div className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
-      <div className="text-sm font-bold text-slate-500">{label}</div>
-      <div className={`text-2xl font-extrabold sm:text-3xl ${mono ? "font-mono" : ""}`}>{value}</div>
-      {sub && <div className="text-sm text-slate-600">{sub}</div>}
+    <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-inset ring-slate-200/70">
+      <div className="text-[13px] font-medium text-slate-500">{label}</div>
+      <div className={`mt-1 text-2xl font-bold tracking-tight ${mono ? "font-mono" : ""}`}>{value}</div>
+      {sub && <div className="mt-0.5 text-sm text-slate-500">{sub}</div>}
     </div>
   );
 }
 
 function Row({ k, v }: { k: string; v: string }) {
-  return <><dt className="font-bold text-slate-500">{k}</dt><dd>{v}</dd></>;
+  return <><dt className="text-[15px] text-slate-500">{k}</dt><dd className="text-[15px] font-medium">{v}</dd></>;
 }
 
 function Tree({ node, current, lang, destLabel }: { node: KundliNode; current: string; lang: Lang; destLabel: (k: string | null) => string | null }) {

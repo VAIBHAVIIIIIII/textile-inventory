@@ -32,18 +32,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sto
   return (
     <div>
       <PageHead icon={<IconSearch className="h-8 w-8" />} k="find" tone="bg-ink" lang={lang}>
-        {isSupervisor(user) && <a href={`/api/export/stock?${qs}`} className="btn border-white bg-white text-ink"><IconDownload className="h-5 w-5" /> {t("Excel (CSV)")}</a>}
+        {isSupervisor(user) && <a href={`/api/export/stock?${qs}`} className="btn"><IconDownload className="h-5 w-5" /> {t("Excel (CSV)")}</a>}
       </PageHead>
-      <form className="card card-pad mb-4 grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">
+      <form className="card card-pad mb-4 grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
         <label className="col-span-2 block"><span className="label">{t("search")}: {t("code or material no.")}</span><input name="q" defaultValue={f.q} className="input" placeholder="R7KQ2M4" /></label>
         <Sel name="status" label={t("status")} value={f.status} options={[["", t("In the godown")], ["all", t("Everything")], ...["RECEIVED", "IN_RACK", "OUT_OF_RACK", "AT_VADGAON", "SENT", "RETURNED", "DAMAGED", "FINISHED"].map((x) => [x, t(`st_${x}`)] as [string, string])]} />
         <Sel name="kind" label={t("kind")} value={f.kind} options={[["", t("All")], ...["ROLL", "SUITING", "TAGA", "THAAN", "CUT"].map((x) => [x, t(`k_${x}`)] as [string, string])]} />
         <Sel name="category" label={t("category")} value={f.category} options={[["", t("All")], ...s.categories.map((c) => [c, c] as [string, string])]} />
         <Sel name="rack" label={t("rack")} value={f.rack} options={[["", t("All")], ...racks.map((r) => [r.code, r.code] as [string, string])]} />
         <label className="block"><span className="label">{t("At least (m)")}</span><input name="min" defaultValue={f.min} inputMode="decimal" className="input" /></label>
-        <div className="col-span-2 flex gap-2 md:col-span-4 lg:col-span-7">
-          <button className="btn btn-primary btn-lg">{t("search")}</button>
-          <Link href="/stock" className="btn btn-lg">{t("Clear")}</Link>
+        <div className="col-span-2 flex items-end gap-2 md:col-span-3 lg:col-span-5">
+          <button className="btn btn-primary min-h-12 px-6">{t("search")}</button>
+          <Link href="/stock" className="btn min-h-12">{t("Clear")}</Link>
         </div>
       </form>
       <div className="mb-4 grid grid-cols-2 gap-3 sm:max-w-lg">
@@ -58,9 +58,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sto
               <tr key={i.id}>
                 <td className="text-lg"><Code code={i.code} /></td>
                 <td><KindPill k={i.kind} lang={lang} /></td>
-                <td className="text-lg font-extrabold">{i.category}</td>
+                <td className="text-lg font-bold">{i.category}</td>
                 <td className="num">{i.count ?? "—"}</td>
-                <td className="num text-lg font-extrabold">{mtr(i.leftCm)}<div className="text-xs font-normal text-slate-500">of {mtr(i.usableCm)}</div></td>
+                <td className="num text-lg font-bold">{mtr(i.leftCm)}<div className="text-xs font-normal text-slate-500">of {mtr(i.usableCm)}</div></td>
                 <td><StatusPill s={i.status} lang={lang} /></td>
                 <td className="code">{i.status === "SENT" ? <span className="font-sans font-bold">{destLabel(i.destination)}</span> : i.rack?.code ?? "—"}</td>
                 <td className="whitespace-nowrap text-sm">{fmtDate(i.createdAt, lang)}</td>

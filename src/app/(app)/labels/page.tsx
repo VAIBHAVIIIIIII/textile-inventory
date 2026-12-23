@@ -23,7 +23,7 @@ export default async function Page() {
   return (
     <div className="space-y-4">
       <PageHead icon={<IconTag className="h-8 w-8" />} k="labels" tone="bg-slate-700" lang={lang}>
-        <Link href="/racks" className="btn border-white bg-white text-slate-800">{t("Rack labels")}</Link>
+        <Link href="/racks" className="btn">{t("Rack labels")}</Link>
       </PageHead>
       <ReprintScan />
       <section className="card overflow-x-auto">

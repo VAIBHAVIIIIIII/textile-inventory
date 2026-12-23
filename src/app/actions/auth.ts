@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { SESSION_COOKIE, signSession } from "@/lib/session";
-import { parseLang, translate } from "@/lib/i18n";
+import { translate } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 
 const MAX_TRIES = 5;
@@ -43,6 +43,3 @@ export async function logout() {
   redirect("/login");
 }
 
-export async function setLang(lang: string) {
-  (await cookies()).set("lang", parseLang(lang), { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
-}

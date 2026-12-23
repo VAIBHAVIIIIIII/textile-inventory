@@ -22,7 +22,7 @@ export function ItemFixes({ code, status, owner }: { code: string; status: strin
 
   return (
     <details className="card card-pad">
-      <summary className="cursor-pointer text-lg font-extrabold">{t("Fix something on {code}", { code })}</summary>
+      <summary className="cursor-pointer text-lg font-bold">{t("Fix something on {code}", { code })}</summary>
       <div className="mt-3 space-y-3">
         {msg && <div className={`rounded-xl p-3 font-bold ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-800"}`}>{msg.text}</div>}
         <label className="block"><span className="label">{t("Note (why)")}</span><input value={note} onChange={(e) => setNote(e.target.value)} className="input" /></label>

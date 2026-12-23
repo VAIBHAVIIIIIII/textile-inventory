@@ -1,4 +1,5 @@
 "use client";
+import { FlowHead } from "../FlowHead";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { pieceInfo, returnAction } from "@/app/actions/scan";
@@ -62,15 +63,12 @@ export function ReturnFlow({ initialCode, reasons }: { initialCode: string; reas
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3 rounded-3xl bg-ret px-4 py-3 text-white">
-        <IconReturn className="h-10 w-10" />
-        <div><h1>{t("returnPiece")}</h1><div className="text-base font-semibold opacity-90">{t("returnSub")}</div></div>
-      </div>
+      <FlowHead icon={<IconReturn />} title={t("returnPiece")} sub={t("returnSub")} tone="bg-ret" />
 
       {done && (
-        <div className={`space-y-3 rounded-3xl p-5 shadow-lg ${done.condition === "damaged" ? "bg-rose-600 text-white" : "bg-emerald-600 text-white"}`}>
-          <div className="text-lg font-extrabold tracking-widest opacity-90">{t("✓ RETURN SAVED")}</div>
-          <div className="text-2xl font-extrabold">{t("{code} is back · {m}", { code: done.code, m: mtr(done.leftCm) })}</div>
+        <div className={`space-y-3 rounded-2xl p-5 shadow-lg ${done.condition === "damaged" ? "bg-rose-600 text-white" : "bg-emerald-600 text-white"}`}>
+          <div className="text-lg font-bold tracking-widest opacity-90">{t("✓ RETURN SAVED")}</div>
+          <div className="text-2xl font-bold">{t("{code} is back · {m}", { code: done.code, m: mtr(done.leftCm) })}</div>
           {done.lossCm > 0 && <div className="text-lg font-bold">{t("Short by {m} (noted for the owner)", { m: mtr(done.lossCm) })}</div>}
           {done.condition === "damaged" ? (
             <div className="text-xl font-bold">{t("Marked damaged. Keep it apart from good stock.")}</div>
@@ -112,8 +110,8 @@ export function ReturnFlow({ initialCode, reasons }: { initialCode: string; reas
           {cond === "short" && (
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-lg font-bold">{t("Meters that came back:")}</span>
-              <input value={back} onChange={(e) => setBack(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" className="w-40 rounded-2xl border-[3px] border-ink px-4 py-3 text-right font-mono text-3xl font-extrabold" />
-              <span className="text-2xl font-extrabold">m</span>
+              <input value={back} onChange={(e) => setBack(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" className="w-40 rounded-2xl border-2 border-ink px-4 py-3 text-right font-mono text-3xl font-bold" />
+              <span className="text-2xl font-bold">m</span>
               <span className="text-lg">{t("went out with {m}", { m: mtr(piece.leftCm) })}</span>
             </div>
           )}

@@ -31,7 +31,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return (
     <div>
       <PageHead icon={<IconInward className="h-8 w-8" />} title={t("Delivery {bill}", { bill: inward.invoiceNo })} tone="bg-inw" lang={lang}>
-        <Link href={`/labels/print?codes=${codes}`} className="btn border-white bg-white text-inw"><IconPrinter /> {t("Print all {n} labels", { n: inward.items.length })}</Link>
+        <Link href={`/labels/print?codes=${codes}`} className="btn btn-primary"><IconPrinter /> {t("Print all {n} labels", { n: inward.items.length })}</Link>
       </PageHead>
       {sp.new && (
         <Notice kind="ok">✓ {t("{n} rolls saved with new codes. Print the labels and stick one on each roll, then put them in racks.", { n: inward.items.length })}</Notice>
@@ -73,5 +73,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 }
 
 function Fact({ k, v }: { k: string; v: string }) {
-  return <div className="card card-pad"><div className="text-sm font-bold text-slate-500">{k}</div><div className="text-xl font-extrabold">{v}</div></div>;
+  return <div className="card card-pad"><div className="text-sm font-bold text-slate-500">{k}</div><div className="text-xl font-bold">{v}</div></div>;
 }

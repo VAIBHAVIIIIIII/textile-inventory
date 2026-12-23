@@ -31,10 +31,10 @@ export function PrintBar({ codes, auto }: { codes: string[]; auto: boolean }) {
   }, [auto]);
 
   return (
-    <div className="no-print mb-5 flex flex-wrap items-center gap-3 rounded-3xl bg-slate-700 p-4 text-white">
+    <div className="no-print mb-5 flex flex-wrap items-center gap-3 rounded-2xl bg-slate-700 p-4 text-white">
       <IconPrinter className="h-9 w-9" />
       <div className="mr-auto">
-        <div className="text-2xl font-extrabold">{t(codes.length === 1 ? "{n} label" : "{n} labels", { n: codes.length })}</div>
+        <div className="text-2xl font-bold">{t(codes.length === 1 ? "{n} label" : "{n} labels", { n: codes.length })}</div>
         <div className="text-sm opacity-80">{t("Roll and rack labels 75 × 50 mm, piece labels 50 × 25 mm. Choose the label printer in the print window.")}</div>
       </div>
       <button onClick={go} disabled={busy || !codes.length} className="btn btn-lg border-white bg-white text-slate-800"><IconPrinter /> {printed ? t("Print again") : t("Print")}</button>

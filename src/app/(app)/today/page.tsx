@@ -71,7 +71,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<F> 
   return (
     <div className="space-y-4">
       <PageHead icon={<IconCalendar className="h-8 w-8" />} k="todaySub" tone="bg-ink" lang={lang}>
-        <a href={`/api/export/events?${qs}`} className="btn border-white bg-white text-ink"><IconDownload className="h-5 w-5" /> {t("Excel (CSV)")}</a>
+        <a href={`/api/export/events?${qs}`} className="btn"><IconDownload className="h-5 w-5" /> {t("Excel (CSV)")}</a>
       </PageHead>
 
       <form className="card card-pad flex flex-wrap items-end gap-3">
@@ -130,7 +130,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<F> 
       </form>
 
       <section className="card overflow-x-auto">
-        <div className="px-4 pt-4 text-lg font-extrabold">{t("Every entry ({n})", { n: events.length })}</div>
+        <div className="px-4 pt-4 text-lg font-bold">{t("Every entry ({n})", { n: events.length })}</div>
         <table className="tbl mt-2">
           <thead><tr><th>{t("Time")}</th><th>{t("Staff")}</th><th>{t("code")}</th><th>{t("Action")}</th><th>{t("Details")}</th></tr></thead>
           <tbody>

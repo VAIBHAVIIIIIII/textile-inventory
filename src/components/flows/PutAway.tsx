@@ -1,4 +1,5 @@
 "use client";
+import { FlowHead } from "../FlowHead";
 import { locale } from "@/lib/i18n";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -96,13 +97,7 @@ export function PutAway({ initialRack, initialCode, move }: { initialRack: strin
 
   return (
     <div className="space-y-4">
-      <div className={`flex items-center gap-3 rounded-3xl px-4 py-3 text-white ${tone}`}>
-        {move ? <IconMove className="h-10 w-10" /> : <IconRackIn className="h-10 w-10" />}
-        <div>
-          <h1>{t(move ? "move" : "putAway")}</h1>
-          <div className="text-base font-semibold opacity-90">{t(move ? "moveSub" : "putAwaySub")}</div>
-        </div>
-      </div>
+      <FlowHead icon={move ? <IconMove /> : <IconRackIn />} title={t(move ? "move" : "putAway")} sub={t(move ? "moveSub" : "putAwaySub")} tone={tone} />
 
       <div className="grid grid-cols-2 gap-3">
         <Step n={1} done={!!rack} active={!rack} title={t("stepRack")} value={rack} />
@@ -113,7 +108,7 @@ export function PutAway({ initialRack, initialCode, move }: { initialRack: strin
       <Banner state={banner} />
 
       {rack && here.length > 0 && (
-        <div className="rounded-2xl bg-emerald-50 p-4 text-2xl font-extrabold text-emerald-900 ring-2 ring-emerald-300">
+        <div className="rounded-2xl bg-emerald-50 p-4 text-2xl font-bold text-emerald-900 ring-2 ring-emerald-300">
           ✓ {t(here.length === 1 ? "{n} piece placed in {rack}" : "{n} pieces placed in {rack}", { n: here.length, rack })}
         </div>
       )}
@@ -126,7 +121,7 @@ export function PutAway({ initialRack, initialCode, move }: { initialRack: strin
               {rows.map((r, i) => (
                 <tr key={`${r.code}-${i}`}>
                   <td className="num text-slate-500">{rows.length - i}</td>
-                  <td><Link href={`/item/${r.code}`} className="code text-put">{r.code}</Link></td>
+                  <td><Link href={`/item/${r.code}`} className="code text-brand hover:underline">{r.code}</Link></td>
                   <td className="code">{r.rack}</td>
                   <td>{r.moved ? <span className="pill bg-cyan-100 text-cyan-900">{t("Moved from {rack}", { rack: r.moved })}</span> : <span className="pill bg-emerald-100 text-emerald-900">{t("Placed")}</span>}</td>
                   <td className="text-slate-500">{r.at}</td>
@@ -146,12 +141,12 @@ export function PutAway({ initialRack, initialCode, move }: { initialRack: strin
 
 export function Step({ n, title, value, done, active }: { n: number; title: string; value: string | null; done: boolean; active: boolean }) {
   return (
-    <div className={`rounded-2xl p-3 ring-2 ${done ? "bg-emerald-50 ring-emerald-400" : active ? "bg-white ring-ink" : "bg-slate-100 ring-slate-200 opacity-70"}`}>
-      <div className="flex items-center gap-2">
-        <span className={`flex h-8 w-8 items-center justify-center rounded-full text-lg font-extrabold ${done ? "bg-emerald-600 text-white" : "bg-ink text-white"}`}>{done ? "✓" : n}</span>
-        <span className="text-base font-bold leading-tight">{title}</span>
+    <div className={`rounded-2xl border bg-white p-4 shadow-sm transition ${done ? "border-emerald-300 bg-emerald-50/60" : active ? "border-slate-300 ring-4 ring-slate-900/5" : "border-slate-200 opacity-60"}`}>
+      <div className="flex items-center gap-2.5">
+        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${done ? "bg-emerald-600 text-white" : active ? "bg-ink text-white" : "bg-slate-200 text-slate-600"}`}>{done ? "✓" : n}</span>
+        <span className="text-[15px] font-semibold leading-tight">{title}</span>
       </div>
-      <div className="mt-1 min-h-8 font-mono text-2xl font-extrabold">{value ?? "—"}</div>
+      <div className="mt-2 min-h-8 font-mono text-xl font-semibold">{value ?? <span className="text-slate-300">—</span>}</div>
     </div>
   );
 }

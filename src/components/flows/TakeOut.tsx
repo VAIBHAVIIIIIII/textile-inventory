@@ -1,4 +1,5 @@
 "use client";
+import { FlowHead } from "../FlowHead";
 import { locale } from "@/lib/i18n";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -97,23 +98,17 @@ export function TakeOut({ initialCode }: { initialCode: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3 rounded-3xl bg-out px-4 py-3 text-white">
-        <IconRackOut className="h-10 w-10" />
-        <div>
-          <h1>{t("takeOut")}</h1>
-          <div className="text-base font-semibold opacity-90">{t("takeOutSub")}</div>
-        </div>
-      </div>
+      <FlowHead icon={<IconRackOut />} title={t("takeOut")} sub={t("takeOutSub")} tone="bg-out" />
       <div className="grid grid-cols-2 gap-3">
         <Step n={1} done={!!picked} active={!picked} title={t("stepRoll")} value={picked?.code ?? null} />
         <Step n={2} done={false} active={!!picked} title={t("stepRackOut")} value={picked ? `${picked.rack}?` : null} />
       </div>
 
       {mismatch ? (
-        <div className="space-y-4 rounded-3xl bg-rose-600 p-5 text-white shadow-lg">
+        <div className="space-y-4 rounded-2xl bg-rose-600 p-5 text-white shadow-lg">
           <div className="flex items-center gap-3">
             <IconAlert className="h-12 w-12" />
-            <div className="text-2xl font-extrabold leading-tight">{t("WRONG RACK")}</div>
+            <div className="text-2xl font-bold leading-tight">{t("WRONG RACK")}</div>
           </div>
           <div className="text-xl font-bold leading-snug">
             {t("{code} is listed in {listed}, you scanned {rack}", { code: mismatch.code, listed: mismatch.listed, rack: mismatch.scanned })}
@@ -142,7 +137,7 @@ export function TakeOut({ initialCode }: { initialCode: string }) {
             <tbody>
               {rows.map((r, i) => (
                 <tr key={`${r.code}-${i}`}>
-                  <td><Link href={`/item/${r.code}`} className="code text-put">{r.code}</Link></td>
+                  <td><Link href={`/item/${r.code}`} className="code text-brand hover:underline">{r.code}</Link></td>
                   <td className="code">{r.rack}</td>
                   <td>{r.warning ? <span className="pill bg-amber-100 text-amber-900">{t("⚠ Rack did not match")}</span> : <span className="pill bg-emerald-100 text-emerald-900">{t("✓ Rack matched")}</span>}</td>
                   <td className="text-slate-500">{r.at}</td>

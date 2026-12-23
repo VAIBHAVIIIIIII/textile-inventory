@@ -34,8 +34,8 @@ export default async function Page({ params }: { params: Promise<{ code: string 
   return (
     <div className="space-y-4">
       <PageHead icon={<IconRacks className="h-8 w-8" />} title={rack.code} tone="bg-ink" lang={lang}>
-        <Link href={`/put-away?rack=${rack.code}`} className="btn border-white bg-white text-put"><IconRackIn className="h-5 w-5" /> {t("putAway")}</Link>
-        <Link href={`/labels/print?codes=${rack.code}`} className="btn border-white bg-transparent text-white"><IconPrinter className="h-5 w-5" /> {t("Rack label")}</Link>
+        <Link href={`/put-away?rack=${rack.code}`} className="btn btn-primary"><IconRackIn className="h-5 w-5" /> {t("putAway")}</Link>
+        <Link href={`/labels/print?codes=${rack.code}`} className="btn"><IconPrinter className="h-5 w-5" /> {t("Rack label")}</Link>
       </PageHead>
       <div className="grid grid-cols-3 gap-3 sm:max-w-2xl">
         <Stat label={t("Pieces")} value={rack.items.length} />
@@ -50,9 +50,9 @@ export default async function Page({ params }: { params: Promise<{ code: string 
               <tr key={i.id}>
                 <td className="text-lg"><Code code={i.code} /></td>
                 <td><KindPill k={i.kind} lang={lang} /></td>
-                <td className="text-lg font-extrabold">{i.category}</td>
+                <td className="text-lg font-bold">{i.category}</td>
                 <td className="num">{i.count ?? "—"}</td>
-                <td className="num text-lg font-extrabold">{mtr(i.leftCm)}</td>
+                <td className="num text-lg font-bold">{mtr(i.leftCm)}</td>
                 <td><StatusPill s={i.status} lang={lang} /></td>
               </tr>
             ))}

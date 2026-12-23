@@ -23,7 +23,7 @@ export default async function Page() {
   return (
     <div>
       <PageHead icon={<IconInward className="h-8 w-8" />} title={t("Deliveries")} tone="bg-inw" lang={lang}>
-        <Link href="/inward/new" className="btn border-white bg-white text-inw">{t("+ New rolls")}</Link>
+        <Link href="/inward/new" className="btn btn-primary">{t("+ New rolls")}</Link>
       </PageHead>
       <div className="card overflow-x-auto">
         <table className="tbl">

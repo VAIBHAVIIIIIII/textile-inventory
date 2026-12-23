@@ -31,7 +31,7 @@ export default async function Page() {
   return (
     <div className="space-y-5">
       <PageHead icon={<IconRacks className="h-8 w-8" />} k="racks" tone="bg-ink" lang={lang}>
-        {isSupervisor(user) && <Link href={`/labels/print?codes=${racks.map((r) => r.code).join(",")}`} className="btn border-white bg-white text-ink"><IconPrinter className="h-5 w-5" /> {t("All rack labels")}</Link>}
+        {isSupervisor(user) && <Link href={`/labels/print?codes=${racks.map((r) => r.code).join(",")}`} className="btn"><IconPrinter className="h-5 w-5" /> {t("All rack labels")}</Link>}
       </PageHead>
       {groups.map((g) => (
         <section key={g.name}>
@@ -57,7 +57,7 @@ export default async function Page() {
       <section>
         <h2 className="mb-2 text-xl">{t("Vadgaon godown")}</h2>
         <Link href="/stock?status=AT_VADGAON" className="block max-w-md rounded-2xl bg-white p-4 shadow-sm ring-2 ring-cyan-200 hover:brightness-95">
-          <div className="text-2xl font-extrabold">{t(vadgaon._count === 1 ? "{n} piece" : "{n} pieces", { n: vadgaon._count })} · {mtr(vadgaon._sum.leftCm ?? 0)}</div>
+          <div className="text-2xl font-bold">{t(vadgaon._count === 1 ? "{n} piece" : "{n} pieces", { n: vadgaon._count })} · {mtr(vadgaon._sum.leftCm ?? 0)}</div>
           <div className="text-base text-slate-600">{t("No racks there. Pieces sent to Vadgaon stay in stock until they are sent on or brought back.")}</div>
         </Link>
       </section>

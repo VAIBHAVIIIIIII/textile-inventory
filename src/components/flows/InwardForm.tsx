@@ -1,4 +1,5 @@
 "use client";
+import { FlowHead } from "../FlowHead";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { createInwardAction, readPackingListAction, type PackingPreview } from "@/app/actions/inward";
@@ -97,10 +98,7 @@ export function InwardForm({ merchants, categories, trimCm, trimSuiting, today }
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3 rounded-3xl bg-inw px-4 py-3 text-white">
-        <IconInward className="h-10 w-10" />
-        <div><h1>{t("inward")}</h1><div className="text-base font-semibold opacity-90">{t("inwardSub")}</div></div>
-      </div>
+      <FlowHead icon={<IconInward />} title={t("inward")} sub={t("inwardSub")} tone="bg-inw" />
       <Banner state={banner} onClose={() => setBanner(null)} />
 
       <section className="card card-pad space-y-4">
@@ -158,7 +156,7 @@ export function InwardForm({ merchants, categories, trimCm, trimSuiting, today }
             return (
               <div key={i} className="rounded-2xl border-2 border-slate-200 p-3">
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-lg font-extrabold">{t("Roll {n}", { n: i + 1 })}{r.millBarcode && <span className="ml-2 text-sm font-semibold text-slate-500">{t("mill barcode {code}", { code: r.millBarcode })}</span>}</span>
+                  <span className="text-lg font-bold">{t("Roll {n}", { n: i + 1 })}{r.millBarcode && <span className="ml-2 text-sm font-semibold text-slate-500">{t("mill barcode {code}", { code: r.millBarcode })}</span>}</span>
                   {rows.length > 1 && <button onClick={() => setRows((x) => x.filter((_, j) => j !== i))} className="btn btn-sm"><IconX className="h-5 w-5" /> {t("Remove")}</button>}
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">

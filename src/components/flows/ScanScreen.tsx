@@ -36,7 +36,7 @@ export function ScanScreen({ initial }: { initial: string }) {
   }, [scan]);
 
   const A = ({ href, tone, icon, k }: { href: string; tone: string; icon: React.ReactNode; k: string }) => (
-    <Link href={href} className={`flex min-h-20 items-center gap-3 rounded-2xl px-4 py-3 text-xl font-extrabold text-white shadow active:scale-[0.98] ${tone}`}>
+    <Link href={href} className={`flex min-h-20 items-center gap-3 rounded-2xl px-4 py-3 text-xl font-bold text-white shadow active:scale-[0.98] ${tone}`}>
       {icon}
       <span>{t(k)}</span>
     </Link>
@@ -52,7 +52,7 @@ export function ScanScreen({ initial }: { initial: string }) {
             <span className="code text-4xl">{res.code}</span>
             <span className="text-lg font-bold text-slate-600">{res.name ? t(res.name) : res.godown === "VADGAON" ? t("Vadgaon godown") : t("Main godown")}</span>
           </div>
-          <div className="text-2xl font-extrabold">{t(res.name ? "{n} pieces here" : "{n} pieces in this rack", { n: res.itemCount })}</div>
+          <div className="text-2xl font-bold">{t(res.name ? "{n} pieces here" : "{n} pieces in this rack", { n: res.itemCount })}</div>
           <div className="grid gap-3 sm:grid-cols-2">
             <A href={`/put-away?rack=${res.code}`} tone="bg-put" icon={<IconRackIn className="h-9 w-9" />} k="putAway" />
             <A href={`/racks/${res.code}`} tone="bg-ink" icon={<IconRacks className="h-9 w-9" />} k="racks" />
@@ -103,7 +103,7 @@ function Fact({ label, value, big, mono }: { label: string; value: string; big?:
   return (
     <div className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
       <div className="text-sm font-bold text-slate-500">{label}</div>
-      <div className={`${big ? "text-3xl" : "text-2xl"} font-extrabold ${mono ? "font-mono" : ""}`}>{value}</div>
+      <div className={`${big ? "text-3xl" : "text-2xl"} font-bold ${mono ? "font-mono" : ""}`}>{value}</div>
     </div>
   );
 }

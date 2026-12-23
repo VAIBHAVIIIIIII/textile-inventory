@@ -19,8 +19,8 @@ export function Banner({ state, onClose }: { state: BannerState; onClose?: () =>
         <s.Icon className="h-8 w-8" />
       </span>
       <div className="min-w-0 flex-1">
-        <div className="text-xs font-extrabold tracking-widest opacity-80">{s.word}</div>
-        <div className="text-xl font-extrabold leading-snug break-words sm:text-2xl">{state.text}</div>
+        <div className="text-xs font-bold tracking-widest opacity-80">{s.word}</div>
+        <div className="text-xl font-bold leading-snug break-words sm:text-2xl">{state.text}</div>
         {state.sub && <div className="mt-1 text-base font-semibold opacity-90">{state.sub}</div>}
       </div>
       {onClose && (

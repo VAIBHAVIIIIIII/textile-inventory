@@ -1,4 +1,5 @@
 "use client";
+import { FlowHead } from "../FlowHead";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Destination } from "@/lib/settings";
@@ -78,15 +79,12 @@ export function Send({ initialCode, destinations, platforms, dispatchTypes }: { 
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3 rounded-3xl bg-send px-4 py-3 text-white">
-        <IconTruck className="h-10 w-10" />
-        <div><h1>{t("send")}</h1><div className="text-base font-semibold opacity-90">{t("sendSub")}</div></div>
-      </div>
+      <FlowHead icon={<IconTruck />} title={t("send")} sub={t("sendSub")} tone="bg-send" />
 
       {sent && (
-        <div className="rounded-3xl bg-emerald-600 p-5 text-white shadow-lg">
-          <div className="text-lg font-extrabold tracking-widest opacity-90">{t("✓ SENT")}</div>
-          <div className="text-2xl font-extrabold">{t(sent.codes.length === 1 ? "{n} piece sent to {dest}" : "{n} pieces sent to {dest}", { n: sent.codes.length, dest: t(sent.destination) })}</div>
+        <div className="rounded-2xl bg-emerald-600 p-5 text-white shadow-lg">
+          <div className="text-lg font-bold tracking-widest opacity-90">{t("✓ SENT")}</div>
+          <div className="text-2xl font-bold">{t(sent.codes.length === 1 ? "{n} piece sent to {dest}" : "{n} pieces sent to {dest}", { n: sent.codes.length, dest: t(sent.destination) })}</div>
           <div className="mt-2 font-mono text-lg font-bold">{sent.codes.join("  ")}</div>
         </div>
       )}
@@ -98,7 +96,7 @@ export function Send({ initialCode, destinations, platforms, dispatchTypes }: { 
         <section className="card overflow-x-auto">
           <div className="flex items-center justify-between px-4 pt-4">
             <h2>{t("piecesScanned")}: {pieces.length}</h2>
-            <div className="text-xl font-extrabold">{mtr(total)}</div>
+            <div className="text-xl font-bold">{mtr(total)}</div>
           </div>
           <table className="tbl mt-2">
             <thead><tr><th>{t("code")}</th><th>{t("kind")}</th><th className="num">{t("meters")}</th><th>{t("rack")}</th><th></th></tr></thead>

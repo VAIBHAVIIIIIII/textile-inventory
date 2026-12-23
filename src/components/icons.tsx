@@ -28,3 +28,8 @@ export const IconPrinter = (p: P) => base(<><path d="M6 9V2h12v7" /><rect x="3" 
 export const IconCamera = (p: P) => base(<><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" /></>, p);
 export const IconTree = (p: P) => base(<><rect x="9" y="2" width="6" height="5" rx="1" /><rect x="2" y="17" width="6" height="5" rx="1" /><rect x="16" y="17" width="6" height="5" rx="1" /><path d="M12 7v5M5 17v-3h14v3" /></>, p);
 export const IconDownload = (p: P) => base(<><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></>, p);
+export const IconMenu = (p: P) => base(<path d="M4 6h16M4 12h16M4 18h16" />, p);
+export const IconLogout = (p: P) => base(<><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5M21 12H9" /></>, p);
+export const IconChevron = (p: P) => base(<path d="m9 6 6 6-6 6" />, p);
+export const IconActivity = (p: P) => base(<path d="M22 12h-4l-3 9L9 3l-3 9H2" />, p);
+export const IconLayers = (p: P) => base(<><path d="m12 2 10 5-10 5L2 7z" /><path d="m2 17 10 5 10-5M2 12l10 5 10-5" /></>, p);
