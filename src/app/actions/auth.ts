@@ -19,6 +19,8 @@ export async function loginWithPin(userId: number, pin: string): Promise<{ ok: f
     const mins = Math.ceil((user.lockedUntil.getTime() - Date.now()) / 60000);
     return { ok: false, error: t("Too many wrong PINs. Try again in {n} min", { n: mins }) };
   }
+  // An old database or an old Prisma client can give a user with no PIN: say so instead of crashing.
+  if (!user.pinHash) return { ok: false, error: t("This login has no PIN yet. Run the setup in the README first.") };
   const good = /^\d{4,6}$/.test(pin) && (await bcrypt.compare(pin, user.pinHash));
   if (!good) {
     const tries = user.failedTries + 1;

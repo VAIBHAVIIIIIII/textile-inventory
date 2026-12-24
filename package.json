@@ -4,10 +4,12 @@
   "private": true,
   "description": "Barcode roll tracking for a textile godown: our own roll codes, labels, rack scans, cuts, dispatch, returns and a full history for every roll",
   "scripts": {
+    "predev": "prisma generate",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "tsc --noEmit",
+    "postinstall": "prisma generate",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "db:reset": "prisma migrate reset --force",

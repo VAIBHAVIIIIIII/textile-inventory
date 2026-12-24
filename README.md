@@ -126,6 +126,8 @@ npm run db:seed
 npm run dev                         # http://localhost:3000
 ```
 
+**Moving from the old RollCall app in the same folder?** Its database has different tables. Make a new database (step 1), point `DATABASE_URL` in `.env` at it, then run step 3 again. `npm run dev` now refreshes the Prisma client by itself, so an old client can't be left behind.
+
 **Demo logins** (tap the name, type the PIN): Rajesh Patil, owner, `1111` · Sunita Jadhav, supervisor, `2222` · Ganesh More and Imran Shaikh, staff, `3333`. All demo data is made up.
 
 For the godown: `npm run build && npm start` on a PC or small server on the godown's network, then open it in Chrome on the phones and desk PCs. Before real use, run `npx prisma migrate deploy` on an empty database without the seed, set `DEMO_MODE="0"` and a long random `AUTH_SECRET`, make the first owner login with `npm run create-owner -- "Owner name" 4821`, then add the real people and racks in Settings and Racks and print the rack labels.
