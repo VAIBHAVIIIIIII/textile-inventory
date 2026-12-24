@@ -21,7 +21,7 @@ export async function loginWithPin(userId: number, pin: string): Promise<{ ok: f
   }
   // An old database or an old Prisma client can give a user with no PIN: say so instead of crashing.
   if (!user.pinHash) return { ok: false, error: t("This login has no PIN yet. Run the setup in the README first.") };
-  const good = /^\d{4,6}$/.test(pin) && (await bcrypt.compare(pin, user.pinHash));
+  const good = /^\d{4}$/.test(pin) && (await bcrypt.compare(pin, user.pinHash));
   if (!good) {
     const tries = user.failedTries + 1;
     await prisma.user.update({

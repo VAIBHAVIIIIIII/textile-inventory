@@ -19,7 +19,7 @@ export async function saveUser(input: { id?: number; name: string; phone?: strin
   const me = await requireOwner();
   const r = await run(async () => {
     if (!input.name.trim()) fail("Enter a name");
-    if (input.pin && !/^\d{4,6}$/.test(input.pin)) fail("PIN must be 4 to 6 digits");
+    if (input.pin && !/^\d{4}$/.test(input.pin)) fail("PIN must be 4 digits");
     if (!input.id && !input.pin) fail("Set a PIN for the new login");
     if (input.id === me.uid && (input.role !== "OWNER" || !input.active)) fail("You can't remove your own owner login");
     const data = {

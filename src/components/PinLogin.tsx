@@ -4,6 +4,8 @@ import { useState, useTransition } from "react";
 import { loginWithPin } from "@/app/actions/auth";
 
 type U = { id: number; name: string; role: "OWNER" | "SUPERVISOR" | "STAFF" };
+/** Every PIN is exactly 4 digits, so the pad shows 4 dots and signs in on the fourth. */
+const PIN_LEN = 4;
 const ROLE = { OWNER: "Owner or partner", SUPERVISOR: "Supervisor", STAFF: "Staff" };
 const AVATAR = { OWNER: "bg-indigo-100 text-indigo-700", SUPERVISOR: "bg-emerald-100 text-emerald-700", STAFF: "bg-amber-100 text-amber-800" };
 
@@ -28,8 +30,10 @@ export function PinLogin({ users, next, demo }: { users: U[]; next: string; demo
   const press = (d: string) => {
     if (pending) return;
     setError(null);
-    const p = (pin + d).slice(0, 6);
+    if (pin.length >= PIN_LEN) return;
+    const p = pin + d;
     setPin(p);
+    if (p.length === PIN_LEN) go(p); // the fourth digit signs in, no need to press OK
   };
 
   if (!who) {
@@ -65,7 +69,7 @@ export function PinLogin({ users, next, demo }: { users: U[]; next: string; demo
         </div>
       </div>
       <div className="mt-8 flex justify-center gap-4" aria-label={t("{n} digits typed", { n: pin.length })}>
-        {Array.from({ length: Math.max(4, pin.length) }).map((_, i) => (
+        {Array.from({ length: PIN_LEN }).map((_, i) => (
           <span key={i} className={`h-4 w-4 rounded-full transition ${i < pin.length ? "scale-110 bg-ink" : "bg-slate-300"}`} />
         ))}
       </div>
@@ -76,7 +80,7 @@ export function PinLogin({ users, next, demo }: { users: U[]; next: string; demo
         ))}
         <button onClick={() => setPin(pin.slice(0, -1))} className="h-[72px] rounded-2xl text-base font-semibold text-slate-500 hover:bg-slate-100 active:scale-95">{t("⌫ Delete")}</button>
         <button onClick={() => press("0")} className="h-[72px] rounded-2xl border border-slate-200 bg-white text-2xl font-semibold shadow-sm transition hover:bg-slate-50 active:scale-95">0</button>
-        <button onClick={() => go(pin)} disabled={pin.length < 4 || pending} className="h-[72px] rounded-2xl bg-ink text-lg font-bold text-white shadow-md transition hover:bg-slate-800 active:scale-95 disabled:opacity-30">
+        <button onClick={() => go(pin)} disabled={pin.length < PIN_LEN || pending} className="h-[72px] rounded-2xl bg-ink text-lg font-bold text-white shadow-md transition hover:bg-slate-800 active:scale-95 disabled:opacity-30">
           {pending ? "…" : "OK"}
         </button>
       </div>
@@ -86,8 +90,13 @@ export function PinLogin({ users, next, demo }: { users: U[]; next: string; demo
         autoFocus
         aria-label={t("PIN")}
         value={pin}
-        onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
-        onKeyDown={(e) => { if (e.key === "Enter" && pin.length >= 4) go(pin); }}
+        onChange={(e) => {
+          if (pending) return;
+          const p = e.target.value.replace(/\D/g, "").slice(0, PIN_LEN);
+          setError(null);
+          setPin(p);
+          if (p.length === PIN_LEN) go(p);
+        }}
       />
     </div>
   );

@@ -16,7 +16,7 @@ Many people using it may not read much, so the floor screens are built around sc
 - One big job per screen, with a colour each: blue **Put in rack**, violet **Take out**, amber **Cut**, green **Send**, rose **Return**, teal **Move**, indigo **New rolls**.
 - Every scan gives a beep, a buzz on phones, and a large coloured result with a word and an icon (DONE / CHECK / PROBLEM), never colour alone.
 - Big buttons and big text; codes in a clear monospaced font; tables with large rows.
-- Sign-in by tapping your name and typing a 4 to 6 digit PIN on big number keys. Five wrong PINs lock that login for 5 minutes.
+- Sign-in by tapping your name and typing a 4-digit PIN on big number keys. Five wrong PINs lock that login for 5 minutes.
 - Buttons and headings in **English, Hindi or Marathi** (switch at the top). The English word stays under the translated one, so supervisors and staff can talk about the same button.
 - Typing mistakes are caught: codes use no I, L, O or U, and the last character is a check character, so one wrong or swapped character is refused before anything is saved.
 
@@ -126,7 +126,7 @@ npm run db:seed
 npm run dev                         # http://localhost:3000
 ```
 
-**Moving from the old RollCall app in the same folder?** Its database has different tables. Make a new database (step 1), point `DATABASE_URL` in `.env` at it, then run step 3 again. `npm run dev` now refreshes the Prisma client by itself, so an old client can't be left behind.
+**Moving from the old RollCall app in the same folder?** Its database has different tables. Check with `grep DATABASE_URL .env`: if it ends in `textile_inventory`, that is RollCall's. Make a new database (step 1), point `DATABASE_URL` in `.env` at it, then run step 3 again. If the sign-in screen shows names like Rakesh Agarwal, the app is still reading RollCall's database. `npm run dev` now refreshes the Prisma client by itself, so an old client can't be left behind.
 
 **Demo logins** (tap the name, type the PIN): Rajesh Patil, owner, `1111` · Sunita Jadhav, supervisor, `2222` · Ganesh More and Imran Shaikh, staff, `3333`. All demo data is made up.
 

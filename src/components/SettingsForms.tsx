@@ -49,7 +49,7 @@ export function UsersEditor({ users, me }: { users: U[]; me: number }) {
               <option value="STAFF">{t("Staff")}</option><option value="SUPERVISOR">{t("Supervisor")}</option><option value="OWNER">{t("Owner or partner (sees mill numbers)")}</option>
             </select>
           </label>
-          <label className="block"><span className="label">{edit.id ? t("New PIN (blank = keep)") : t("PIN (4 to 6 digits)")}</span><input value={edit.pin} onChange={(e) => setEdit({ ...edit, pin: e.target.value.replace(/\D/g, "").slice(0, 6) })} inputMode="numeric" className="input input-sm" /></label>
+          <label className="block"><span className="label">{edit.id ? t("New PIN (blank = keep)") : t("PIN (4 digits)")}</span><input value={edit.pin} onChange={(e) => setEdit({ ...edit, pin: e.target.value.replace(/\D/g, "").slice(0, 4) })} inputMode="numeric" className="input input-sm" /></label>
           <label className="flex items-center gap-2 pt-6 font-bold"><input type="checkbox" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} className="h-6 w-6" /> {t("Login on")}</label>
           <div className="flex gap-2 sm:col-span-5">
             <button disabled={pending} className="btn btn-primary" onClick={() => start(async () => {
