@@ -55,6 +55,15 @@ enum EventType {
   MOVED
   MARKED_DAMAGED
   CORRECTION
+  FORM_CHANGED // stored as roll, lump or book fold
+  DELIVERY_ADDED // put on a dispatch delivery (still in stock until dispatched)
+  DELIVERY_REMOVED // taken off a delivery (cancelled), stays in stock
+}
+
+enum DeliveryStatus {
+  OPEN // pieces gathered in the open area, not gone yet
+  DISPATCHED
+  CANCELLED
 }
 
 model User {
@@ -68,10 +77,11 @@ model User {
   lockedUntil DateTime?
   createdAt   DateTime  @default(now())
 
-  events  Event[]
-  labels  Label[]
-  inwards Inward[]
-  items   Item[]
+  events     Event[]
+  labels     Label[]
+  inwards    Inward[]
+  items      Item[]
+  deliveries Delivery[]
 }
 
 model Merchant {
@@ -82,6 +92,36 @@ model Merchant {
   city      String?
   createdAt DateTime @default(now())
   inwards   Inward[]
+}
+
+/// A customer we dispatch to. customerNo (C-0001) is their own number, to find every order of theirs.
+model Customer {
+  id         Int        @id @default(autoincrement())
+  customerNo String     @unique
+  name       String
+  phone      String?
+  city       String?
+  createdAt  DateTime   @default(now())
+  deliveries Delivery[]
+}
+
+/// One dispatch: a delivery no. (D-0001), the invoice, the customer and its packing list (the pieces on it).
+model Delivery {
+  id           Int            @id @default(autoincrement())
+  deliveryNo   String         @unique
+  invoiceNo    String?
+  customerId   Int?
+  customer     Customer?      @relation(fields: [customerId], references: [id])
+  dispatchType String?
+  status       DeliveryStatus @default(OPEN)
+  note         String?
+  createdById  Int
+  createdBy    User           @relation(fields: [createdById], references: [id])
+  createdAt    DateTime       @default(now())
+  dispatchedAt DateTime?
+  items        Item[]
+
+  @@index([status])
 }
 
 model Inward {
@@ -116,37 +156,40 @@ model Rack {
 }
 
 model Item {
-  id            Int        @id @default(autoincrement())
-  code          String     @unique // R7KQ2M4, R7KQ2M4-01, S4HD9W2
-  kind          ItemKind
-  parentId      Int?
-  parent        Item?      @relation("family", fields: [parentId], references: [id])
-  children      Item[]     @relation("family")
-  depth         Int        @default(0) // 0 = roll / suiting, 1 = child, 2 = grandchild, 3 = great-grandchild
-  nextChildNo   Int        @default(1)
-  inwardId      Int?
-  inward        Inward?    @relation(fields: [inwardId], references: [id])
-  category      String // A-J
-  count         Int?
-  construction  String?
-  finish        String?
-  remark        String?
-  millCm        Int? // meters as the mill wrote them (rolls only)
-  trimCm        Int        @default(0) // trim taken off at inward
-  usableCm      Int // meters this piece started with
-  leftCm        Int // meters still on this piece (not cut into children)
-  lossCm        Int        @default(0) // meters found short (returns, corrections)
-  status        ItemStatus @default(RECEIVED)
-  rackId        Int?
-  rack          Rack?      @relation(fields: [rackId], references: [id])
-  destination   String? // dispatch, retail, online, sample, other, vadgaon
-  destRef       String? // bill no., order no., person
-  platform      String? // online: Meesho, Amazon, Flipkart. dispatch: the dispatch type (transport, courier...)
-  sentAt        DateTime?
-  createdById   Int
-  createdBy     User       @relation(fields: [createdById], references: [id])
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
+  id           Int        @id @default(autoincrement())
+  code         String     @unique // R7KQ2M4, R7KQ2M4-01, S4HD9W2
+  rollNo       String?    @unique // our own roll no. (typed by the owner or the next number); pieces add -01
+  kind         ItemKind
+  parentId     Int?
+  parent       Item?      @relation("family", fields: [parentId], references: [id])
+  children     Item[]     @relation("family")
+  depth        Int        @default(0) // 0 = roll / suiting, 1 = child, 2 = grandchild, 3 = great-grandchild
+  nextChildNo  Int        @default(1)
+  inwardId     Int?
+  inward       Inward?    @relation(fields: [inwardId], references: [id])
+  category     String // A-J
+  count        Int?
+  construction String?
+  finish       String?
+  remark       String?
+  millCm       Int? // meters as the mill wrote them (rolls only)
+  trimCm       Int        @default(0) // trim taken off at inward
+  usableCm     Int // meters this piece started with
+  leftCm       Int // meters still on this piece (not cut into children)
+  lossCm       Int        @default(0) // meters found short (returns, corrections)
+  status       ItemStatus @default(RECEIVED)
+  rackId       Int?
+  rack         Rack?      @relation(fields: [rackId], references: [id])
+  destination  String? // dispatch, retail, online, sample, other, vadgaon
+  destRef      String? // bill no., order no., person
+  platform     String? // online: Meesho, Amazon, Flipkart. dispatch: the dispatch type (transport, courier...)
+  sentAt       DateTime?
+  deliveryId   Int?
+  delivery     Delivery?  @relation(fields: [deliveryId], references: [id])
+  createdById  Int
+  createdBy    User       @relation(fields: [createdById], references: [id])
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
 
   millRef MillRef?
   events  Event[]
@@ -156,6 +199,7 @@ model Item {
   @@index([category])
   @@index([rackId])
   @@index([parentId])
+  @@index([deliveryId])
 }
 
 /// The mill's own numbers. Owner-only: staff screens and exports never read this table.
@@ -186,6 +230,7 @@ model Event {
   destination String?
   reference   String?
   childCode   String? // on a CUT event: the piece that was made
+  deltaCm     Int? // on a CORRECTION: meters found more (+) or short (-) after a re-measure
   warning     Boolean   @default(false)
   note        String?
   userId      Int

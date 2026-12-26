@@ -14,5 +14,8 @@ export const EVENT_WORD: Record<EventType, { text: string; tone: string; dot: st
   RETURNED: { text: "Returned", tone: "bg-pink-100 text-pink-900", dot: "bg-pink-500" },
   MOVED: { text: "Moved", tone: "bg-cyan-100 text-cyan-900", dot: "bg-cyan-500" },
   MARKED_DAMAGED: { text: "Marked damaged", tone: "bg-rose-100 text-rose-900", dot: "bg-rose-500" },
-  CORRECTION: { text: "Correction", tone: "bg-amber-100 text-amber-900", dot: "bg-amber-500" },
+  CORRECTION: { text: "Meters corrected", tone: "bg-amber-100 text-amber-900", dot: "bg-amber-500" },
+  FORM_CHANGED: { text: "Form changed", tone: "bg-indigo-100 text-indigo-900", dot: "bg-indigo-400" },
+  DELIVERY_ADDED: { text: "Added to a delivery", tone: "bg-emerald-50 text-emerald-900", dot: "bg-emerald-400" },
+  DELIVERY_REMOVED: { text: "Taken off a delivery", tone: "bg-slate-100 text-slate-700", dot: "bg-slate-400" },
 };

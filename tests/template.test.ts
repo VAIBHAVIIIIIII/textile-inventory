@@ -9,8 +9,8 @@ test("reads the new-rolls template, carrying the bill down to every row", () => 
   const grid = [
     ["Fill one row per roll"],
     H,
-    row({ "Bill No": "B-101", Merchant: "Example Mills", "Date (DD-MM-YYYY)": "20-12-2026", "Roll No": "1", "Category (A-J)": "C", Meters: "100.5", "Sample cut (Yes/No)": "Yes" }),
-    row({ "Roll No": "2", "Category (A-J)": "d", Meters: "98" }),
+    row({ "Bill No": "B-101", Merchant: "Example Mills", "Date (DD-MM-YYYY)": "20-12-2026", "Mill Roll No": "1", "Category": "C", Meters: "100.5", "Our Roll No": "7" }),
+    row({ "Mill Roll No": "2", Category: "d", Meters: "98" }),
     row({}),
   ];
   const docs = parseTemplate(grid);
@@ -18,8 +18,8 @@ test("reads the new-rolls template, carrying the bill down to every row", () => 
   assert.equal(docs!.length, 1);
   assert.equal(docs![0].invoiceNo, "B-101");
   assert.equal(docs![0].rows.length, 2);
-  assert.equal(docs![0].rows[0].sample, true);
-  assert.equal(docs![0].rows[1].sample, false);
+  assert.equal(docs![0].rows[0].ourRollNo, "7");
+  assert.equal(docs![0].rows[1].rollNo, "2");
   assert.equal(docs![0].rows[1].category, "D");
 });
 

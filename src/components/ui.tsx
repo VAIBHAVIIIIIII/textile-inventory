@@ -38,7 +38,7 @@ export function PageHead({ icon, k, title, sub, tone, lang, children }: { icon: 
       <span className={`chip h-10 w-10 sm:h-12 sm:w-12 [&_svg]:h-5 [&_svg]:w-5 sm:[&_svg]:h-6 sm:[&_svg]:w-6 ${tone}`}>{icon}</span>
       <div className="min-w-0 leading-tight">
         <h1>{main}</h1>
-        {sub && <div className="mt-0.5 text-[15px] text-slate-500">{sub}</div>}
+        {sub && <div className="mt-0.5 text-[0.9375rem] text-slate-500">{sub}</div>}
       </div>
       <div className="ml-auto flex flex-wrap gap-2">{children}</div>
     </div>
@@ -56,11 +56,11 @@ export function Stat({ label, value, tone = "bg-white", sub }: { label: string; 
   const dot = DOT[tone.match(/bg-(\w+)-/)?.[1] ?? ""];
   return (
     <div className="card p-3 sm:p-5">
-      <div className="flex items-center gap-2 text-[13px] font-medium text-slate-500">
+      <div className="flex items-center gap-2 text-[0.8125rem] font-medium text-slate-500">
         {dot && <span className={`h-2 w-2 rounded-full ${dot}`} />}
         {label}
       </div>
-      <div className="mt-2 text-[28px] font-bold leading-none tracking-tight tabular-nums">{value}</div>
+      <div className="mt-2 text-[1.75rem] font-bold leading-none tracking-tight tabular-nums">{value}</div>
       {sub && <div className="mt-1.5 text-sm text-slate-500">{sub}</div>}
     </div>
   );

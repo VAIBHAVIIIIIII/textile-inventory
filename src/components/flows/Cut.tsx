@@ -8,11 +8,12 @@ import { ScanBox } from "../ScanBox";
 import { Banner, type BannerState } from "../Banner";
 import { beep } from "../feedback";
 import { useT } from "../lang";
-import { IconPrinter, IconRackIn, IconScissors } from "../icons";
+import { IconPrinter, IconRackIn, IconScissors, IconTruck } from "../icons";
+import { FormPick, type FormKind } from "../FormPick";
 
 type Roll = Awaited<ReturnType<typeof findRollsToCut>>[number];
-type Kind = "TAGA" | "THAAN" | "CUT";
-type Done = { code: string; parent: string; leftCm: number; finished: boolean; parentInRack: string | null; cm: number };
+type Kind = "ROLL" | "TAGA" | "THAAN" | "CUT";
+type Done = { code: string; rollNo: string | null; kind: Kind; parent: string; leftCm: number; finished: boolean; parentInRack: string | null; cm: number };
 
 /**
  * Cutting: find the roll (scan it, or scan its rack to list every roll in that rack; the owner can
@@ -26,6 +27,7 @@ export function Cut({ initialCode, destinations, owner }: { initialCode: string;
   const [kind, setKind] = useState<Kind | null>(null);
   const [meters, setMeters] = useState("");
   const [dest, setDest] = useState<string>("");
+  const [leftForm, setLeftForm] = useState<FormKind | null>(null);
   const [banner, setBanner] = useState<BannerState>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
@@ -49,7 +51,9 @@ export function Cut({ initialCode, destinations, owner }: { initialCode: string;
     setList(rows);
     // A scanned roll code picks itself.
     const exact = rows.find((r) => r.code === q.trim().toUpperCase());
-    setRoll(exact ?? (rows.length === 1 ? rows[0] : null));
+    const chosen = exact ?? rows.find((r) => r.rollNo === q.trim().toUpperCase()) ?? (rows.length === 1 ? rows[0] : null);
+    setRoll(chosen);
+    setLeftForm(chosen && ["ROLL", "TAGA", "THAAN"].includes(chosen.kind) ? (chosen.kind as FormKind) : null);
     setKind(null);
     setMeters("");
   }, []);
@@ -67,12 +71,13 @@ export function Cut({ initialCode, destinations, owner }: { initialCode: string;
   const cm = toCm(meters);
   const tooMuch = roll && cm !== null && cm > roll.leftCm;
   const canGo = roll && kind && cm !== null && cm > 0 && !tooMuch && !busy;
-  const kinds: Kind[] = roll && roll.code.includes("-") ? ["THAAN", "CUT"] : ["TAGA", "THAAN", "CUT"];
+  // What the new piece is: roll, lump, book fold or small length (the client's four forms).
+  const kinds: Kind[] = ["ROLL", "TAGA", "THAAN", "CUT"];
 
   const confirm = async () => {
     if (!canGo) return;
     setBusy(true);
-    const r = await cutAction({ parentCode: roll!.code, kind: kind!, cm: cm!, destination: dest || null });
+    const r = await cutAction({ parentCode: roll!.code, kind: kind!, cm: cm!, destination: dest || null, leftForm: roll!.kind === "SUITING" || roll!.kind === "CUT" ? null : leftForm });
     setBusy(false);
     if (!r.ok) {
       setBanner({ kind: "error", text: r.error });
@@ -81,7 +86,7 @@ export function Cut({ initialCode, destinations, owner }: { initialCode: string;
     }
     beep("ok");
     setBanner(null);
-    setDone({ code: r.code, parent: r.parent, leftCm: r.leftCm, finished: r.finished, parentInRack: r.parentInRack, cm: cm! });
+    setDone({ code: r.code, rollNo: r.rollNo ?? null, kind: kind!, parent: r.parent, leftCm: r.leftCm, finished: r.finished, parentInRack: r.parentInRack, cm: cm! });
   };
 
   const again = () => {
@@ -97,13 +102,15 @@ export function Cut({ initialCode, destinations, owner }: { initialCode: string;
     return (
       <div className="space-y-4">
         <Head />
-        <div className="space-y-4 rounded-2xl bg-emerald-600 p-5 text-white shadow-lg">
-          <div className="text-lg font-bold tracking-widest opacity-90">{t("✓ NEW PIECE MADE")}</div>
-          <div className="code text-5xl sm:text-6xl">{done.code}</div>
-          <div className="text-xl sm:text-2xl font-bold">{t("{m} cut from {code}", { m: mtr(done.cm), code: done.parent })}</div>
-          <Link href={`/labels/print?codes=${done.code}&auto=1`} className="btn btn-lg w-full border-white bg-white text-emerald-800 sm:w-auto">
-            <IconPrinter /> {t("printLabel")}
-          </Link>
+        <div className="animate-in space-y-3 rounded-2xl bg-emerald-600 p-4 text-white shadow-lg">
+          <div className="text-xs font-bold tracking-widest opacity-90">{t("✓ NEW PIECE MADE")}</div>
+          <div className="code text-3xl sm:text-4xl">{done.code}</div>
+          <div className="text-base font-semibold">{t(`k_${done.kind}`)} · {t("{m} cut from {code}", { m: mtr(done.cm), code: done.parent })}{done.rollNo ? ` · ${t("roll no.")} ${done.rollNo}` : ""}</div>
+          <div className="grid grid-cols-3 gap-2">
+            <Link href={`/labels/print?codes=${done.code}&auto=1`} className="btn border-white bg-white text-emerald-800"><IconPrinter className="h-4 w-4" /> {t("New label")}</Link>
+            <Link href={`/put-away?code=${done.code}`} className="btn border-white/40 bg-white/15 text-white hover:bg-white/25"><IconRackIn className="h-4 w-4" /> {t("Location")}</Link>
+            <Link href={`/scan?code=${done.code}`} className="btn border-white/40 bg-white/15 text-white hover:bg-white/25"><IconTruck className="h-4 w-4" /> {t("Send")}</Link>
+          </div>
         </div>
         <div className="card card-pad space-y-3">
           {done.finished ? (
@@ -159,11 +166,17 @@ export function Cut({ initialCode, destinations, owner }: { initialCode: string;
 
       {roll && (
         <section className="card card-pad">
-          <h2 className="mb-3">2. {t("whatKind")}</h2>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-slate-500">{t("Cutting from")}</span>
+            <span className="code">{roll.code}</span>
+            <span className="pill bg-indigo-50 text-indigo-800">{t(`k_${roll.kind}`)}</span>
+            {roll.rollNo && <span className="text-slate-500">{t("roll no.")} {roll.rollNo}</span>}
+          </div>
+          <h2 className="mb-2 text-base font-bold">2. {t("The new piece is a…")}</h2>
+          <div className="grid grid-cols-4 gap-2">
             {kinds.map((k) => (
               <button key={k} onClick={() => setKind(k)} className={`choice ${kind === k ? "choice-on" : ""}`}>
-                <span className="text-xl sm:text-2xl">{k === "TAGA" ? "▭" : k === "THAAN" ? "▤" : "✂"}</span>
+                <span className="text-xl sm:text-2xl">{k === "ROLL" ? "◎" : k === "TAGA" ? "▭" : k === "THAAN" ? "▤" : "✂"}</span>
                 {t(`k_${k}`)}
               </button>
             ))}
@@ -189,6 +202,9 @@ export function Cut({ initialCode, destinations, owner }: { initialCode: string;
             <button type="button" onClick={() => setMeters(m(roll.leftCm))} className="btn">{t("All ({m})", { m: mtr(roll.leftCm) })}</button>
           </div>
           {tooMuch && <div className="rounded-xl bg-rose-100 p-3 text-lg font-bold text-rose-800">✕ {t("Only {m} is left. Enter less.", { m: mtr(roll.leftCm) })}</div>}
+          {roll.kind !== "SUITING" && roll.kind !== "CUT" && cm !== null && cm < roll.leftCm && (
+            <FormPick value={leftForm} onChange={setLeftForm} label={t("What's left on {code} is now a…", { code: roll.code })} />
+          )}
 
           <h2 className="pt-2">4. {t("whereGoing")}</h2>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">

@@ -1,0 +1,64 @@
+import Link from "next/link";
+import { prisma } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
+import { getT } from "@/lib/lang";
+import { getSettings } from "@/lib/settings";
+import { fmtDate } from "@/lib/dates";
+import { PageHead } from "@/components/ui";
+import { IconTruck } from "@/components/icons";
+import { NewDelivery, AddToOpen } from "@/components/DeliveryForms";
+
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("Dispatch") };
+}
+export const dynamic = "force-dynamic";
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ add?: string; customer?: string }> }) {
+  await requireUser();
+  const { lang, t } = await getT();
+  const sp = await searchParams;
+  const s = await getSettings();
+  const cust = sp.customer ? await prisma.customer.findUnique({ where: { customerNo: sp.customer.toUpperCase() } }) : null;
+  const include = { customer: true, _count: { select: { items: true } }, items: { select: { leftCm: true } } } as const;
+  const [open, recent] = await Promise.all([
+    prisma.delivery.findMany({ where: { status: "OPEN", ...(cust ? { customerId: cust.id } : {}) }, include, orderBy: { id: "desc" } }),
+    prisma.delivery.findMany({ where: { status: { not: "OPEN" }, ...(cust ? { customerId: cust.id } : {}) }, include, orderBy: { id: "desc" }, take: cust ? 200 : 30 }),
+  ]);
+  const sum = (d: (typeof open)[number]) => d.items.reduce((a, i) => a + i.leftCm, 0) / 100;
+  const Row = ({ d }: { d: (typeof open)[number] }) => (
+    <tr>
+      <td><Link href={`/dispatch/${d.deliveryNo}`} className="code text-brand hover:underline">{d.deliveryNo}</Link></td>
+      <td>{d.customer ? <Link href={`/dispatch?customer=${d.customer.customerNo}`} className="hover:underline"><b className="font-mono text-xs">{d.customer.customerNo}</b> {d.customer.name}</Link> : <span className="text-slate-400">—</span>}</td>
+      <td>{d.invoiceNo ?? "—"}</td>
+      <td className="num">{d._count.items}</td>
+      <td className="num">{sum(d).toFixed(1)} m</td>
+      <td className="whitespace-nowrap text-xs text-slate-500">{fmtDate(d.dispatchedAt ?? d.createdAt, lang)}</td>
+      <td>{d.status === "OPEN" ? (sp.add ? <AddToOpen no={d.deliveryNo} code={sp.add} /> : <span className="pill bg-amber-100 text-amber-900">{t("Getting ready")}</span>) : d.status === "DISPATCHED" ? <span className="pill bg-emerald-100 text-emerald-900">{t("Dispatched")}</span> : <span className="pill bg-slate-100 text-slate-600">{t("Cancelled")}</span>}</td>
+    </tr>
+  );
+  const head = <thead><tr><th>{t("Delivery no.")}</th><th>{t("Customer")}</th><th>{t("Invoice no.")}</th><th className="num">{t("Pieces")}</th><th className="num">{t("Meters")}</th><th>{t("Date")}</th><th /></tr></thead>;
+
+  return (
+    <div className="space-y-4">
+      <PageHead icon={<IconTruck />} title={t("Dispatch")} sub={cust ? t("Orders of {no} · {name}", { no: cust.customerNo, name: cust.name }) : t("Deliveries to customers, with their packing lists")} tone="bg-send" lang={lang}>
+        {cust && <Link href="/dispatch" className="btn btn-sm">{t("All customers")}</Link>}
+        <Link href="/sales?ch=dispatch" className="btn btn-sm">{t("Dispatch report")}</Link>
+      </PageHead>
+      {sp.add && <div className="rounded-xl bg-emerald-50 px-3 py-2 text-sm ring-1 ring-emerald-200">{t("Choose a delivery for {code}, or start a new one.", { code: sp.add })}</div>}
+      <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
+        <div className="space-y-4">
+          <section>
+            <div className="section-title">{t("Getting ready")} · {open.length}</div>
+            <div className="card overflow-x-auto"><table className="tbl">{head}<tbody>{open.map((d) => <Row key={d.id} d={d} />)}{!open.length && <tr><td colSpan={7} className="p-5 text-center text-slate-500">{t("No delivery is being got ready.")}</td></tr>}</tbody></table></div>
+          </section>
+          <section>
+            <div className="section-title">{t("Recent")}</div>
+            <div className="card overflow-x-auto"><table className="tbl">{head}<tbody>{recent.map((d) => <Row key={d.id} d={d} />)}</tbody></table></div>
+          </section>
+        </div>
+        <NewDelivery dispatchTypes={s.dispatchTypes} addCode={sp.add} />
+      </div>
+    </div>
+  );
+}

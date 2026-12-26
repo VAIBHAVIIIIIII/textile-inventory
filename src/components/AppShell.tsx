@@ -6,7 +6,7 @@ import { useT } from "./lang";
 import { FLOWS } from "@/lib/flows";
 import {
   IconHome, IconScan, IconInward, IconRackIn, IconRackOut, IconScissors, IconTruck, IconReturn, IconMove,
-  IconSearch, IconRacks, IconCalendar, IconTag, IconGear, IconMenu, IconLogout, IconX, IconRoll,
+  IconSearch, IconRacks, IconCalendar, IconTag, IconGear, IconMenu, IconLogout, IconX, IconRoll, IconAlert,
 } from "./icons";
 
 type Role = "OWNER" | "SUPERVISOR" | "STAFF";
@@ -31,10 +31,15 @@ export function AppShell({ name, role, sup, owner, shop, logout, children }: {
     return base === "/" ? path === "/" : path === base || path.startsWith(base + "/");
   };
   const records = [
+    { href: "/dispatch", label: t("Dispatch"), Icon: IconTruck, show: true },
+    { href: "/stock-now", label: t("Current stock"), Icon: IconRacks, show: true },
     { href: "/stock", label: t("find"), Icon: IconSearch, show: true },
     { href: "/racks", label: t("racks"), Icon: IconRacks, show: true },
+    { href: "/sales", label: t("Sales report"), Icon: IconCalendar, show: true },
     { href: "/today", label: t("Daily report"), Icon: IconCalendar, show: sup },
+    { href: "/reports/merchants", label: t("Merchant meter check"), Icon: IconAlert, show: sup },
     { href: "/labels", label: t("labels"), Icon: IconTag, show: sup },
+    { href: "/manage", label: t("Manage"), Icon: IconGear, show: sup },
     { href: "/settings", label: t("settings"), Icon: IconGear, show: owner },
   ].filter((r) => r.show);
 
@@ -45,7 +50,7 @@ export function AppShell({ name, role, sup, owner, shop, logout, children }: {
         <Link href="/scan" className="nav-item" aria-current={here("/scan") ? "page" : undefined}><IconScan className="h-5 w-5" />{t("scanAnything")}</Link>
       </div>
       <div>
-        <div className="mb-2 px-3 text-[11px] font-semibold tracking-widest text-slate-500 uppercase">{t("Floor jobs")}</div>
+        <div className="mb-2 px-3 text-[0.6875rem] font-semibold tracking-widest text-slate-500 uppercase">{t("Floor jobs")}</div>
         <div className="space-y-1">
           {(Object.keys(FLOWS) as (keyof typeof FLOWS)[]).map((k) => {
             const F = FLOWS[k];
@@ -61,7 +66,7 @@ export function AppShell({ name, role, sup, owner, shop, logout, children }: {
         </div>
       </div>
       <div>
-        <div className="mb-2 px-3 text-[11px] font-semibold tracking-widest text-slate-500 uppercase">{t("Records")}</div>
+        <div className="mb-2 px-3 text-[0.6875rem] font-semibold tracking-widest text-slate-500 uppercase">{t("Records")}</div>
         <div className="space-y-1">
           {records.map(({ href, label, Icon }) => (
             <Link key={href} href={href} className="nav-item" aria-current={here(href) ? "page" : undefined}><Icon className="h-5 w-5" />{label}</Link>
@@ -75,7 +80,7 @@ export function AppShell({ name, role, sup, owner, shop, logout, children }: {
     <Link href="/" className="flex items-center gap-3">
       <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-400 to-violet-600 text-white shadow-lg shadow-indigo-900/40"><IconRoll className="h-5 w-5" /></span>
       <span className="leading-tight">
-        <span className="block text-[17px] font-bold tracking-tight text-white">RollCall</span>
+        <span className="block text-[1.0625rem] font-bold tracking-tight text-white">RollCall</span>
         <span className="block text-xs text-slate-400">{shop}</span>
       </span>
     </Link>
@@ -139,11 +144,11 @@ export function AppShell({ name, role, sup, owner, shop, logout, children }: {
       {/* Bottom bar on phones */}
       <nav className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
         {tabs.map(({ href, label, Icon }) => (
-          <Link key={href} href={href} aria-current={here(href) ? "page" : undefined} className="flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-slate-500 aria-[current=page]:text-brand">
+          <Link key={href} href={href} aria-current={here(href) ? "page" : undefined} className="flex min-h-16 flex-col items-center justify-center gap-1 text-[0.6875rem] font-semibold text-slate-500 aria-[current=page]:text-brand">
             <Icon className="h-6 w-6" />{label}
           </Link>
         ))}
-        <button onClick={() => setOpen(true)} className="flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-slate-500">
+        <button onClick={() => setOpen(true)} className="flex min-h-16 flex-col items-center justify-center gap-1 text-[0.6875rem] font-semibold text-slate-500">
           <IconMenu className="h-6 w-6" />{t("More")}
         </button>
       </nav>

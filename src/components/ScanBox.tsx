@@ -110,10 +110,10 @@ export function ScanBox({
           placeholder={t("scanHint")}
           aria-label={prompt}
           disabled={busy}
-          className="min-h-12 min-w-0 flex-1 rounded-xl border-0 bg-white px-3 py-2 font-mono text-lg sm:min-h-14 sm:px-4 sm:text-xl font-semibold tracking-wider text-ink uppercase shadow-sm placeholder:font-sans placeholder:text-[15px] placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-white/40"
+          className="min-h-12 min-w-0 flex-1 rounded-xl border-0 bg-white px-3 py-2 font-mono text-lg sm:min-h-14 sm:px-4 sm:text-xl font-semibold tracking-wider text-ink uppercase shadow-sm placeholder:font-sans placeholder:text-[0.9375rem] placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-white/40"
         />
         <button type="submit" disabled={busy || !value.trim()} className="shrink-0 rounded-xl bg-white px-4 text-base font-bold text-ink shadow-sm hover:bg-slate-100 disabled:opacity-50">{t("OK")}</button>
-        <button type="button" onClick={() => setCamera(true)} className="flex min-w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl bg-white/15 px-2 text-[11px] font-semibold ring-1 ring-white/25 hover:bg-white/25" aria-label={t("camera")}>
+        <button type="button" onClick={() => setCamera(true)} className="flex min-w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl bg-white/15 px-2 text-[0.6875rem] font-semibold ring-1 ring-white/25 hover:bg-white/25" aria-label={t("camera")}>
           <IconCamera className="h-5 w-5" />
           <span>{t("camera")}</span>
         </button>
@@ -121,7 +121,7 @@ export function ScanBox({
       {pickLocation && choices.length > 0 && (
         <label className="relative mt-2 flex flex-col gap-1 text-sm text-white/85 sm:flex-row sm:items-center sm:gap-2">
           <span className="shrink-0">{t("No scanner? Choose the location:")}</span>
-          <select value="" onChange={(e) => e.target.value && submit(e.target.value)} disabled={busy} className="min-h-10 w-full min-w-0 flex-1 rounded-lg border-0 bg-white/95 px-2 text-[15px] text-ink">
+          <select value="" onChange={(e) => e.target.value && submit(e.target.value)} disabled={busy} className="min-h-10 w-full min-w-0 flex-1 rounded-lg border-0 bg-white/95 px-2 text-[0.9375rem] text-ink">
             <option value="">{t("Choose…")}</option>
             {choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
           </select>

@@ -13,9 +13,9 @@ export async function lookupAction(raw: string) {
   return localize(await getLang(), await svc.lookup(raw));
 }
 
-export async function putAwayAction(rack: string, item: string) {
+export async function putAwayAction(rack: string, item: string, form?: svc.Form | null) {
   const u = await requireUser();
-  return run(() => svc.putAway(rack, item, u.uid));
+  return run(() => svc.putAway(rack, item, u.uid, form));
 }
 
 export async function takeOutAction(item: string, rack: string, resolution?: "found_here" | "look_again") {
@@ -77,12 +77,18 @@ export async function findRollsToCut(query: string) {
   if (p.type === "rack") {
     items = await prisma.item.findMany({ where: { ...cuttable, rack: { code: p.code } }, include, orderBy: [{ code: "asc" }], take: 80 });
   } else {
+    // Our code, our roll no., and for the owner the mill's material no., roll no. or barcode.
     const where: Prisma.ItemWhereInput | null =
       p.type === "item"
         ? { code: p.code }
-        : isOwner(u)
-          ? { millRef: { OR: [{ materialNo: { equals: q, mode: "insensitive" } }, { millBarcode: { equals: q, mode: "insensitive" } }] } }
-          : null;
+        : {
+            OR: [
+              { rollNo: q.toUpperCase() },
+              ...(isOwner(u)
+                ? [{ millRef: { OR: [{ materialNo: { equals: q, mode: "insensitive" as const } }, { rollNo: { equals: q, mode: "insensitive" as const } }, { millBarcode: { equals: q, mode: "insensitive" as const } }] } }]
+                : []),
+            ],
+          };
     if (!where) return [];
     const roots = await prisma.item.findMany({ where, select: { id: true, code: true } });
     if (!roots.length) return [];
@@ -94,7 +100,7 @@ export async function findRollsToCut(query: string) {
       take: 60,
     });
   }
-  return items.map((i) => ({ code: i.code, kind: i.kind, leftCm: i.leftCm, usableCm: i.usableCm, rack: i.rack?.code ?? null, status: i.status, category: i.category, count: i.count }));
+  return items.map((i) => ({ code: i.code, rollNo: i.rollNo, kind: i.kind, leftCm: i.leftCm, usableCm: i.usableCm, rack: i.rack?.code ?? null, status: i.status, category: i.category, count: i.count }));
 }
 
 /** Every location, for picking one from a list when there is no scanner or the label is torn. */
@@ -102,4 +108,25 @@ export async function locationChoicesAction() {
   await requireUser();
   const racks = await prisma.rack.findMany({ where: { active: true }, select: { code: true, name: true }, orderBy: [{ godown: "asc" }, { row: "asc" }, { shelf: "asc" }] });
   return racks.map((r) => ({ value: r.code, label: r.name ? `${r.code} · ${r.name}` : r.code }));
+}
+
+/** Labels straight to the Wi-Fi label printer set on Manage (ZPL over port 9100). */
+export async function printToNetworkAction(codes: string[]) {
+  const u = await requireUser();
+  const { getSettings } = await import("@/lib/settings");
+  const { labelData } = await import("@/lib/labelData");
+  const { zpl } = await import("@/lib/labels");
+  const { sendZpl } = await import("@/lib/netPrint");
+  const s = await getSettings();
+  if (!s.printerHost) return { ok: false as const, error: "No Wi-Fi printer is set. The owner can add it on Manage." };
+  try {
+    const labels = await labelData(codes.join(","));
+    if (!labels.length) return { ok: false as const, error: "No labels to print" };
+    await sendZpl(s.printerHost, s.printerPort, labels.map(zpl).join("\n"));
+    await svc.logLabels(codes, u.uid);
+    return { ok: true as const, n: labels.length };
+  } catch (e) {
+    const why = (e as Error).message === "timeout" ? "it didn't answer" : (e as NodeJS.ErrnoException).code ?? "it couldn't be reached";
+    return { ok: false as const, error: `The printer at ${s.printerHost} didn't print (${why}). Check it is on and on the same Wi-Fi.` };
+  }
 }

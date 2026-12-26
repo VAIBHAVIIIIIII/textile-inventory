@@ -56,6 +56,8 @@ test("scans are read as racks, items or typing mistakes", () => {
   assert.deepEqual(parseScan("k-a01-3"), { type: "rack", code: "K-A01-3" });
   assert.deepEqual(parseScan("KA01-03"), { type: "rack", code: "K-A01-3" });
   assert.deepEqual(parseScan("k-open-1"), { type: "rack", code: "K-OPEN-1" }, "spots scan like racks");
+  assert.deepEqual(parseScan("k-07"), { type: "rack", code: "K-07" }, "racks numbered 1 to 39 have no shelf");
+  assert.deepEqual(parseScan("K-39"), { type: "rack", code: "K-39" });
   assert.equal(parseScan("R12345").type, "typo");
   assert.equal(parseScan("hello").type, "unknown");
   // O typed for 0 is mended

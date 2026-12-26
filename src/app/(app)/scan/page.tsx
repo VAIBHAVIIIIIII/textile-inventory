@@ -15,6 +15,7 @@ export default async function ScanPage({ searchParams }: { searchParams: Promise
   const dests: SendChoice[] = [
     ...order.map((k) => s.destinations.find((d) => d.key === k)).filter((d) => !!d),
     ...s.destinations.filter((d) => d.store),
+    ...s.destinations.filter((d) => d.key === "discard"),
   ].map((d) => ({
     key: d.key, label: d.label, refLabel: d.refLabel, refRequired: d.refRequired, store: !!d.store, suiting: d.suiting,
     types: d.key === "online" ? s.platforms : d.key === "dispatch" ? s.dispatchTypes : [],

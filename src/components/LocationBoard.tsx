@@ -40,9 +40,9 @@ export function LocationBoard({ groups, stores }: { groups: LocGroup[]; stores: 
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
               {g.list.map((l) => (
                 <Link key={l.code} href={`/racks/${l.code}`} className={`rounded-xl border p-2.5 transition hover:border-slate-300 hover:shadow-sm ${l.pieces ? "border-slate-200 bg-white" : "border-dashed border-slate-200 bg-slate-50"}`}>
-                  <div className="code truncate text-[15px]">{l.code}</div>
+                  <div className="code truncate text-[0.9375rem]">{l.code}</div>
                   {l.name && <div className="truncate text-xs text-slate-500">{t(l.name)}</div>}
-                  <div className="mt-1 text-[13px] font-semibold">{l.pieces ? t(l.pieces === 1 ? "{n} piece" : "{n} pieces", { n: l.pieces }) : t("Empty")}</div>
+                  <div className="mt-1 text-[0.8125rem] font-semibold">{l.pieces ? t(l.pieces === 1 ? "{n} piece" : "{n} pieces", { n: l.pieces }) : t("Empty")}</div>
                   <div className="text-xs text-slate-500">{l.pieces ? mtr(l.cm) : "\u00a0"}</div>
                   <div className="mt-1.5 h-1.5 rounded-full bg-slate-100"><div className="h-1.5 rounded-full bg-put" style={{ width: `${Math.round((l.cm / maxCm) * 100)}%` }} /></div>
                 </Link>

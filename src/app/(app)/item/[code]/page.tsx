@@ -70,6 +70,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
         <section className="card card-pad">
           <h2 className="mb-3">{t("Birth details")}</h2>
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5">
+            <Row k={t("Roll no.")} v={item.rollNo ?? "—"} />
             {item.parentId && <Row k={t("Piece made")} v={fmtDate(item.createdAt, lang)} />}
             <Row k={item.parentId ? t("Roll came in") : t("Came in")} v={k.inward ? fmtDate(k.inward.inwardDate, lang) : fmtDate(item.createdAt, lang)} />
             <Row k={t("Merchant")} v={k.inward?.merchant.name ?? "—"} />
@@ -141,7 +142,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
 function Big({ label, value, sub, mono }: { label: string; value: string; sub?: string; mono?: boolean }) {
   return (
     <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-inset ring-slate-200/70">
-      <div className="text-[13px] font-medium text-slate-500">{label}</div>
+      <div className="text-[0.8125rem] font-medium text-slate-500">{label}</div>
       <div className={`mt-1 text-xl sm:text-2xl font-bold tracking-tight ${mono ? "font-mono" : ""}`}>{value}</div>
       {sub && <div className="mt-0.5 text-sm text-slate-500">{sub}</div>}
     </div>
@@ -149,7 +150,7 @@ function Big({ label, value, sub, mono }: { label: string; value: string; sub?: 
 }
 
 function Row({ k, v }: { k: string; v: string }) {
-  return <><dt className="text-[15px] text-slate-500">{k}</dt><dd className="text-[15px] font-medium">{v}</dd></>;
+  return <><dt className="text-[0.9375rem] text-slate-500">{k}</dt><dd className="text-[0.9375rem] font-medium">{v}</dd></>;
 }
 
 function Tree({ node, current, lang, destLabel }: { node: KundliNode; current: string; lang: Lang; destLabel: (k: string | null) => string | null }) {

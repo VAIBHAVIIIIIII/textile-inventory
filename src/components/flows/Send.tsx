@@ -120,8 +120,9 @@ export function Send({ initialCode, destinations, platforms, dispatchTypes }: { 
       {pieces.length > 0 && (
         <section className="card card-pad space-y-4">
           <h2>{t("whereGoing")}</h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {destinations.map((d) => {
+          <p className="text-sm text-slate-500">{t("To a customer? Use Dispatch: it keeps the customer, invoice and packing list.")} <a href="/dispatch" className="font-semibold text-brand underline">{t("Dispatch")}</a></p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {destinations.filter((d) => d.key !== "dispatch").map((d) => {
               const off = hasSuiting && !d.suiting;
               return (
                 <button key={d.key} disabled={off} onClick={() => { if (dest?.key !== d.key) setPlatform(""); setDest(d); }} className={`choice ${dest?.key === d.key ? "choice-on" : ""} ${off ? "opacity-30" : ""}`}>

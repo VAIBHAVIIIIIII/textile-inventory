@@ -9,7 +9,7 @@ import { EVENT_WORD } from "@/lib/eventWords";
 import { Notice } from "@/components/ui";
 import { HomeScan } from "@/components/HomeScan";
 import {
-  IconInward, IconRackIn, IconRackOut, IconScissors, IconTruck, IconReturn, IconMove, IconChevron, IconAlert, IconCheck, IconSearch,
+  IconInward, IconRackIn, IconRackOut, IconScissors, IconTruck, IconReturn, IconMove, IconChevron, IconAlert, IconCheck, IconSearch, IconRacks,
 } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
@@ -64,8 +64,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
 
   const Kpi = ({ label, value, sub, href, warn }: { label: string; value: React.ReactNode; sub?: React.ReactNode; href: string; warn?: boolean }) => (
     <Link href={href} className={`card group p-4 transition hover:border-slate-300 sm:p-5 ${warn ? "border-rose-200 bg-rose-50/60" : ""}`}>
-      <div className={`text-[13px] font-medium ${warn ? "text-rose-700" : "text-slate-500"}`}>{label}</div>
-      <div className={`mt-2 text-[28px] font-bold leading-none tracking-tight tabular-nums ${warn ? "text-rose-700" : ""}`}>{value}</div>
+      <div className={`text-[0.8125rem] font-medium ${warn ? "text-rose-700" : "text-slate-500"}`}>{label}</div>
+      <div className={`mt-2 text-[1.75rem] font-bold leading-none tracking-tight tabular-nums ${warn ? "text-rose-700" : ""}`}>{value}</div>
       {sub && <div className="mt-1.5 text-sm text-slate-500">{sub}</div>}
     </Link>
   );
@@ -99,6 +99,26 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
         <div className="section-title">{t("Floor jobs")}</div>
         <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
           {(Object.keys(FLOWS) as (keyof typeof FLOWS)[]).map((f) => <Tile key={f} f={f} />)}
+          <Link href="/dispatch" className="tile group">
+            <div className="flex items-start justify-between">
+              <span className="chip h-12 w-12 bg-emerald-700"><IconTruck className="h-6 w-6" /></span>
+              <IconChevron className="h-5 w-5 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
+            </div>
+            <span className="leading-tight">
+              <span className="block text-lg font-bold tracking-tight sm:text-xl">{t("Dispatch")}</span>
+              <span className="mt-1 block text-sm text-slate-500">{t("Customer, invoice, packing list")}</span>
+            </span>
+          </Link>
+          <Link href="/stock-now" className="tile group">
+            <div className="flex items-start justify-between">
+              <span className="chip h-12 w-12 bg-put"><IconRacks className="h-6 w-6" /></span>
+              <IconChevron className="h-5 w-5 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
+            </div>
+            <span className="leading-tight">
+              <span className="block text-lg font-bold tracking-tight sm:text-xl">{t("Current stock")}</span>
+              <span className="mt-1 block text-sm text-slate-500">{t("What's in stock now")}</span>
+            </span>
+          </Link>
           <Link href="/stock" className="tile group">
             <div className="flex items-start justify-between">
               <span className="chip h-12 w-12 bg-slate-700"><IconSearch className="h-6 w-6" /></span>
@@ -106,7 +126,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
             </div>
             <span className="leading-tight">
               <span className="block text-lg font-bold tracking-tight sm:text-xl">{t("find")}</span>
-              <span className="mt-1 block text-sm text-slate-500">{t("Search by code or material no.")}</span>
+              <span className="mt-1 block text-sm text-slate-500">{t("Unique no., roll no. or material no.")}</span>
             </span>
           </Link>
         </div>
@@ -128,7 +148,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
               <div key={e.id} className={`flex gap-3 px-5 py-4 ${i > 1 ? "md:border-t md:border-slate-100" : ""} ${i % 2 ? "md:border-l md:border-slate-100" : ""}`}>
                 <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${EVENT_WORD[e.type].dot}`} />
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-baseline gap-x-2 text-[15px]">
+                  <div className="flex flex-wrap items-baseline gap-x-2 text-[0.9375rem]">
                     <span className="font-semibold">{t(EVENT_WORD[e.type].text)}</span>
                     {e.item && <Link href={`/item/${e.item.code}`} className="code text-sm text-brand hover:underline">{e.item.code}</Link>}
                   </div>

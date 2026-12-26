@@ -5,7 +5,7 @@ import { istDay } from "./dates";
 import { getSettings } from "./settings";
 import type { LabelData } from "./labels";
 
-const KIND = { ROLL: "Roll", SUITING: "Suiting", TAGA: "Taga", THAAN: "Book fold", CUT: "Small piece" } as const;
+const KIND = { ROLL: "Roll", SUITING: "Suiting", TAGA: "Lump", THAAN: "Book fold", CUT: "Small length" } as const;
 
 /** What goes on each label. Never the mill's name or numbers. */
 export async function labelData(codesParam: string): Promise<LabelData[]> {
@@ -22,10 +22,10 @@ export async function labelData(codesParam: string): Promise<LabelData[]> {
       if (!i) continue;
       const date = istDay(i.inward?.inwardDate ?? i.createdAt).split("-").reverse().join("-");
       if (i.depth === 0) {
-        out.push({ type: "roll", code: i.code, kindLabel: KIND[i.kind], category: i.category, count: i.count, meters: i.usableCm, date, rack: i.rack?.code ?? null });
+        out.push({ type: "roll", code: i.code, rollNo: i.rollNo, kindLabel: KIND[i.kind], category: i.category, count: i.count, meters: i.usableCm, date, rack: i.rack?.code ?? null });
       } else {
         const dest = i.destination ? s.destinations.find((d) => d.key === i.destination)?.label ?? i.destination : null;
-        out.push({ type: "piece", code: i.code, kindLabel: KIND[i.kind], meters: i.usableCm, date, destination: dest });
+        out.push({ type: "piece", code: i.code, rollNo: i.rollNo, kindLabel: KIND[i.kind], meters: i.usableCm, date, destination: dest });
       }
     }
   }

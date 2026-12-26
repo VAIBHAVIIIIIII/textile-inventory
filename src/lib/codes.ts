@@ -52,6 +52,7 @@ export function childCode(parentCode: string, n: number): string {
 }
 
 export function rackCode(row: string, shelf: number): string {
+  if (!shelf) return `K-${row.toUpperCase()}`;
   return `K-${row.toUpperCase()}-${shelf}`;
 }
 
@@ -68,10 +69,12 @@ export type ParsedScan =
 export function parseScan(raw: string): ParsedScan {
   let s = raw.trim().toUpperCase().replace(/\s+/g, "");
   if (!s) return { type: "unknown", code: "" };
-  if (/^K[-_]?/.test(s) && /^K[-_]?[A-Z0-9]+[-_][0-9]+$/.test(s)) {
+  if (/^K[-_]?[A-Z0-9]+[-_][0-9]+$/.test(s)) {
     const m = s.match(/^K[-_]?([A-Z0-9]+)[-_]([0-9]+)$/)!;
     return { type: "rack", code: `K-${m[1]}-${parseInt(m[2], 10)}` };
   }
+  // A rack with no shelves, numbered like K-01 to K-39.
+  if (/^K[-_][0-9]{1,3}$/.test(s)) return { type: "rack", code: `K-${s.slice(2).padStart(2, "0")}` };
   const parts = s.split(/[-_]/);
   const top = parts[0].replace(/O/g, "0").replace(/[IL]/g, "1").replace(/U/g, "V");
   if (!/^[RS]/.test(top)) return { type: "unknown", code: s };

@@ -4,119 +4,121 @@ import { locale } from "@/lib/i18n";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { parseScan } from "@/lib/codes";
-import { putAwayAction } from "@/app/actions/scan";
+import { lookupAction, putAwayAction } from "@/app/actions/scan";
+import type { ScanResult } from "@/lib/services/tracking";
+import { mtr } from "@/lib/meters";
 import { ScanBox } from "../ScanBox";
 import { Banner, type BannerState } from "../Banner";
+import { FormPick, type FormKind } from "../FormPick";
 import { beep } from "../feedback";
 import { useT } from "../lang";
 import { IconMove, IconRackIn } from "../icons";
 
 type Row = { code: string; rack: string; moved: string | null; at: string };
+type Piece = Extract<ScanResult, { type: "item" }>;
 
 /**
- * Put-away: scan the rack, then one or more rolls. Each roll goes into that rack until a
- * different rack is scanned. A roll that is already in another rack is moved (and logged).
+ * In: scan the roll first, then the location (the client, Dec 26). Before it goes in, say how it
+ * is stored: roll, lump or book fold. A roll already in another location is moved (and logged).
  */
 export function PutAway({ initialRack, initialCode, move }: { initialRack: string; initialCode: string; move: boolean }) {
   const { lang, t } = useT();
-  const [rack, setRack] = useState<string | null>(null);
-  const [pending, setPending] = useState<string | null>(null);
+  const [piece, setPiece] = useState<Piece | null>(null);
+  const [form, setForm] = useState<FormKind | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [banner, setBanner] = useState<BannerState>(null);
   const [busy, setBusy] = useState(false);
   const started = useRef(false);
 
-  const place = useCallback(async (rackCode: string, item: string) => {
+  const pick = useCallback(async (raw: string) => {
     setBusy(true);
-    const r = await putAwayAction(rackCode, item);
+    const r = await lookupAction(raw);
+    setBusy(false);
+    if (r.type !== "item") {
+      setBanner({ kind: "error", text: r.type === "error" ? r.message : t("Scan the roll first, then the location") });
+      beep("error");
+      return;
+    }
+    setPiece(r);
+    setForm(r.kind === "ROLL" || r.kind === "TAGA" || r.kind === "THAAN" ? r.kind : null);
+    setBanner(null);
+    beep("ok");
+  }, [t]);
+
+  const place = useCallback(async (rackCode: string) => {
+    if (!piece) return;
+    setBusy(true);
+    const r = await putAwayAction(rackCode, piece.code, piece.kind === "SUITING" || piece.kind === "CUT" ? null : form);
     setBusy(false);
     if (!r.ok) {
       setBanner({ kind: "error", text: r.error });
       beep("error");
       return;
     }
-    setBanner({ kind: "ok", text: r.message });
+    setBanner({ kind: "ok", text: r.message, sub: t("Scan the next roll") });
     beep("ok");
+    setPiece(null);
     if (r.already) return;
     setRows((x) => [{ code: r.code, rack: r.rack, moved: r.moved, at: new Date().toLocaleTimeString(locale(lang), { hour: "numeric", minute: "2-digit" }) }, ...x]);
-  }, []);
+  }, [piece, form, lang, t]);
 
   const onScan = useCallback(
     async (raw: string) => {
       const p = parseScan(raw);
       if (p.type === "rack") {
-        setRack(p.code);
-        if (pending) {
-          setPending(null);
-          await place(p.code, pending);
-        } else {
-          setBanner({ kind: "ok", text: t("Rack {rack} ready", { rack: p.code }), sub: t("stepRolls") });
-          beep("ok");
+        if (!piece) {
+          setBanner({ kind: "warn", text: t("Scan the roll first, then the location") });
+          beep("warn");
+          return;
         }
+        await place(p.code);
         return;
       }
-      if (p.type === "typo") {
+      if (p.type === "typo" && !/^\d/.test(raw.trim())) {
         setBanner({ kind: "error", text: t(p.message) });
         beep("error");
         return;
       }
-      if (p.type !== "item") {
-        setBanner({ kind: "error", text: t("{code} is not one of our codes", { code: raw }) });
-        beep("error");
-        return;
-      }
-      if (!rack) {
-        setPending(p.code);
-        setBanner({ kind: "warn", text: t("Scan the rack first"), sub: t("{code} is waiting. Scan the rack label where it goes", { code: p.code }) });
-        beep("warn");
-        return;
-      }
-      await place(rack, p.code);
+      await pick(raw);
     },
-    [rack, pending, place, t],
+    [piece, place, pick, t],
   );
 
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     (async () => {
-      if (initialRack) await onScan(initialRack);
-      if (initialCode) {
-        if (initialRack) await place(parseScan(initialRack).code, initialCode);
-        else {
-          setPending(parseScan(initialCode).code);
-          setBanner({ kind: "warn", text: move ? t("Scan the new rack for {code}", { code: parseScan(initialCode).code }) : t("Scan the rack for {code}", { code: parseScan(initialCode).code }) });
-        }
-      }
+      if (initialCode) await pick(initialCode);
+      if (initialRack && !initialCode) setBanner({ kind: "warn", text: t("Scan the roll first, then the location") });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const here = rows.filter((r) => r.rack === rack);
   const tone = move ? "bg-mov" : "bg-put";
+  const askForm = piece && piece.kind !== "SUITING" && piece.kind !== "CUT";
 
   return (
-    <div className="space-y-4">
-      <FlowHead icon={move ? <IconMove /> : <IconRackIn />} title={t(move ? "move" : "putAway")} sub={t(move ? "moveSub" : "putAwaySub")} tone={tone} />
+    <div className="space-y-3">
+      <FlowHead icon={move ? <IconMove /> : <IconRackIn />} title={t(move ? "move" : "putAway")} sub={t("Roll first, then the location")} tone={tone} />
 
-      <div className="grid grid-cols-2 gap-3">
-        <Step n={1} done={!!rack} active={!rack} title={t("stepRack")} value={rack} />
-        <Step n={2} done={here.length > 0} active={!!rack} title={move ? t("stepPiece") : t("stepRolls")} value={rack ? t("{n} placed", { n: here.length }) : pending ?? null} />
+      <div className="grid grid-cols-2 gap-2">
+        <Step n={1} done={!!piece} active={!piece} title={t("Scan the roll")} value={piece?.code ?? null} />
+        <Step n={2} done={false} active={!!piece} title={t("Then the location")} value={piece ? (piece.rack ? t("now in {rack}", { rack: piece.rack }) : null) : null} />
       </div>
 
-      <ScanBox prompt={rack ? t("stepRolls") : t("stepRack")} sub={rack ? t("Rack {rack} · scan another rack to switch", { rack }) : pending ? t("{code} is waiting", { code: pending }) : undefined} onScan={onScan} busy={busy} tone={tone} pickLocation={!rack} />
-      <Banner state={banner} />
+      <ScanBox prompt={piece ? t("Scan or choose the location") : t("Scan the roll")} sub={piece ? t("{code} · {m}", { code: piece.rollNo ? `${piece.code} · ${t("roll no.")} ${piece.rollNo}` : piece.code, m: mtr(piece.leftCm) }) : t("Code or our roll no.")} onScan={onScan} busy={busy} tone={tone} pickLocation={!!piece} />
 
-      {rack && here.length > 0 && (
-        <div className="rounded-2xl bg-emerald-50 p-4 text-xl sm:text-2xl font-bold text-emerald-900 ring-2 ring-emerald-300">
-          ✓ {t(here.length === 1 ? "{n} piece placed in {rack}" : "{n} pieces placed in {rack}", { n: here.length, rack })}
+      {askForm && (
+        <div className="card card-pad animate-in">
+          <FormPick value={form} onChange={setForm} label={t("How is it stored?")} />
         </div>
       )}
+      <Banner state={banner} />
 
       {rows.length > 0 && (
         <div className="card overflow-x-auto">
           <table className="tbl">
-            <thead><tr><th>#</th><th>{t("code")}</th><th>{t("rack")}</th><th>{t("What happened")}</th><th>{t("Time")}</th></tr></thead>
+            <thead><tr><th>#</th><th>{t("code")}</th><th>{t("Location")}</th><th>{t("What happened")}</th><th>{t("Time")}</th></tr></thead>
             <tbody>
               {rows.map((r, i) => (
                 <tr key={`${r.code}-${i}`}>
@@ -131,9 +133,9 @@ export function PutAway({ initialRack, initialCode, move }: { initialRack: strin
           </table>
         </div>
       )}
-      <div className="flex gap-3">
-        <button className="btn" onClick={() => { setRack(null); setPending(null); setBanner(null); }}>{t("startAgain")}</button>
-        <Link href="/" className="btn">{t("done")}</Link>
+      <div className="flex gap-2">
+        <button className="btn btn-sm" onClick={() => { setPiece(null); setBanner(null); }}>{t("startAgain")}</button>
+        <Link href="/" className="btn btn-sm">{t("done")}</Link>
       </div>
     </div>
   );
@@ -141,12 +143,12 @@ export function PutAway({ initialRack, initialCode, move }: { initialRack: strin
 
 export function Step({ n, title, value, done, active }: { n: number; title: string; value: string | null; done: boolean; active: boolean }) {
   return (
-    <div className={`rounded-2xl border bg-white p-4 shadow-sm transition ${done ? "border-emerald-300 bg-emerald-50/60" : active ? "border-slate-300 ring-4 ring-slate-900/5" : "border-slate-200 opacity-60"}`}>
-      <div className="flex items-center gap-2.5">
-        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${done ? "bg-emerald-600 text-white" : active ? "bg-ink text-white" : "bg-slate-200 text-slate-600"}`}>{done ? "✓" : n}</span>
-        <span className="text-[15px] font-semibold leading-tight">{title}</span>
+    <div className={`rounded-xl border bg-white p-2.5 shadow-sm transition-all duration-200 ${done ? "border-emerald-300 bg-emerald-50/60" : active ? "border-slate-300 ring-4 ring-slate-900/5" : "border-slate-200 opacity-60"}`}>
+      <div className="flex items-center gap-2">
+        <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold transition ${done ? "bg-emerald-600 text-white" : active ? "bg-ink text-white" : "bg-slate-200 text-slate-600"}`}>{done ? "✓" : n}</span>
+        <span className="text-sm font-semibold leading-tight">{title}</span>
       </div>
-      <div className="mt-2 min-h-8 font-mono text-xl font-semibold">{value ?? <span className="text-slate-300">—</span>}</div>
+      <div className="mt-1 min-h-6 truncate font-mono text-base font-semibold">{value ?? <span className="text-slate-300">—</span>}</div>
     </div>
   );
 }

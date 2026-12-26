@@ -24,13 +24,13 @@ const dict = {
   inward: { en: "New rolls", hi: "नए रोल", mr: "नवीन रोल" },
   inwardSub: { en: "Roll came in", hi: "माल आया", mr: "माल आला" },
   putAway: { en: "Put in rack", hi: "रैक में रखें", mr: "रॅकमध्ये ठेवा" },
-  putAwaySub: { en: "Rack, then roll", hi: "पहले रैक, फिर रोल", mr: "आधी रॅक, मग रोल" },
+  putAwaySub: { en: "Roll, then location", hi: "पहले रैक, फिर रोल", mr: "आधी रॅक, मग रोल" },
   takeOut: { en: "Take out", hi: "बाहर निकालें", mr: "बाहेर काढा" },
   takeOutSub: { en: "Roll, then rack", hi: "पहले रोल, फिर रैक", mr: "आधी रोल, मग रॅक" },
   cut: { en: "Cut", hi: "कटिंग", mr: "कटिंग" },
   cutSub: { en: "Make a piece", hi: "पीस बनाएँ", mr: "पीस बनवा" },
   send: { en: "Send", hi: "भेजें", mr: "पाठवा" },
-  sendSub: { en: "Dispatch, online, sample", hi: "डिस्पैच, ऑनलाइन, सैंपल", mr: "डिस्पॅच, ऑनलाइन, सॅम्पल" },
+  sendSub: { en: "Retail, online, godown, sample", hi: "डिस्पैच, ऑनलाइन, सैंपल", mr: "डिस्पॅच, ऑनलाइन, सॅम्पल" },
   returnPiece: { en: "Return", hi: "वापसी", mr: "परत आले" },
   returnSub: { en: "Piece came back", hi: "माल वापस आया", mr: "माल परत आला" },
   move: { en: "Move", hi: "जगह बदलें", mr: "जागा बदला" },
@@ -97,9 +97,9 @@ const dict = {
   // kinds
   k_ROLL: { en: "Roll", hi: "रोल", mr: "रोल" },
   k_SUITING: { en: "Suiting", hi: "सूटिंग", mr: "सूटिंग" },
-  k_TAGA: { en: "Taga", hi: "तागा", mr: "तागा" },
+  k_TAGA: { en: "Lump", hi: "तागा", mr: "तागा" },
   k_THAAN: { en: "Book fold", hi: "थान", mr: "थान" },
-  k_CUT: { en: "Small piece", hi: "कट पीस", mr: "कट पीस" },
+  k_CUT: { en: "Small length", hi: "कट पीस", mr: "कट पीस" },
   // destinations
   d_dispatch: { en: "Dispatch", hi: "डिस्पैच", mr: "डिस्पॅच" },
   d_retail: { en: "Retail", hi: "रिटेल", mr: "रिटेल" },
@@ -140,7 +140,8 @@ const CLIENT_WORDS: [RegExp, string][] = [
   [/\bAdd a spot\b/g, "Add an open location"], [/\bthe spot's name\b/g, "the location's name"], [/^Spot$/, "Open location"],
   [/\bRACKS\b/g, "LOCATIONS"], [/\bRACK\b/g, "LOCATION"], [/\bRacks\b/g, "Locations"], [/\bracks\b/g, "locations"],
   [/\bRack\b/g, "Location"], [/\brack\b/g, "location"],
-  [/\bThaan\b/g, "Book fold"], [/\bthaan\b/g, "book fold"], [/\bCut piece\b/g, "Small piece"], [/\bcut piece\b/g, "small piece"],
+  [/\bThaan\b/g, "Book fold"], [/\bthaan\b/g, "book fold"], [/\bCut piece\b/g, "Small length"], [/\bcut piece\b/g, "small length"],
+  [/\bSmall piece\b/g, "Small length"], [/\bTaga\b/g, "Lump"], [/\btaga\b/g, "lump"],
 ];
 // {placeholders} are left alone, so "{rack}" still takes the location's code.
 export const clientWords = (s: string) =>

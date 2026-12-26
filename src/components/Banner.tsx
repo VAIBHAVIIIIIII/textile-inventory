@@ -14,9 +14,9 @@ export function Banner({ state, onClose }: { state: BannerState; onClose?: () =>
     error: { box: "bg-rose-600 text-white", Icon: IconX, word: t("PROBLEM") },
   }[state.kind];
   return (
-    <div role="status" aria-live="assertive" className={`flex items-start gap-4 rounded-2xl p-4 shadow-md sm:p-5 ${s.box}`}>
-      <span className="mt-0.5 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/25">
-        <s.Icon className="h-8 w-8" />
+    <div role="status" aria-live="assertive" key={state.text} className={`animate-in flex items-start gap-3 rounded-2xl p-3 shadow-md sm:p-4 ${s.box}`}>
+      <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/25">
+        <s.Icon className="h-6 w-6" />
       </span>
       <div className="min-w-0 flex-1">
         <div className="text-xs font-bold tracking-widest opacity-80">{s.word}</div>

@@ -12,21 +12,21 @@ export class TrackError extends Error {
   }
 }
 
-const fail = (k: string, p?: Params): never => {
+export const fail = (k: string, p?: Params): never => {
   throw new TrackError({ k, p });
 };
 
 /** A result line: kept as a message to show in the reader's language, plus English for logs and tests. */
-const say = (k: string, p?: Params) => ({ msg: { k, p } as Msg, message: translate("en", k, p) });
+export const say = (k: string, p?: Params) => ({ msg: { k, p } as Msg, message: translate("en", k, p) });
 
 type Db = Tx | typeof prisma;
 
-async function tx<T>(fn: (t: Tx) => Promise<T>): Promise<T> {
+export async function tx<T>(fn: (t: Tx) => Promise<T>): Promise<T> {
   return prisma.$transaction(fn, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 20000 });
 }
 
 /** Retry once when two people scan the same piece at the same moment. */
-async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
+export async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
   for (let i = 0; ; i++) {
     try {
       return await fn();
@@ -39,8 +39,19 @@ async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
 
 const itemWithRack = { rack: true } satisfies Prisma.ItemInclude;
 
-async function findItem(db: Db, raw: string) {
+/** Our own roll no. (typed by the owner, or the next number), so "1042" or "1042-01" finds the piece too. */
+async function byRollNo(db: Db, raw: string) {
+  const v = raw.trim().toUpperCase();
+  if (!v || /^[RSK]/.test(v)) return null;
+  return db.item.findUnique({ where: { rollNo: v }, include: itemWithRack });
+}
+
+export async function findItem(db: Db, raw: string) {
   const p = parseScan(raw);
+  if (p.type !== "item") {
+    const byNo = await byRollNo(db, raw);
+    if (byNo) return byNo;
+  }
   if (p.type === "typo") fail(p.message);
   if (p.type !== "item") fail("{code} is not a roll or piece code", { code: raw.trim() || "?" });
   const code = (p as { code: string }).code;
@@ -49,7 +60,7 @@ async function findItem(db: Db, raw: string) {
   return item!;
 }
 
-async function findRack(db: Db, raw: string) {
+export async function findRack(db: Db, raw: string) {
   const p = parseScan(raw);
   if (p.type !== "rack") fail("{code} is not a rack code. Rack codes start with K-", { code: raw.trim() || "?" });
   const rack = await db.rack.findUnique({ where: { code: p.code } });
@@ -63,11 +74,15 @@ async function findRack(db: Db, raw: string) {
 
 export type ScanResult =
   | { type: "rack"; code: string; id: number; godown: string; name: string | null; itemCount: number }
-  | { type: "item"; code: string; kind: ItemKind; status: ItemStatus; rack: string | null; leftCm: number; usableCm: number; category: string; destination: string | null; destLabel: string }
+  | { type: "item"; code: string; rollNo: string | null; kind: ItemKind; status: ItemStatus; rack: string | null; leftCm: number; usableCm: number; category: string; destination: string | null; destLabel: string; delivery: string | null }
   | { type: "error"; message: string; msg: Msg };
 
 export async function lookup(raw: string): Promise<ScanResult> {
   const p = parseScan(raw);
+  if (p.type !== "item" && p.type !== "rack") {
+    const byNo = await byRollNo(prisma, raw);
+    if (byNo) return itemResult(byNo);
+  }
   if (p.type === "typo") return { type: "error", ...say(p.message) };
   if (p.type === "unknown") return { type: "error", ...say("{code} is not one of our codes", { code: p.code || "?" }) };
   if (p.type === "rack") {
@@ -77,10 +92,15 @@ export async function lookup(raw: string): Promise<ScanResult> {
   }
   const item = await prisma.item.findUnique({ where: { code: p.code }, include: itemWithRack });
   if (!item) return { type: "error", ...say("No roll or piece with code {code}", { code: p.code }) };
+  return itemResult(item);
+}
+
+async function itemResult(item: Prisma.ItemGetPayload<{ include: typeof itemWithRack }>): Promise<ScanResult> {
   return {
-    type: "item", code: item.code, kind: item.kind, status: item.status, rack: item.rack?.code ?? null,
+    type: "item", code: item.code, rollNo: item.rollNo, kind: item.kind, status: item.status, rack: item.rack?.code ?? null,
     leftCm: item.leftCm, usableCm: item.usableCm, category: item.category, destination: item.destination,
     destLabel: destLabel(await getSettings(), item.destination),
+    delivery: item.deliveryId ? (await prisma.delivery.findUnique({ where: { id: item.deliveryId }, select: { deliveryNo: true } }))?.deliveryNo ?? null : null,
   };
 }
 
@@ -97,7 +117,8 @@ export type InwardRow = {
   finish?: string | null;
   remark?: string | null;
   millCm: number;
-  sample?: boolean; // the 0.4 m sample was cut off this roll (by choice, roll by roll)
+  ourRollNo?: string | null; // our own roll no.; empty = the next free number
+  cloth?: "ROLL" | "SUITING"; // shirting (R codes) or suiting (S codes), roll by roll
 };
 
 export type InwardInput = {
@@ -105,7 +126,7 @@ export type InwardInput = {
   merchantName?: string | null;
   invoiceNo: string;
   inwardDate: Date;
-  kind: "ROLL" | "SUITING";
+  kind: "ROLL" | "SUITING"; // used for rows that don't say
   note?: string | null;
   rows: InwardRow[];
 };
@@ -133,10 +154,14 @@ export async function createInward(input: InwardInput, userId: number, settings?
     if (!(r.millCm > 0)) fail("Row {n}: enter the meters", { n: i + 1 });
     if (r.count !== null && r.count !== undefined && (!Number.isInteger(r.count) || r.count < 0)) fail("Row {n}: count must be a whole number", { n: i + 1 });
   });
-  const trimOf = (r: InwardRow) => (r.sample ? s.trimCm : 0);
+  // A sample or trim is cut like any other piece, on the Cut screen (the client, Dec 26).
+  const typedNos = new Set<string>();
   input.rows.forEach((r, i) => {
-    const trim = trimOf(r);
-    if (r.millCm - trim <= 0) fail("Row {n}: {m} is not more than the {trim} trim", { n: i + 1, m: mtr(r.millCm), trim: mtr(trim) });
+    const no = r.ourRollNo?.trim().toUpperCase();
+    if (!no) return;
+    if (/^[RSK]/.test(no)) fail("Row {n}: our roll no. can't start with R, S or K, those are codes", { n: i + 1 });
+    if (typedNos.has(no)) fail("Row {n}: roll no. {no} is listed twice", { n: i + 1, no });
+    typedNos.add(no);
   });
 
   // The same mill roll entered twice is almost always a mistake.
@@ -152,10 +177,11 @@ export async function createInward(input: InwardInput, userId: number, settings?
     tx(async (t) => {
       let merchantId = input.merchantId ?? null;
       if (!merchantId) {
-        const name = input.merchantName?.trim();
-        if (!name) fail("Choose the merchant");
-        const m = await t.merchant.upsert({ where: { name: name! }, create: { name: name! }, update: {} });
-        merchantId = m.id;
+        const name = input.merchantName?.trim().replace(/\s+/g, " ");
+        if (!name) fail("Type the merchant's name");
+        // Typed by hand: "sharma textiles" finds "Sharma Textiles" instead of adding it twice.
+        const found = await t.merchant.findFirst({ where: { name: { equals: name!, mode: "insensitive" } } });
+        merchantId = (found ?? (await t.merchant.create({ data: { name: name! } }))).id;
       }
       const dupInvoice = await t.inward.findUnique({ where: { merchantId_invoiceNo: { merchantId, invoiceNo: input.invoiceNo.trim() } } });
       if (dupInvoice) fail("Invoice {inv} from this merchant is already entered", { inv: input.invoiceNo.trim() });
@@ -176,15 +202,27 @@ export async function createInward(input: InwardInput, userId: number, settings?
       const inward = await t.inward.create({
         data: { merchantId, invoiceNo: input.invoiceNo.trim(), inwardDate: input.inwardDate, note: input.note || null, createdById: userId },
       });
+      if (typedNos.size) {
+        const used = await t.item.findMany({ where: { rollNo: { in: [...typedNos] } }, select: { rollNo: true, code: true } });
+        if (used.length) fail("Roll no. {no} is already used by {code}", { no: used[0].rollNo!, code: used[0].code });
+      }
+      // Empty roll nos. follow on from the highest number, typed ones in this delivery included.
+      let next = Math.max(await nextRollNo(t), ...[...typedNos].filter((x) => /^\d{1,9}$/.test(x)).map((x) => Number(x) + 1));
       const taken = new Set<string>();
       const codes: string[] = [];
       for (const r of input.rows) {
-        const code = await uniqueTopCode(t, input.kind === "ROLL" ? "R" : "S", taken);
-        const trim = trimOf(r);
+        const kind = r.cloth ?? input.kind;
+        const code = await uniqueTopCode(t, kind === "SUITING" ? "S" : "R", taken);
+        let rollNo = r.ourRollNo?.trim().toUpperCase() || null;
+        if (!rollNo) {
+          while (typedNos.has(String(next))) next++;
+          rollNo = String(next++);
+        }
+        const trim = 0;
         const usable = r.millCm - trim;
         const item = await t.item.create({
           data: {
-            code, kind: input.kind, inwardId: inward.id, category: r.category, count: r.count ?? null,
+            code, rollNo, kind, inwardId: inward.id, category: r.category, count: r.count ?? null,
             construction: r.construction?.trim() || null, finish: r.finish?.trim() || null, remark: r.remark?.trim() || null,
             millCm: r.millCm, trimCm: trim, usableCm: usable, leftCm: usable, status: "RECEIVED", createdById: userId,
             millRef: {
@@ -196,7 +234,7 @@ export async function createInward(input: InwardInput, userId: number, settings?
           },
         });
         await t.event.create({
-          data: { type: "INWARD", itemId: item.id, cm: usable, userId, note: trim ? `${mtr(r.millCm)} from mill, ${mtr(trim)} sample cut` : null },
+          data: { type: "INWARD", itemId: item.id, cm: usable, userId, note: `Roll no. ${rollNo}` },
         });
         codes.push(code);
       }
@@ -205,12 +243,27 @@ export async function createInward(input: InwardInput, userId: number, settings?
   );
 }
 
+/** The next free whole-number roll no.: one more than the highest number used so far. */
+export async function nextRollNo(db: Db = prisma): Promise<number> {
+  const rows = await db.$queryRaw<{ max: number | null }[]>`SELECT MAX(CAST("rollNo" AS INTEGER)) AS max FROM "Item" WHERE "rollNo" ~ '^[0-9]{1,9}$'`;
+  return (rows[0]?.max ?? 0) + 1;
+}
+
+/** Roll, lump or book fold: asked at every cut and every storing. Suiting stays suiting. */
+export const FORMS = ["ROLL", "TAGA", "THAAN"] as const;
+export type Form = (typeof FORMS)[number];
+async function setForm(t: Tx, item: { id: number; kind: ItemKind }, form: Form | null | undefined, userId: number) {
+  if (!form || form === item.kind || item.kind === "SUITING" || !FORMS.includes(form)) return;
+  await t.item.update({ where: { id: item.id }, data: { kind: form } });
+  await t.event.create({ data: { type: "FORM_CHANGED", itemId: item.id, userId, note: `${translate("en", `k_${item.kind}`)} → ${translate("en", `k_${form}`)}` } });
+}
+
 // ---------------------------------------------------------------- put-away and moves
 
 export type PutAwayResult = { ok: true; code: string; rack: string; moved: string | null; already: boolean; message: string; msg: Msg };
 
 /** Put-away: rack first, then the roll. A roll already in another rack is moved. */
-export async function putAway(rackRaw: string, itemRaw: string, userId: number): Promise<PutAwayResult> {
+export async function putAway(rackRaw: string, itemRaw: string, userId: number, form?: Form | null): Promise<PutAwayResult> {
   return withRetry(() =>
     tx(async (t) => {
       const s = await getSettings();
@@ -223,6 +276,7 @@ export async function putAway(rackRaw: string, itemRaw: string, userId: number):
         fail("{code} was sent out ({dest}). Scan it on Return first", { code: item.code, dest: destLabel(s, item.destination) });
       }
       if (item.rackId === rack.id) {
+        await setForm(t, item, form, userId);
         return { ok: true as const, code: item.code, rack: rack.code, moved: null, already: true, ...say("{code} is already in {rack}", { code: item.code, rack: rack.code }) };
       }
       const from = item.rack?.code ?? null;
@@ -242,6 +296,7 @@ export async function putAway(rackRaw: string, itemRaw: string, userId: number):
           note: fromStore ? `Back from ${destLabel(s, item.destination ?? "vadgaon")}` : item.status === "RETURNED" ? "Back after return" : null,
         },
       });
+      await setForm(t, item, form, userId);
       return {
         ok: true as const, code: item.code, rack: rack.code, moved: wasInRack ? from : null,
         already: false,
@@ -306,7 +361,7 @@ export async function takeOut(
 
 // ---------------------------------------------------------------- cutting
 
-export type CutInput = { parentCode: string; kind: "TAGA" | "THAAN" | "CUT"; cm: number; destination?: string | null };
+export type CutInput = { parentCode: string; kind: "ROLL" | "TAGA" | "THAAN" | "CUT"; cm: number; destination?: string | null; leftForm?: Form | null };
 
 /** A new child piece: takes the parent's code plus a two-digit number, and the meters off the parent. */
 export async function cut(input: CutInput, userId: number) {
@@ -321,6 +376,7 @@ export async function cut(input: CutInput, userId: number) {
       if (parent.nextChildNo > MAX_CHILDREN) fail("{code} already has {n} pieces", { code: parent.code, n: MAX_CHILDREN });
       if (input.cm > parent.leftCm) fail("Only {left} is left on {code}. You entered {m}", { left: mtr(parent.leftCm), code: parent.code, m: mtr(input.cm) });
 
+      if (!["ROLL", "TAGA", "THAAN", "CUT"].includes(input.kind)) fail("Choose what you are cutting");
       const code = childCode(parent.code, parent.nextChildNo);
       const left = parent.leftCm - input.cm;
       const finished = left === 0;
@@ -333,7 +389,9 @@ export async function cut(input: CutInput, userId: number) {
       });
       const child = await t.item.create({
         data: {
-          code, kind: input.kind, parentId: parent.id, depth: parent.depth + 1, category: parent.category, count: parent.count,
+          code, kind: parent.kind === "SUITING" && input.kind !== "CUT" ? "SUITING" : input.kind,
+          rollNo: parent.rollNo ? `${parent.rollNo}${code.slice(parent.code.length)}` : null,
+          parentId: parent.id, depth: parent.depth + 1, category: parent.category, count: parent.count,
           construction: parent.construction, finish: parent.finish, remark: parent.remark,
           usableCm: input.cm, leftCm: input.cm,
           // A piece cut at a warehouse stays there until it is sent on or brought back.
@@ -350,7 +408,8 @@ export async function cut(input: CutInput, userId: number) {
       await t.event.create({
         data: { type: "CHILD_MADE", itemId: child.id, cm: input.cm, destination: input.destination || null, userId, note: `Cut from ${parent.code}` },
       });
-      return { code, parent: parent.code, leftCm: left, finished, parentInRack: !finished && parent.status === "IN_RACK" ? parent.rack?.code ?? null : null };
+      if (!finished) await setForm(t, parent, input.leftForm, userId);
+      return { code, rollNo: child.rollNo, parent: parent.code, leftCm: left, finished, parentInRack: !finished && parent.status === "IN_RACK" ? parent.rack?.code ?? null : null };
     }),
   );
 }
@@ -408,7 +467,11 @@ export async function send(input: SendInput, userId: number) {
 
 // ---------------------------------------------------------------- returns
 
-export type ReturnInput = { code: string; reason: string; condition: "good" | "damaged" | "short"; returnedCm?: number | null; note?: string | null };
+export type ReturnInput = {
+  code: string; reason: string; condition: "good" | "damaged" | "short"; returnedCm?: number | null; note?: string | null;
+  /** Where it goes now: a location code (open area by default), or "discard". */
+  placeTo?: string | null;
+};
 
 export async function returnPiece(input: ReturnInput, userId: number) {
   if (!input.reason) fail("Choose why it came back");
@@ -442,7 +505,20 @@ export async function returnPiece(input: ReturnInput, userId: number) {
         },
       });
       if (damaged) await t.event.create({ data: { type: "MARKED_DAMAGED", itemId: item.id, userId, warning: true, note: "Came back damaged. Can be racked, cut or sold again" } });
-      return { code: item.code, condition: input.condition, leftCm: left, lossCm: loss };
+      // The person returning it chooses where it goes: a location (the open area by default) or Discard.
+      let placed: string | null = null;
+      const to = input.placeTo?.trim();
+      if (to === "discard") {
+        await t.item.update({ where: { id: item.id }, data: { status: "SENT", destination: "discard", destRef: input.reason, sentAt: new Date(), rackId: null } });
+        await t.event.create({ data: { type: "SENT", itemId: item.id, destination: "discard", reference: input.reason, userId, note: "Discarded after return" } });
+        placed = "discard";
+      } else if (to) {
+        const rack = await findRack(t, to);
+        await t.item.update({ where: { id: item.id }, data: { status: damaged ? "DAMAGED" : "IN_RACK", rackId: rack.id } });
+        await t.event.create({ data: { type: "PUT_AWAY", itemId: item.id, toRackId: rack.id, userId, note: "Back after return" } });
+        placed = rack.code;
+      }
+      return { code: item.code, condition: input.condition, leftCm: left, lossCm: loss, placed };
     }),
   );
 }
@@ -460,19 +536,23 @@ export async function markDamaged(code: string, note: string, userId: number) {
   });
 }
 
-/** Owner only: set the meters left after a re-measure. The old value stays in the event log. */
+/**
+ * Owner or supervisor: set the meters left after a re-measure, even after pieces were cut.
+ * The difference (more or short) is kept on the event, for the merchant report.
+ */
 export async function correctMeters(code: string, newLeftCm: number, note: string, userId: number) {
   if (newLeftCm < 0) fail("Meters can't be below zero");
   if (!note.trim()) fail("Write why the meters changed");
   return tx(async (t) => {
     const item = await findItem(t, code);
     const diff = item.leftCm - newLeftCm;
+    if (diff === 0) fail("{code} already has {m}", { code: item.code, m: mtr(newLeftCm) });
     await t.item.update({
       where: { id: item.id },
       data: { leftCm: newLeftCm, lossCm: { increment: diff }, ...(newLeftCm === 0 && item.status !== "SENT" ? { status: "FINISHED", rackId: null } : {}) },
     });
     await t.event.create({
-      data: { type: "CORRECTION", itemId: item.id, cm: newLeftCm, userId, warning: true, note: `${mtr(item.leftCm)} → ${mtr(newLeftCm)}. ${note.trim()}` },
+      data: { type: "CORRECTION", itemId: item.id, cm: newLeftCm, deltaCm: -diff, userId, warning: true, note: `${mtr(item.leftCm)} → ${mtr(newLeftCm)}. ${note.trim()}` },
     });
     return { code: item.code };
   });

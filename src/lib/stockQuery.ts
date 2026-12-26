@@ -10,23 +10,26 @@ const KINDS = ["ROLL", "SUITING", "TAGA", "THAAN", "CUT"];
 const STATUSES = ["RECEIVED", "IN_RACK", "OUT_OF_RACK", "AT_VADGAON", "SENT", "RETURNED", "DAMAGED", "FINISHED"];
 
 /** The client's status list (Dec 26), in his order, then a few more. Warehouses come from Settings. */
+/** Her list (Dec 26): open area, racks, dispatch, retail, godown 2, online, discard, and all. */
 export function statusOptions(s: Settings): [string, string][] {
-  const sent = (k: string, fallback: string) => [`sent:${k}`, s.destinations.find((d) => d.key === k)?.label ?? fallback] as [string, string];
+  const label = (k: string, fallback: string) => s.destinations.find((d) => d.key === k)?.label ?? fallback;
   return [
-    ["", "All locations"],
-    ["warehouse", "In warehouse"],
-    ["open", "Open location"],
-    sent("online", "Online"),
-    ["sent:retail", "Retail sale"],
+    ["", "All stock"],
+    ["open", "Open area"],
+    ["racks", "Racks"],
+    ["delivery", "Ready for dispatch"],
+    ["sent:dispatch", label("dispatch", "Dispatch")],
+    ["sent:retail", label("retail", "Retail")],
     ...s.destinations.filter((d) => d.store).map((d) => [`store:${d.key}`, d.label] as [string, string]),
-    sent("dispatch", "Dispatch"),
-    ["RETURNED", "Rebook (came back)"],
-    ["FINISHED", "Finished"],
-    sent("sample", "Sample"),
-    sent("other", "Other"),
-    ["DAMAGED", "Damaged"],
+    ["sent:online", label("online", "Online")],
+    ["sent:discard", label("discard", "Discard")],
+    ["sent:sample", label("sample", "Sample")],
+    ["sent:other", label("other", "Other")],
     ["RECEIVED", "No location yet"],
-    ["all", "Everything"],
+    ["OUT_OF_RACK", "Taken out"],
+    ["DAMAGED", "Damaged"],
+    ["FINISHED", "Finished (used up)"],
+    ["all", "Everything, sold and used up too"],
   ];
 }
 
@@ -38,6 +41,7 @@ export function statusOptions(s: Settings): [string, string][] {
 export function stockWhere(f: StockFilter, withMill = false): Prisma.ItemWhereInput {
   const q = f.q?.trim();
   if (q === "*") return { status: { in: IN_GODOWN } };
+  const upper = q?.toUpperCase() ?? "";
   const and: Prisma.ItemWhereInput[] = [];
   if (q) {
     const p = parseScan(q);
@@ -45,6 +49,9 @@ export function stockWhere(f: StockFilter, withMill = false): Prisma.ItemWhereIn
     and.push({
       OR: [
         { code: { startsWith: code } },
+        // Our roll no. (everyone), and the pieces cut from it (1042-01).
+        { rollNo: upper },
+        { rollNo: { startsWith: `${upper}-` } },
         ...(withMill
           ? [
               { parent: { millRef: { materialNo: { equals: q, mode: "insensitive" as const } } } },
@@ -64,6 +71,10 @@ export function stockWhere(f: StockFilter, withMill = false): Prisma.ItemWhereIn
     /* everything */
   } else if (st === "warehouse") {
     and.push({ status: { in: ["RECEIVED", "IN_RACK", "OUT_OF_RACK", "RETURNED", "DAMAGED"] } }, { OR: [{ rackId: null }, { rack: { name: null } }] });
+  } else if (st === "racks") {
+    and.push({ status: { in: ["IN_RACK", "DAMAGED"] } }, { rack: { name: null } });
+  } else if (st === "delivery") {
+    and.push({ status: { in: IN_GODOWN } }, { delivery: { status: "OPEN" } });
   } else if (st === "open") {
     and.push({ status: { in: ["IN_RACK", "DAMAGED"] } }, { rack: { name: { not: null } } });
   } else if (st.startsWith("store:")) {

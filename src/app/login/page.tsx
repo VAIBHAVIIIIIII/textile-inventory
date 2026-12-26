@@ -38,7 +38,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <h1 className="text-4xl leading-[1.1] font-bold tracking-tight xl:text-5xl">{t("Every roll, from the mill to the customer.")}</h1>
             <ul className="mt-8 space-y-4">
               {points.map(({ Icon, text }) => (
-                <li key={text} className="flex items-center gap-3 text-[15px] text-slate-300">
+                <li key={text} className="flex items-center gap-3 text-[0.9375rem] text-slate-300">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15"><Icon className="h-5 w-5" /></span>
                   {text}
                 </li>

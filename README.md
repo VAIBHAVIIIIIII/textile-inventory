@@ -20,6 +20,27 @@ Many people using it may not read much, so the floor screens are built around sc
 - Buttons and headings in **English, Hindi or Marathi** (switch at the top). The English word stays under the translated one, so supervisors and staff can talk about the same button.
 - Typing mistakes are caught: codes use no I, L, O or U, and the last character is a check character, so one wrong or swapped character is refused before anything is saved.
 
+## Second round, Dec 27
+
+- **Our roll no.:** each roll gets our own roll number. The owner can type it on New rolls, or leave it empty for the next number. Pieces cut from roll 1042 get 1042-01, 1042-02. Typing a roll no. anywhere a code is asked finds the piece. It is printed on the label.
+- **New rolls:** one form for shirting and suiting (chosen roll by roll; S codes for suiting). The merchant is typed; a name already used is matched. Every detail is on the form. The category list has "+ Add category". Excel template and a sample CSV with the same columns. No trim at inward: a sample is cut like any other piece.
+- **Roll, Lump, Book fold:** asked when a piece is put in a location and at every cut (for the new piece and for what's left). A cut piece can be a roll, lump, book fold or small length.
+- **In and out:** roll first, then the location. After take-out: Cut, Shift or More. After a cut: new label, location or send.
+- **Returns:** the person returning chooses where it goes: an open area (default), a rack, or Discard.
+- **Dispatch:** a delivery has a delivery no. (D-0001), the customer (with their own customer no., C-0001, found by name or phone), invoice no., dispatch type and a packing list (print or Excel). Pieces wait in the open area; a piece taken off before dispatch stays in stock under its own code and roll no.
+- **Current stock, sales reports and a merchant meter check:** what's in stock now; what went out on Dispatch, Online and Retail in any dates; and which merchant's written meters are often wrong (from re-measures, which can now be made any time, even after cutting).
+- **Manage:** racks numbered K-01 to K-39 plus open areas, categories and godowns (Godown 2 and more), added, renamed or removed in one place.
+- **Find stock:** unique no., roll no., meters and location by default, more columns by choice, list or cards, the search pane stays at the top, and Download for everyone (mill numbers only for the owner).
+- **Smaller screens:** everything is about 75% of the old size.
+
+### Label printer on Wi-Fi
+
+A browser can't talk to a printer by itself, so the app server does it: on Manage, the owner types the printer's IP address (port 9100). Print labels then shows a **Wi-Fi printer** button that sends the labels as ZPL. This works with Zebra printers, and TSC or Xprinter models set to ZPL, when the computer running the app is on the same Wi-Fi as the printer. Without that, print from the browser after adding the printer to the computer or phone.
+
+### Updating an existing database
+
+After `git pull`, run `npx prisma migrate deploy` (adds roll no., customers and deliveries; nothing is deleted), then `npm run dev`. Old rolls have no roll no. until one is typed; new rolls get the next number.
+
 ## Client review, Dec 26
 
 The client's words are used on screen: **Location** (not rack), **Book fold** (not thaan), **Small piece** (not cut piece), **Rebook** (came back), **Finished** (used up). Codes and the database keep their old names.

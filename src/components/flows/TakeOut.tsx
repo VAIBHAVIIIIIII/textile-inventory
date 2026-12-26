@@ -25,6 +25,7 @@ export function TakeOut({ initialCode }: { initialCode: string }) {
   const [banner, setBanner] = useState<BannerState>(null);
   const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
+  const [next, setNext] = useState<string | null>(null);
   const started = useRef(false);
 
   const err = (text: string, sub?: string) => {
@@ -39,6 +40,7 @@ export function TakeOut({ initialCode }: { initialCode: string }) {
     if (r.type === "error") return err(r.message);
     if (r.type === "rack") return err(t("That is rack {rack}", { rack: r.code }), t("stepRoll"));
     if (r.status !== "IN_RACK" && !(r.status === "DAMAGED" && r.rack)) return err(t("{code} is not in a rack right now ({status})", { code: r.code, status: `@st_${r.status}` }));
+    setNext(null);
     setPicked({ code: r.code, rack: r.rack, leftCm: r.leftCm });
     setBanner({ kind: "ok", text: t("{code}: listed in {rack}", { code: r.code, rack: r.rack }), sub: t("stepRackOut") });
     beep("ok");
@@ -50,6 +52,7 @@ export function TakeOut({ initialCode }: { initialCode: string }) {
     beep(warning ? "warn" : "ok");
     setPicked(null);
     setMismatch(null);
+    setNext(code);
   };
 
   const onScan = useCallback(async (raw: string) => {
@@ -131,6 +134,17 @@ export function TakeOut({ initialCode }: { initialCode: string }) {
       )}
       <Banner state={banner} />
 
+      {next && !picked && (
+        <div className="card card-pad animate-in">
+          <div className="mb-2 text-sm font-semibold">{t("What next for {code}?", { code: next })}</div>
+          <div className="grid grid-cols-3 gap-2">
+            <Link href={`/cut?code=${next}`} className="btn btn-lg border-cut bg-cut text-white hover:brightness-95">{t("cut")}</Link>
+            <Link href={`/put-away?mode=move&code=${next}`} className="btn btn-lg border-mov bg-mov text-white hover:brightness-95">{t("Shift")}</Link>
+            <Link href={`/scan?code=${next}`} className="btn btn-lg">{t("More")}</Link>
+          </div>
+          <p className="mt-2 text-xs text-slate-500">{t("Shift puts it in another location. More shows send and every other action.")}</p>
+        </div>
+      )}
       {rows.length > 0 && (
         <div className="card overflow-x-auto">
           <table className="tbl">

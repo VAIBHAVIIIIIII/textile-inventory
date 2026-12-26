@@ -40,13 +40,13 @@ export function PinLogin({ users, next, demo }: { users: U[]; next: string; demo
     return (
       <div>
         <h1>{t("Who are you?")}</h1>
-        <p className="mt-1 text-[15px] text-slate-500">{t("Tap your name, then type your PIN.")}</p>
+        <p className="mt-1 text-[0.9375rem] text-slate-500">{t("Tap your name, then type your PIN.")}</p>
         <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {users.map((u) => (
             <button key={u.id} onClick={() => setWho(u)} className="group flex min-h-20 items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md active:scale-[0.98]">
               <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-lg font-bold ${AVATAR[u.role]}`}>{u.name.slice(0, 1).toUpperCase()}</span>
               <span className="min-w-0">
-                <span className="block truncate text-[17px] font-semibold">{u.name}</span>
+                <span className="block truncate text-[1.0625rem] font-semibold">{u.name}</span>
                 <span className="block text-sm text-slate-500">{t(ROLE[u.role])}</span>
               </span>
             </button>
@@ -65,7 +65,7 @@ export function PinLogin({ users, next, demo }: { users: U[]; next: string; demo
         <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-xl font-bold ${AVATAR[who.role]}`}>{who.name.slice(0, 1).toUpperCase()}</span>
         <div>
           <h1>{who.name}</h1>
-          <div className="text-[15px] text-slate-500">{t("Enter your PIN")}</div>
+          <div className="text-[0.9375rem] text-slate-500">{t("Enter your PIN")}</div>
         </div>
       </div>
       <div className="mt-8 flex justify-center gap-4" aria-label={t("{n} digits typed", { n: pin.length })}>

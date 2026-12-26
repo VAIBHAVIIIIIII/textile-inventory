@@ -5,9 +5,21 @@ import { getSettings } from "@/lib/settings";
 import { TEMPLATE_COLUMNS } from "@/lib/purchases/template";
 
 /** The fixed Excel format for a delivery: fill one row per roll, then import it on New rolls. */
-export async function GET() {
+export async function GET(req: Request) {
   if (!(await getSession())) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
   const s = await getSettings();
+  if (new URL(req.url).searchParams.get("format") === "csv") {
+    // A sample CSV with the same columns and two made-up rows, for anyone who prefers CSV.
+    const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+    const ex: Record<string, string>[] = [
+      { billNo: "INV-1001", merchant: "Example Mills", date: "26-12-2026", cloth: "Shirting", ourRollNo: "", materialNo: "M-2201", rollNo: "101", batchNo: "L-01", category: s.categories[0], count: "40", meters: "100", construction: "132 x 72", finish: "Mercerised", remark: "Example row, delete it" },
+      { cloth: "Suiting", ourRollNo: "", materialNo: "M-3301", rollNo: "", batchNo: "", category: s.categories[1] ?? s.categories[0], count: "", meters: "48.5", remark: "Example row, delete it" },
+    ];
+    const lines = [TEMPLATE_COLUMNS.map((c) => esc(c.head)).join(","), ...ex.map((e) => TEMPLATE_COLUMNS.map((c) => esc(e[c.key] ?? "")).join(","))];
+    return new NextResponse("\ufeff" + lines.join("\r\n") + "\r\n", {
+      headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="rollcall-new-rolls-sample.csv"' },
+    });
+  }
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Rolls", { views: [{ state: "frozen", ySplit: 1 }] });
   ws.columns = TEMPLATE_COLUMNS.map((c) => ({ header: c.head, key: c.key, width: c.width }));
@@ -17,11 +29,13 @@ export async function GET() {
   head.height = 22;
   TEMPLATE_COLUMNS.forEach((c, i) => { head.getCell(i + 1).note = c.note; });
   // Two made-up example rows; delete them before importing.
-  ws.addRow({ billNo: "INV-1001", merchant: "Example Mills", date: "26-12-2026", materialNo: "M-2201", rollNo: "101", batchNo: "L-01", category: "A", count: 40, meters: 100, sample: "Yes", construction: "132 x 72", finish: "Mercerised", remark: "Example row, delete it" });
-  ws.addRow({ materialNo: "M-2201", rollNo: "102", batchNo: "L-01", category: "A", count: 40, meters: 98.5, sample: "No", remark: "Example row, delete it" });
+  ws.addRow({ billNo: "INV-1001", merchant: "Example Mills", date: "26-12-2026", cloth: "Shirting", ourRollNo: "", materialNo: "M-2201", rollNo: "101", batchNo: "L-01", category: s.categories[0], count: 40, meters: 100, construction: "132 x 72", finish: "Mercerised", remark: "Example row, delete it" });
+  ws.addRow({ cloth: "Suiting", ourRollNo: "", materialNo: "M-2201", rollNo: "102", batchNo: "L-01", category: s.categories[0], count: 40, meters: 98.5, remark: "Example row, delete it" });
+  const catCol = TEMPLATE_COLUMNS.findIndex((c) => c.key === "category") + 1;
+  const clothCol = TEMPLATE_COLUMNS.findIndex((c) => c.key === "cloth") + 1;
   for (let r = 2; r <= 500; r++) {
-    ws.getCell(r, 7).dataValidation = { type: "list", allowBlank: true, formulae: [`"${s.categories.join(",")}"`] };
-    ws.getCell(r, 10).dataValidation = { type: "list", allowBlank: true, formulae: ['"Yes,No"'] };
+    ws.getCell(r, catCol).dataValidation = { type: "list", allowBlank: true, formulae: [`"${s.categories.join(",")}"`] };
+    ws.getCell(r, clothCol).dataValidation = { type: "list", allowBlank: true, formulae: ['"Shirting,Suiting"'] };
   }
   const help = wb.addWorksheet("How to fill");
   help.columns = [{ header: "Column", width: 22 }, { header: "What to write", width: 70 }];

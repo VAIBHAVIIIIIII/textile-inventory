@@ -5,8 +5,6 @@ import { getT } from "@/lib/lang";
 import { getSettings } from "@/lib/settings";
 import { stockWhere, statusOptions, whereLabel, millInclude, rootMill, type StockFilter } from "@/lib/stockQuery";
 import { fmtDate } from "@/lib/dates";
-import { PageHead } from "@/components/ui";
-import { IconSearch } from "@/components/icons";
 import { StockTable, type StockRow } from "@/components/StockTable";
 
 export async function generateMetadata() {
@@ -31,29 +29,36 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sto
   const rows: StockRow[] = items.map((i) => {
     const mill = owner ? rootMill(i as never) : null;
     return {
-      code: i.code, kind: i.kind, status: i.status, category: i.category, count: i.count, leftCm: i.leftCm, usableCm: i.usableCm,
-      where: whereLabel(i, s), cameIn: fmtDate(i.createdAt, lang), rollNo: mill?.rollNo ?? null, materialNo: mill?.materialNo ?? null,
+      code: i.code, rollNo: i.rollNo, kind: i.kind, status: i.status, category: i.category, count: i.count, leftCm: i.leftCm, usableCm: i.usableCm,
+      where: whereLabel(i, s), cameIn: fmtDate(i.createdAt, lang), millRollNo: mill?.rollNo ?? null, materialNo: mill?.materialNo ?? null,
     };
   });
+  const more = !!(f.kind || f.category || f.rack);
 
   return (
     <div>
-      <PageHead icon={<IconSearch />} k="find" tone="bg-ink" lang={lang} />
-      <form className="card mb-4 grid grid-cols-2 gap-2.5 p-3 sm:p-4 md:grid-cols-4 lg:grid-cols-7">
-        <label className="col-span-2 block"><span className="label">{t("search")}: {t("code or material no.")} · {t("* for all stock")}</span><input name="q" defaultValue={f.q} className="input input-sm" placeholder="R7KQ2M4 or *" /></label>
-        <Sel name="status" label={t("status")} value={f.status} options={statusOptions(s).map(([k, v]) => [k, t(v)] as [string, string])} />
-        <Sel name="cloth" label={t("Shirting or suiting")} value={f.cloth} options={[["", t("Both")], ["shirting", t("Shirting")], ["suiting", t("k_SUITING")]]} />
-        <Sel name="kind" label={t("Type")} value={f.kind} options={[["", t("All")], ...["ROLL", "SUITING", "TAGA", "THAAN", "CUT"].map((x) => [x, t(`k_${x}`)] as [string, string])]} />
-        <Sel name="category" label={t("category")} value={f.category} options={[["", t("All")], ...s.categories.map((c) => [c, c] as [string, string])]} />
-        <Sel name="rack" label={t("rack")} value={f.rack} options={[["", t("All")], ...racks.map((r) => [r.code, r.code] as [string, string])]} />
-        <label className="block"><span className="label">{t("At least (m) – meters")}</span><input name="min" defaultValue={f.min} inputMode="decimal" className="input input-sm" /></label>
-        <div className="col-span-2 flex items-end gap-2 md:col-span-3 lg:col-span-6">
-          <button className="btn btn-primary min-h-10 px-6">{t("search")}</button>
-          <Link href="/stock" className="btn min-h-10">{t("Clear")}</Link>
-          <Link href="/stock?q=*" className="btn min-h-10">{t("All stock")}</Link>
-        </div>
-      </form>
-      <StockTable rows={rows} owner={owner} total={agg._count} meters={agg._sum.leftCm ?? 0} excelHref={isSupervisor(user) ? `/api/export/stock?${qs}` : null} title={t("Find stock")} />
+      {/* The search pane stays put; only the results scroll (her ask, Dec 26). */}
+      <div className="sticky top-[52px] z-20 -mx-3 bg-paper/95 px-3 pb-2 pt-1 backdrop-blur sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-10 lg:px-10 lg:pt-3">
+        <form className="card grid grid-cols-2 items-end gap-2 p-2.5 sm:grid-cols-4 lg:grid-cols-6">
+          <label className="col-span-2 block"><span className="label">{t("Unique no., roll no., material no. or * for all")}</span><input name="q" defaultValue={f.q} className="input input-sm" placeholder="R7KQ2M4, 1042 or *" /></label>
+          <Sel name="status" label={t("Where")} value={f.status} options={statusOptions(s)} />
+          <Sel name="cloth" label={t("Shirting or suiting")} value={f.cloth} options={[["", t("Both")], ["shirting", t("Shirting")], ["suiting", t("k_SUITING")]]} />
+          <div className="col-span-2 flex gap-1.5">
+            <button className="btn btn-primary btn-sm flex-1">{t("search")}</button>
+            <Link href="/stock?q=*" className="btn btn-sm">{t("All")}</Link>
+            <Link href="/stock" className="btn btn-sm">{t("Clear")}</Link>
+          </div>
+          <details className="col-span-full" open={more}>
+            <summary className="cursor-pointer select-none text-xs font-semibold text-slate-500">{t("More filters")}</summary>
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              <Sel name="kind" label={t("Form")} value={f.kind} options={[["", t("All")], ...["ROLL", "TAGA", "THAAN", "CUT", "SUITING"].map((x) => [x, t(`k_${x}`)] as [string, string])]} />
+              <Sel name="category" label={t("category")} value={f.category} options={[["", t("All")], ...s.categories.map((c) => [c, c] as [string, string])]} />
+              <Sel name="rack" label={t("Location")} value={f.rack} options={[["", t("All")], ...racks.map((r) => [r.code, r.code] as [string, string])]} />
+            </div>
+          </details>
+        </form>
+      </div>
+      <StockTable rows={rows} owner={owner} total={agg._count} meters={agg._sum.leftCm ?? 0} excelHref={`/api/export/stock?${qs}`} title={t("Find stock")} />
     </div>
   );
 }

@@ -2,7 +2,7 @@
 import { FlowHead } from "../FlowHead";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { pieceInfo, returnAction } from "@/app/actions/scan";
+import { locationChoicesAction, pieceInfo, returnAction } from "@/app/actions/scan";
 import { mtr, toCm } from "@/lib/meters";
 import { ScanBox } from "../ScanBox";
 import { Banner, type BannerState } from "../Banner";
@@ -20,9 +20,18 @@ export function ReturnFlow({ initialCode, reasons }: { initialCode: string; reas
   const [reason, setReason] = useState("");
   const [cond, setCond] = useState<Cond | null>(null);
   const [back, setBack] = useState("");
+  const [locs, setLocs] = useState<{ value: string; label: string; open: boolean }[]>([]);
+  const [place, setPlace] = useState("");
+  useEffect(() => {
+    locationChoicesAction().then((l) => {
+      const list = l.map((x) => ({ ...x, open: /OPEN/.test(x.value) }));
+      setLocs(list);
+      setPlace((p) => p || list.find((x) => x.open)?.value || "");
+    }).catch(() => {});
+  }, []);
   const [banner, setBanner] = useState<BannerState>(null);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ code: string; condition: Cond; leftCm: number; lossCm: number } | null>(null);
+  const [done, setDone] = useState<{ code: string; condition: Cond; leftCm: number; lossCm: number; placed: string | null } | null>(null);
   const started = useRef(false);
 
   const scan = useCallback(async (raw: string) => {
@@ -53,11 +62,11 @@ export function ReturnFlow({ initialCode, reasons }: { initialCode: string; reas
   const confirm = async () => {
     if (!ready) return;
     setBusy(true);
-    const r = await returnAction({ code: piece!.code, reason, condition: cond!, returnedCm: cond === "short" ? backCm : null });
+    const r = await returnAction({ code: piece!.code, reason, condition: cond!, returnedCm: cond === "short" ? backCm : null, placeTo: place || null });
     setBusy(false);
     if (!r.ok) { setBanner({ kind: "error", text: r.error }); beep("error"); return; }
     beep(cond === "good" ? "ok" : "warn");
-    setDone({ code: r.code, condition: r.condition, leftCm: r.leftCm, lossCm: r.lossCm });
+    setDone({ code: r.code, condition: r.condition, leftCm: r.leftCm, lossCm: r.lossCm, placed: r.placed ?? null });
     setPiece(null);
   };
 
@@ -70,10 +79,12 @@ export function ReturnFlow({ initialCode, reasons }: { initialCode: string; reas
           <div className="text-lg font-bold tracking-widest opacity-90">{t("✓ RETURN SAVED")}</div>
           <div className="text-xl sm:text-2xl font-bold">{t("{code} is back · {m}", { code: done.code, m: mtr(done.leftCm) })}</div>
           {done.lossCm > 0 && <div className="text-lg font-bold">{t("Short by {m} (noted for the owner)", { m: mtr(done.lossCm) })}</div>}
-          {done.condition === "damaged" ? (
-            <div className="text-xl font-bold">{t("Marked damaged. Keep it apart from good stock.")}</div>
+          {done.placed === "discard" ? (
+            <div className="text-base font-bold">{t("Discarded. It is out of stock.")}</div>
+          ) : done.placed ? (
+            <div className="text-base font-bold">{t("Put in {rack}", { rack: done.placed })}{done.condition === "damaged" ? ` · ${t("marked damaged")}` : ""}</div>
           ) : (
-            <Link href={`/put-away?code=${done.code}`} className="btn btn-lg border-white bg-white text-emerald-800"><IconRackIn /> {t("Now put it in a rack")}</Link>
+            <Link href={`/put-away?code=${done.code}`} className="btn border-white bg-white text-emerald-800"><IconRackIn /> {t("Now put it in a location")}</Link>
           )}
         </div>
       )}
@@ -116,7 +127,19 @@ export function ReturnFlow({ initialCode, reasons }: { initialCode: string; reas
             </div>
           )}
 
-          <button onClick={confirm} disabled={!ready} className="btn btn-lg btn-go w-full text-xl sm:text-2xl">{t("↩ Save return")}</button>
+          <div>
+            <h2 className="mb-2 text-base font-bold">3. {t("Where does it go now?")}</h2>
+            <select value={place} onChange={(e) => setPlace(e.target.value)} className="input input-sm max-w-sm">
+              {locs.filter((l) => l.open).map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
+              <option value="discard">{t("Discard (damaged or leftover)")}</option>
+              <optgroup label="Racks">
+                {locs.filter((l) => !l.open).map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
+              </optgroup>
+              <option value="">{t("Decide later")}</option>
+            </select>
+          </div>
+
+          <button onClick={confirm} disabled={!ready} className="btn btn-lg btn-go w-full">{t("↩ Save return")}</button>
         </section>
       )}
     </div>

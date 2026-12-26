@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ScanResult } from "@/lib/services/tracking";
 import { lookupAction, putAwayAction, takeOutAction, sendAction, locationChoicesAction } from "@/app/actions/scan";
@@ -28,6 +29,7 @@ type Open = null | { kind: "location" } | { kind: "send"; dest: SendChoice };
  */
 export function ScanScreen({ initial, dests }: { initial: string; dests: SendChoice[] }) {
   const { t } = useT();
+  const router = useRouter();
   const [res, setRes] = useState<ScanResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<Open>(null);
@@ -87,13 +89,13 @@ export function ScanScreen({ initial, dests }: { initial: string; dests: SendCho
   };
 
   const L = ({ href, tone, icon, k }: { href: string; tone: string; icon: React.ReactNode; k: string }) => (
-    <Link href={href} className={`flex min-h-12 items-center gap-2 rounded-xl px-3 py-2 text-[15px] font-semibold text-white shadow-sm active:scale-[0.98] ${tone}`}>
+    <Link href={href} className={`flex min-h-12 items-center gap-2 rounded-xl px-3 py-2 text-[0.9375rem] font-semibold text-white shadow-sm active:scale-[0.98] ${tone}`}>
       <span className="shrink-0">{icon}</span>
       <span className="leading-tight">{t(k)}</span>
     </Link>
   );
   const B = ({ onClick, tone, icon, label, on }: { onClick: () => void; tone: string; icon: React.ReactNode; label: string; on?: boolean }) => (
-    <button type="button" onClick={onClick} disabled={busy} className={`flex min-h-12 items-center gap-2 rounded-xl px-3 py-2 text-left text-[15px] font-semibold text-white shadow-sm active:scale-[0.98] disabled:opacity-60 ${tone} ${on ? "ring-4 ring-amber-300" : ""}`}>
+    <button type="button" onClick={onClick} disabled={busy} className={`flex min-h-12 items-center gap-2 rounded-xl px-3 py-2 text-left text-[0.9375rem] font-semibold text-white shadow-sm active:scale-[0.98] disabled:opacity-60 ${tone} ${on ? "ring-4 ring-amber-300" : ""}`}>
       <span className="shrink-0">{icon}</span>
       <span className="leading-tight">{label}</span>
     </button>
@@ -130,6 +132,8 @@ export function ScanScreen({ initial, dests }: { initial: string; dests: SendCho
               <span className="code text-2xl sm:text-3xl">{res.code}</span>
               <span className="pill bg-indigo-50 text-indigo-800">{t(`k_${res.kind}`)}</span>
               <span className={`pill ${STATUS_TONE[res.status]}`}>{t(`st_${res.status}`)}</span>
+              {res.rollNo && <span className="text-sm text-slate-500">{t("Roll no.")} <b className="font-mono text-ink">{res.rollNo}</b></span>}
+              {res.delivery && <Link href={`/dispatch/${res.delivery}`} className="pill bg-amber-100 text-amber-900">{t("On delivery {no}", { no: res.delivery })}</Link>}
             </div>
             <div className="grid grid-cols-3 gap-2">
               <Fact label={t("metersLeft")} value={mtr(res.leftCm)} big />
@@ -151,8 +155,12 @@ export function ScanScreen({ initial, dests }: { initial: string; dests: SendCho
                     const on = open?.kind === "send" && open.dest.key === d.key;
                     return (
                       <button key={d.key} type="button" disabled={busy} aria-pressed={on}
-                        onClick={() => { setRef(""); setSub(""); setOpen(on ? null : { kind: "send", dest: d }); }}
-                        className={`min-h-11 rounded-xl px-2 py-1.5 text-[14px] font-semibold leading-tight text-white shadow-sm active:scale-[0.98] disabled:opacity-60 ${d.store ? "bg-cyan-700" : "bg-send"} ${on ? "ring-4 ring-amber-300" : ""}`}>
+                        onClick={() => {
+                          // Dispatch goes on a delivery (customer, invoice, packing list).
+                          if (d.key === "dispatch") return router.push(`/dispatch?add=${res.code}`);
+                          setRef(""); setSub(""); setOpen(on ? null : { kind: "send", dest: d });
+                        }}
+                        className={`min-h-10 rounded-xl px-2 py-1.5 text-[0.8125rem] font-semibold leading-tight text-white shadow-sm transition active:scale-[0.97] disabled:opacity-60 ${d.store ? "bg-cyan-700" : d.key === "discard" ? "bg-slate-500" : "bg-send"} ${on ? "ring-4 ring-amber-300" : ""}`}>
                         {t(d.label)}
                       </button>
                     );

@@ -6,6 +6,7 @@ import { correctMetersAction, markDamagedAction, clearDamagedAction } from "@/ap
 
 /** Supervisor: mark damaged or clear it. Owner: correct the meters after a re-measure. Every fix is logged. */
 export function ItemFixes({ code, status, owner }: { code: string; status: string; owner: boolean }) {
+  void owner;
   const { t } = useT();
   const router = useRouter();
   const [note, setNote] = useState("");
@@ -32,9 +33,9 @@ export function ItemFixes({ code, status, owner }: { code: string; status: strin
           )}
           {status === "DAMAGED" && <button disabled={pending} onClick={() => go(() => clearDamagedAction(code, note), t("Damage cleared"))} className="btn">{t("Clear damaged")}</button>}
         </div>
-        {owner && (
+        {status !== "FINISHED" && (
           <div className="flex flex-wrap items-end gap-3 border-t border-slate-200 pt-3">
-            <label className="block"><span className="label">{t("Correct meters left (owner)")}</span><input value={meters} onChange={(e) => setMeters(e.target.value)} inputMode="decimal" className="input w-40" placeholder="e.g. 42.5" /></label>
+            <label className="block"><span className="label">{t("Re-measured? Meters left now")}</span><input value={meters} onChange={(e) => setMeters(e.target.value)} inputMode="decimal" className="input w-40" placeholder="e.g. 42.5" /></label>
             <button disabled={pending || !meters} onClick={() => go(() => correctMetersAction(code, meters, note), t("Meters corrected"))} className="btn">{t("Save correction")}</button>
           </div>
         )}

@@ -5,6 +5,7 @@ import { code128Svg } from "@/lib/barcode";
 import { mtr } from "@/lib/meters";
 import { rackLine, type LabelData } from "@/lib/labels";
 import { PrintBar } from "@/components/PrintBar";
+import { getSettings } from "@/lib/settings";
 
 export async function generateMetadata() {
   const { t } = await getT();
@@ -33,7 +34,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
           .lbl { break-after: page; outline: none; box-shadow: none; }
         }
       `}</style>
-      <PrintBar codes={labels.map((l) => l.code)} auto={sp.auto === "1"} />
+      <PrintBar codes={labels.map((l) => l.code)} auto={sp.auto === "1"} wifi={!!(await getSettings()).printerHost} />
       {!labels.length && <p className="text-lg">{t("No labels to print.")}</p>}
       <div className="sheet flex flex-wrap gap-4">
         {labels.map((l, i) => <Label key={`${l.code}-${i}`} l={l} />)}
@@ -50,7 +51,7 @@ function Label({ l }: { l: LabelData }) {
         <div style={{ height: "8.5mm" }} dangerouslySetInnerHTML={{ __html: svg }} />
         <div style={{ fontSize: "5.2mm", fontWeight: 800, fontFamily: "JetBrains Mono, monospace", lineHeight: 1.05, marginTop: "0.8mm", letterSpacing: "0.2mm" }}>{l.code}</div>
         <div style={{ fontSize: "2.7mm", fontWeight: 700, lineHeight: 1.2 }}>{l.kindLabel} · {mtr(l.meters)} · {l.date}</div>
-        <div style={{ fontSize: "2.5mm", lineHeight: 1.2 }}>{l.destination ? `For: ${l.destination}` : ""}</div>
+        <div style={{ fontSize: "2.5mm", lineHeight: 1.2 }}>{[l.rollNo ? `Roll no. ${l.rollNo}` : "", l.destination ? `For: ${l.destination}` : ""].filter(Boolean).join(" · ")}</div>
       </div>
     );
   }
@@ -68,7 +69,7 @@ function Label({ l }: { l: LabelData }) {
       <div style={{ height: "15mm" }} dangerouslySetInnerHTML={{ __html: svg }} />
       <div style={{ fontSize: "8mm", fontWeight: 800, fontFamily: "JetBrains Mono, monospace", lineHeight: 1.05, marginTop: "1.2mm", letterSpacing: "0.3mm" }}>{l.code}</div>
       <div style={{ fontSize: "3.6mm", fontWeight: 800, marginTop: "1.2mm", lineHeight: 1.25 }}>
-        {l.kindLabel} · Cat {l.category}{l.count !== null ? ` · Count ${l.count}` : ""}
+        {l.rollNo ? `Roll no. ${l.rollNo} · ` : ""}{l.kindLabel} · Cat {l.category}{l.count !== null ? ` · Count ${l.count}` : ""}
       </div>
       <div style={{ fontSize: "3.6mm", fontWeight: 700, lineHeight: 1.25 }}>{mtr(l.meters)} · In {l.date}</div>
       <div style={{ fontSize: "3.6mm", fontWeight: 700, lineHeight: 1.25 }}>Location: {l.rack ?? "________"}</div>

@@ -1,0 +1,68 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { prisma } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
+import * as dlv from "@/lib/services/delivery";
+import { run } from "./result";
+
+const fresh = (no?: string) => {
+  revalidatePath("/dispatch");
+  if (no) revalidatePath(`/dispatch/${no}`);
+};
+
+export async function createDeliveryAction(input: dlv.DeliveryInput, addCode?: string) {
+  const u = await requireUser();
+  const r = await run(() => dlv.createDelivery(input, u.uid));
+  if (r.ok && addCode) await run(() => dlv.addToDelivery(r.deliveryNo, addCode, u.uid));
+  fresh();
+  if (r.ok) redirect(`/dispatch/${r.deliveryNo}`);
+  return r;
+}
+
+export async function updateDeliveryAction(no: string, input: dlv.DeliveryInput) {
+  const u = await requireUser();
+  const r = await run(() => dlv.updateDelivery(no, input, u.uid));
+  fresh(no);
+  return r;
+}
+
+export async function addToDeliveryAction(no: string, code: string) {
+  const u = await requireUser();
+  const r = await run(() => dlv.addToDelivery(no, code, u.uid));
+  fresh(no);
+  return r;
+}
+
+export async function removeFromDeliveryAction(no: string, code: string) {
+  const u = await requireUser();
+  const r = await run(() => dlv.removeFromDelivery(no, code, u.uid));
+  fresh(no);
+  return r;
+}
+
+export async function dispatchDeliveryAction(no: string) {
+  const u = await requireUser();
+  const r = await run(() => dlv.dispatchDelivery(no, u.uid));
+  fresh(no);
+  return r;
+}
+
+export async function cancelDeliveryAction(no: string) {
+  const u = await requireUser();
+  const r = await run(() => dlv.cancelDelivery(no, u.uid));
+  fresh(no);
+  return r;
+}
+
+/** Customers matching a name, phone or customer no., for picking one when starting a delivery. */
+export async function findCustomers(q: string) {
+  await requireUser();
+  const v = q.trim();
+  if (!v) return [];
+  const digits = v.replace(/\D/g, "");
+  return prisma.customer.findMany({
+    where: { OR: [{ name: { contains: v, mode: "insensitive" } }, { customerNo: { equals: v.toUpperCase() } }, ...(digits.length >= 4 ? [{ phone: { contains: digits } }] : [])] },
+    take: 8, orderBy: { name: "asc" }, select: { id: true, customerNo: true, name: true, phone: true },
+  });
+}

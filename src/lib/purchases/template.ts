@@ -8,20 +8,21 @@ export const TEMPLATE_COLUMNS = [
   { key: "billNo", head: "Bill No", width: 16, note: "The merchant's invoice or bill number. Needed." },
   { key: "merchant", head: "Merchant", width: 28, note: "Who sent the rolls. Needed." },
   { key: "date", head: "Date (DD-MM-YYYY)", width: 18, note: "The day the rolls came in. Leave empty for today." },
+  { key: "cloth", head: "Cloth", width: 12, note: "Shirting or Suiting. Empty means Shirting." },
+  { key: "ourRollNo", head: "Our Roll No", width: 14, note: "Your own roll number. Leave empty and the app gives the next number." },
   { key: "materialNo", head: "Material No", width: 16, note: "The mill's material or design number." },
-  { key: "rollNo", head: "Roll No", width: 14, note: "The mill's roll number." },
+  { key: "rollNo", head: "Mill Roll No", width: 14, note: "The mill's roll number, if there is one." },
   { key: "batchNo", head: "Batch / Lot No", width: 16, note: "The mill's batch or lot number." },
-  { key: "category", head: "Category (A-J)", width: 14, note: "One letter. Needed." },
+  { key: "category", head: "Category", width: 14, note: "One of your categories. Needed." },
   { key: "count", head: "Count", width: 10, note: "A whole number, if known." },
   { key: "meters", head: "Meters", width: 12, note: "Meters as the mill wrote them, like 100 or 98.5. Needed." },
-  { key: "sample", head: "Sample cut (Yes/No)", width: 18, note: "Yes if the 0.4 m sample was cut from this roll." },
   { key: "construction", head: "Construction", width: 16, note: "Optional." },
   { key: "finish", head: "Finish", width: 16, note: "Optional." },
   { key: "remark", head: "Remark", width: 24, note: "Optional." },
 ] as const;
 
 type Key = (typeof TEMPLATE_COLUMNS)[number]["key"];
-export type TemplateRow = { materialNo: string; rollNo: string; batchNo: string; category: string; count: string; meters: string; sample: boolean; construction: string; finish: string; remark: string };
+export type TemplateRow = { cloth: "ROLL" | "SUITING"; ourRollNo: string; materialNo: string; rollNo: string; batchNo: string; category: string; count: string; meters: string; construction: string; finish: string; remark: string };
 export type TemplateDoc = { invoiceNo: string; merchantName: string | null; date: string | null; rows: TemplateRow[]; warnings: string[] };
 
 const norm = (s: string) => s.toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z]/g, "");
@@ -68,9 +69,9 @@ export function parseTemplate(grid: Grid): TemplateDoc[] | null {
     if (!docs.has(key)) docs.set(key, { invoiceNo: bill, merchantName: merchant || null, date: date ? isoDate(date) : null, rows: [], warnings: [] });
     const d = docs.get(key)!;
     d.rows.push({
-      materialNo: get(r, "materialNo"), rollNo: get(r, "rollNo"), batchNo: get(r, "batchNo"),
-      category: get(r, "category").toUpperCase().slice(0, 1), count: get(r, "count").replace(/\D/g, ""), meters,
-      sample: /^(y|yes|1|true|haan|ha)$/i.test(get(r, "sample")),
+      cloth: /^s(uit|ui|$)/i.test(get(r, "cloth")) ? "SUITING" : "ROLL",
+      ourRollNo: get(r, "ourRollNo"), materialNo: get(r, "materialNo"), rollNo: get(r, "rollNo"), batchNo: get(r, "batchNo"),
+      category: get(r, "category").toUpperCase(), count: get(r, "count").replace(/\D/g, ""), meters,
       construction: get(r, "construction"), finish: get(r, "finish"), remark: get(r, "remark"),
     });
   }

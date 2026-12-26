@@ -6,6 +6,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "../src/lib/db";
 import * as svc from "../src/lib/services/tracking";
+import * as dlv from "../src/lib/services/delivery";
 
 const skip = process.env.RUN_DB_TESTS !== "1";
 let uid = 0;
@@ -13,7 +14,7 @@ let uid = 0;
 before(async () => {
   if (skip) return;
   if (!/test/.test(process.env.DATABASE_URL ?? "")) throw new Error("Point DATABASE_URL at a database whose name contains 'test'");
-  await prisma.$executeRawUnsafe(`TRUNCATE "Event","Label","MillRef","Item","Inward","Merchant","Rack","User","Setting" RESTART IDENTITY CASCADE`);
+  await prisma.$executeRawUnsafe(`TRUNCATE "Event","Label","MillRef","Item","Delivery","Customer","Inward","Merchant","Rack","User","Setting" RESTART IDENTITY CASCADE`);
   uid = (await prisma.user.create({ data: { name: "Tester", role: "OWNER", pinHash: "x" } })).id;
   for (const code of ["K-A01-1", "K-A01-2"]) {
     const [, row, shelf] = code.split("-");
@@ -26,15 +27,16 @@ after(async () => {
 });
 
 const rows = (n: number, meters = 100) =>
-  Array.from({ length: n }, (_, i) => ({ materialNo: "MAT-1", rollNo: `MR${i}`, batchNo: "B1", category: "A", count: 40, millCm: meters * 100, sample: i === 0 }));
+  Array.from({ length: n }, (_, i) => ({ materialNo: "MAT-1", rollNo: `MR${i}`, batchNo: "B1", category: "A", count: 40, millCm: meters * 100 }));
 
 test("a roll's whole life: inward, rack, cut, send, return, kundli", { skip }, async () => {
   const inw = await svc.createInward({ merchantName: "Test Mills", invoiceNo: "INV-1", inwardDate: new Date(), kind: "ROLL", rows: rows(2) }, uid);
   assert.equal(inw.codes.length, 2);
   const [a, b] = inw.codes;
   const roll = await prisma.item.findUniqueOrThrow({ where: { code: a }, include: { millRef: true } });
-  assert.equal(roll.usableCm, 9960, "0.4 m sample cut, because it was ticked");
-  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: b } })).usableCm, 10000, "no sample ticked, nothing cut");
+  assert.equal(roll.usableCm, 10000, "nothing is taken off at inward: a sample is cut like any piece");
+  assert.equal(roll.rollNo, "1", "the first roll gets roll no. 1");
+  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: b } })).rollNo, "2");
   assert.equal(roll.millCm, 10000);
   assert.equal(roll.millRef?.rollNo, "MR0");
   assert.ok(!a.includes("MR0") && !a.includes("MAT"), "our code holds nothing of the mill's");
@@ -58,17 +60,20 @@ test("a roll's whole life: inward, rack, cut, send, return, kundli", { skip }, a
   assert.equal(right.ok, true);
 
   // Cutting: too much is refused; a thaan straight from the roll; four levels at most.
-  await assert.rejects(svc.cut({ parentCode: a, kind: "CUT", cm: 9961 }, uid), /Only 99.6 m is left/);
-  const taga = await svc.cut({ parentCode: a, kind: "TAGA", cm: 4000 }, uid);
-  assert.equal(taga.code, `${a}-01`);
+  await assert.rejects(svc.cut({ parentCode: a, kind: "CUT", cm: 10001 }, uid), /Only 100 m is left/);
+  await svc.cut({ parentCode: a, kind: "CUT", cm: 40, destination: "sample" }, uid).then((x) => svc.send({ codes: [x.code], destination: "discard" }, uid));
+  const taga = await svc.cut({ parentCode: a, kind: "TAGA", cm: 4000, leftForm: "THAAN" }, uid);
+  assert.equal(taga.code, `${a}-02`);
+  assert.equal(taga.rollNo, "1-02", "a piece's roll no. follows its roll's");
   assert.equal(taga.leftCm, 5960);
+  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: a } })).kind, "THAAN", "what's left is now a book fold");
   const thaan = await svc.cut({ parentCode: taga.code, kind: "THAAN", cm: 2000, destination: "dispatch" }, uid);
-  assert.equal(thaan.code, `${a}-01-01`);
+  assert.equal(thaan.code, `${a}-02-01`);
   const p3 = await svc.cut({ parentCode: thaan.code, kind: "CUT", cm: 100 }, uid);
-  assert.equal(p3.code, `${a}-01-01-01`);
+  assert.equal(p3.code, `${a}-02-01-01`);
   await assert.rejects(svc.cut({ parentCode: p3.code, kind: "CUT", cm: 10 }, uid), /can't be split further/);
   const piece = await svc.cut({ parentCode: a, kind: "CUT", cm: 600 }, uid);
-  assert.equal(piece.code, `${a}-02`);
+  assert.equal(piece.code, `${a}-03`);
 
   // Sending needs a reference where the settings say so, and a site for online.
   await assert.rejects(svc.send({ codes: [thaan.code], destination: "dispatch", platform: "Transport" }, uid), /Fill in: Customer and bill no/);
@@ -84,22 +89,21 @@ test("a roll's whole life: inward, rack, cut, send, return, kundli", { skip }, a
   const ret = await svc.returnPiece({ code: piece.code, reason: "Customer returned", condition: "short", returnedCm: 550 }, uid);
   assert.equal(ret.lossCm, 50);
   await svc.putAway("K-A01-2", piece.code, uid);
-  const dmg = await svc.returnPiece({ code: thaan.code, reason: "Quality complaint", condition: "damaged" }, uid);
+  const dmg = await svc.returnPiece({ code: thaan.code, reason: "Quality complaint", condition: "damaged", placeTo: "K-OPEN-1" }, uid);
   assert.equal(dmg.condition, "damaged");
-  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: thaan.code } })).status, "RETURNED", "a damaged piece is noted, not locked");
+  assert.equal(dmg.placed, "K-OPEN-1", "the returned piece goes where the person chose (open area)");
   assert.equal(await prisma.event.count({ where: { type: "MARKED_DAMAGED", item: { code: thaan.code } } }), 1);
-  // It waits in a spot, then is cut again under its own code (different from the roll's).
-  assert.match((await svc.putAway("K-OPEN-1", thaan.code, uid)).message, /placed in K-OPEN-1/);
+  await svc.clearDamaged(thaan.code, "Checked", uid);
   const again = await svc.cut({ parentCode: thaan.code, kind: "CUT", cm: 500 }, uid);
-  assert.equal(again.code, `${a}-01-01-02`);
+  assert.equal(again.code, `${a}-02-01-02`);
 
   // Kundli: family tree and meters add up; mill numbers only for the owner.
   const k = await svc.kundli(a, false);
   assert.ok(k);
   assert.equal(k!.millRef, null);
   assert.equal(k!.meterCheck.gapCm, 0);
-  assert.deepEqual(k!.tree!.children.map((c) => c.code), [`${a}-01`, `${a}-02`]);
-  assert.deepEqual(k!.tree!.children[0].children.map((c) => c.code), [`${a}-01-01`]);
+  assert.deepEqual(k!.tree!.children.map((c) => c.code), [`${a}-01`, `${a}-02`, `${a}-03`]);
+  assert.deepEqual(k!.tree!.children[1].children.map((c) => c.code), [`${a}-02-01`]);
   const kp = await svc.kundli(piece.code, true);
   assert.equal(kp!.meterCheck.gapCm, 0, "a short return is counted as loss, so meters still add up");
   assert.equal((kp!.millRef as { rollNo: string }).rollNo, "MR0", "a piece shows its roll's mill numbers to the owner");
@@ -113,11 +117,16 @@ test("a roll's whole life: inward, rack, cut, send, return, kundli", { skip }, a
   await assert.rejects(svc.putAway("K-A01-1", a, uid), /used up/);
 });
 
-test("suiting gets an S code, loses the sample cut only when ticked, and can't go to sample", { skip }, async () => {
-  const inw = await svc.createInward({ merchantName: "Suit Co", invoiceNo: "S-1", inwardDate: new Date(), kind: "SUITING", rows: [{ category: "G", millCm: 2500, sample: true }] }, uid);
-  const [s] = inw.codes;
+test("suiting gets an S code and can't go to sample; our roll no. can be typed", { skip }, async () => {
+  const inw = await svc.createInward({ merchantName: "Suit Co", invoiceNo: "S-1", inwardDate: new Date(), kind: "SUITING", rows: [{ category: "G", millCm: 2500, ourRollNo: "500" }, { category: "G", millCm: 2500 }] }, uid);
+  const [s, s2] = inw.codes;
   assert.match(s, /^S/);
-  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: s } })).usableCm, 2460);
+  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: s } })).rollNo, "500");
+  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: s2 } })).rollNo, "501", "the next number after the highest");
+  await assert.rejects(svc.createInward({ merchantName: "suit co", invoiceNo: "S-2", inwardDate: new Date(), kind: "SUITING", rows: [{ category: "G", millCm: 100, ourRollNo: "500" }] }, uid), /already used/);
+  assert.equal(await prisma.merchant.count({ where: { name: { equals: "suit co", mode: "insensitive" } } }), 1, "a typed merchant name finds the same merchant");
+  const found = await svc.lookup("500");
+  assert.equal(found.type === "item" && found.code, s, "typing our roll no. finds the piece");
   await assert.rejects(svc.send({ codes: [s], destination: "sample", reference: "x" }, uid), /Suiting can't go/);
 });
 
@@ -126,7 +135,7 @@ test("Vadgaon: a store with no racks; pieces there can be cut, sent on or brough
   const [c, d] = inw.codes;
   await svc.send({ codes: [c, d], destination: "vadgaon" }, uid);
   assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: c } })).status, "AT_VADGAON");
-  await assert.rejects(svc.send({ codes: [c], destination: "vadgaon" }, uid), /already at Warehouse 1/);
+  await assert.rejects(svc.send({ codes: [c], destination: "vadgaon" }, uid), /already at Godown 2/);
   const piece = await svc.cut({ parentCode: c, kind: "THAAN", cm: 1000 }, uid);
   assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: piece.code } })).status, "AT_VADGAON", "a piece cut there stays there");
   await svc.send({ codes: [piece.code], destination: "retail" }, uid);
@@ -134,7 +143,7 @@ test("Vadgaon: a store with no racks; pieces there can be cut, sent on or brough
   const back = await svc.putAway("K-A01-1", d, uid);
   assert.match(back.message, /placed in K-A01-1/);
   const ev = await prisma.event.findFirstOrThrow({ where: { type: "PUT_AWAY", item: { code: d } }, orderBy: { id: "desc" } });
-  assert.equal(ev.note, "Back from Warehouse 1 (Vadgaon)");
+  assert.equal(ev.note, "Back from Godown 2");
 });
 
 test("labels: the second print of a code is a reprint", { skip }, async () => {
@@ -149,4 +158,37 @@ test("labels: the second print of a code is a reprint", { skip }, async () => {
 test("a typo in a scanned code is caught before anything is saved", { skip }, async () => {
   await assert.rejects(svc.putAway("K-A01-1", "R00000Z", uid), /typing mistake/);
   await assert.rejects(svc.putAway("R00000Z", "K-A01-1", uid), /not a location code/);
+});
+
+test("dispatch: a delivery gathers pieces, a cancelled piece stays in stock, then it goes with a delivery no.", { skip }, async () => {
+  const inw = await svc.createInward({ merchantName: "Test Mills", invoiceNo: "INV-20", inwardDate: new Date(), kind: "ROLL", rows: [1, 2, 3].map(() => ({ category: "C", millCm: 3000 })) }, uid);
+  const [x, y, z] = inw.codes;
+  const d = await dlv.createDelivery({ name: "Shah Fabrics", phone: "98765 43210", invoiceNo: "B-77", dispatchType: "Transport" }, uid);
+  assert.match(d.deliveryNo, /^D-\d{4}$/);
+  assert.match(d.customerNo!, /^C-\d{4}$/);
+  const again = await dlv.createDelivery({ name: "shah fabrics", phone: "9876543210" }, uid);
+  assert.equal(again.customerNo, d.customerNo, "the same phone finds the same customer");
+  await dlv.cancelDelivery(again.deliveryNo, uid);
+  for (const c of [x, y, z]) await dlv.addToDelivery(d.deliveryNo, c, uid);
+  await assert.rejects(dlv.addToDelivery(d.deliveryNo, "zzz", uid), /not a roll or piece/);
+  const off = await dlv.removeFromDelivery(d.deliveryNo, z, uid);
+  assert.match(off.message, /back in stock/);
+  const list = await dlv.packingList(d.deliveryNo);
+  assert.deepEqual(list!.items.map((i) => i.code).sort(), [x, y].sort());
+  const sent = await dlv.dispatchDelivery(d.deliveryNo, uid);
+  assert.equal(sent.pieces, 2);
+  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: x } })).status, "SENT");
+  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: z } })).status, "RECEIVED", "the cancelled roll is still in stock");
+  await assert.rejects(dlv.addToDelivery(d.deliveryNo, z, uid), /already gone/);
+});
+
+test("meters can be corrected after cutting; the difference is kept for the merchant report", { skip }, async () => {
+  const inw = await svc.createInward({ merchantName: "Short Mills", invoiceNo: "INV-30", inwardDate: new Date(), kind: "ROLL", rows: [{ category: "D", millCm: 10000 }] }, uid);
+  const [c] = inw.codes;
+  await svc.cut({ parentCode: c, kind: "CUT", cm: 2000 }, uid);
+  await svc.correctMeters(c, 7700, "Re-measured", uid);
+  const ev = await prisma.event.findFirstOrThrow({ where: { type: "CORRECTION", item: { code: c } } });
+  assert.equal(ev.deltaCm, -300, "3 m short");
+  const k = await svc.kundli(c, true);
+  assert.equal(k!.meterCheck.gapCm, 0, "meters still add up after the correction");
 });

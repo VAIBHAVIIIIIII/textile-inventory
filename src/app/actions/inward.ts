@@ -26,7 +26,7 @@ export type PackingPreview = {
     invoiceNo: string;
     date: string | null;
     warnings: string[];
-    rows: { materialNo: string; rollNo: string; batchNo: string; meters: string; remark: string; category?: string; count?: string; sample?: boolean; construction?: string; finish?: string }[];
+    rows: { materialNo: string; rollNo: string; batchNo: string; meters: string; remark: string; category?: string; count?: string; ourRollNo?: string; cloth?: "ROLL" | "SUITING"; construction?: string; finish?: string }[];
   }[];
   warnings: string[];
 };

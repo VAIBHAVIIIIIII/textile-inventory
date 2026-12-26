@@ -2,7 +2,7 @@
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
-import { requireOwner, requireSupervisor } from "@/lib/auth";
+import { requireOwner, requireSupervisor, requireUser } from "@/lib/auth";
 import { rackCode } from "@/lib/codes";
 import { toCm } from "@/lib/meters";
 import { saveSetting, getSettings, type Settings } from "@/lib/settings";
@@ -135,7 +135,7 @@ export async function saveSettings(input: { trimM: string; trimSuiting: boolean;
 
 // ---- fixes on a piece
 export async function correctMetersAction(code: string, meters: string, note: string) {
-  const u = await requireOwner();
+  const u = await requireSupervisor();
   const cm = toCm(meters);
   const r = await run(async () => {
     if (cm === null) fail("Enter the meters, like 42.5");
@@ -156,5 +156,112 @@ export async function clearDamagedAction(code: string, note: string) {
   const u = await requireSupervisor();
   const r = await run(() => clearDamaged(code, note, u.uid));
   revalidatePath(`/item/${code}`);
+  return r;
+}
+
+// ---- Manage (the client, Dec 26): locations, categories and godowns, from one page
+
+/** Anyone can add a category while entering rolls; it is then in every list. */
+export async function addCategory(name: string) {
+  await requireUser();
+  const r = await run(async () => {
+    const c = name.trim().toUpperCase().replace(/\s+/g, " ");
+    if (!c || c.length > 20) fail("Category: 1 to 20 letters or numbers");
+    const s = await getSettings();
+    if (!s.categories.includes(c)) await saveSetting("categories", [...s.categories, c]);
+    return { category: c };
+  });
+  revalidatePath("/manage");
+  return r;
+}
+
+export async function removeCategory(name: string) {
+  await requireSupervisor();
+  const r = await run(async () => {
+    const s = await getSettings();
+    const n = await prisma.item.count({ where: { category: name, status: { notIn: ["SENT", "FINISHED"] } } });
+    if (n) fail("{n} pieces in stock still have category {c}", { n, c: name });
+    await saveSetting("categories", s.categories.filter((c) => c !== name));
+    return {};
+  });
+  revalidatePath("/manage");
+  return r;
+}
+
+/** Racks numbered from..to, like K-01 to K-39, one location each (no shelves). */
+export async function addNumberedRacks(input: { from: number; to: number }) {
+  await requireSupervisor();
+  const r = await run(async () => {
+    if (!(input.from >= 1 && input.to >= input.from && input.to <= 999)) fail("Rack numbers: from 1 up to 999");
+    const codes: string[] = [];
+    for (let n = input.from; n <= input.to; n++) {
+      const row = String(n).padStart(2, "0");
+      const code = `K-${row}`;
+      await prisma.rack.upsert({ where: { code }, create: { code, row, shelf: 0 }, update: { active: true } });
+      codes.push(code);
+    }
+    return { codes };
+  });
+  revalidatePath("/manage");
+  revalidatePath("/racks");
+  return r;
+}
+
+export async function renameLocation(id: number, name: string) {
+  await requireSupervisor();
+  const r = await run(async () => {
+    await prisma.rack.update({ where: { id }, data: { name: name.trim() || null } });
+    return {};
+  });
+  revalidatePath("/manage");
+  revalidatePath("/racks");
+  return r;
+}
+
+/** A godown with no locations inside (like Godown 2): pieces sent there stay in stock. */
+export async function addGodown(label: string) {
+  await requireSupervisor();
+  const r = await run(async () => {
+    const name = label.trim();
+    if (!name) fail("Write the godown's name");
+    const s = await getSettings();
+    if (s.destinations.some((d) => d.label.toLowerCase() === name.toLowerCase())) fail("{name} is already in the list", { name });
+    let n = 2;
+    while (s.destinations.some((d) => d.key === `wh${n}`)) n++;
+    await saveSetting("destinations", [...s.destinations, { key: `wh${n}`, label: name, refLabel: "Note (if any)", refRequired: false, watch: false, suiting: true, store: true }]);
+    return {};
+  });
+  revalidatePath("/manage");
+  return r;
+}
+
+export async function removeGodown(key: string) {
+  await requireSupervisor();
+  const r = await run(async () => {
+    const s = await getSettings();
+    const d = s.destinations.find((x) => x.key === key);
+    if (!d?.store) fail("Only a godown can be removed here");
+    const n = await prisma.item.count({ where: { status: "AT_VADGAON", destination: key } });
+    if (n) fail("{n} pieces are still at {name}. Bring them back first", { n, name: d!.label });
+    if (key === "vadgaon") fail("Godown 2 can be renamed in Settings, not removed");
+    await saveSetting("destinations", s.destinations.filter((x) => x.key !== key));
+    return {};
+  });
+  revalidatePath("/manage");
+  return r;
+}
+
+/** A label printer on the shop Wi-Fi (ZPL on port 9100). Empty host: print from the browser. */
+export async function savePrinter(input: { host: string; port: number }) {
+  await requireOwner();
+  const r = await run(async () => {
+    const host = input.host.trim();
+    if (host && !/^[a-zA-Z0-9.-]{1,253}$/.test(host)) fail("Printer address: an IP like 192.168.1.50");
+    if (!(input.port >= 1 && input.port <= 65535)) fail("Port: 1 to 65535");
+    await saveSetting("printerHost", host);
+    await saveSetting("printerPort", input.port);
+    return {};
+  });
+  revalidatePath("/manage");
   return r;
 }

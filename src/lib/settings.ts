@@ -20,6 +20,8 @@ export type Settings = {
   destinations: Destination[];
   returnReasons: string[];
   kinds: { taga: string; thaan: string; cut: string };
+  printerHost: string; // a label printer on the shop Wi-Fi that takes ZPL on port 9100 (empty: print from the browser)
+  printerPort: number;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -34,13 +36,14 @@ export const DEFAULT_SETTINGS: Settings = {
     { key: "retail", label: "Retail", refLabel: "Bill no. (if any)", refRequired: false, watch: false, suiting: true },
     { key: "online", label: "Online", refLabel: "Order no.", refRequired: true, watch: false, suiting: true },
     { key: "sample", label: "Sample", refLabel: "Given to (person)", refRequired: true, watch: true, suiting: false },
-    { key: "vadgaon", label: "Warehouse 1 (Vadgaon)", refLabel: "Note (if any)", refRequired: false, watch: false, suiting: true, store: true },
-    { key: "wh2", label: "Warehouse 2", refLabel: "Note (if any)", refRequired: false, watch: false, suiting: true, store: true },
-    { key: "wh3", label: "Warehouse 3", refLabel: "Note (if any)", refRequired: false, watch: false, suiting: true, store: true },
+    { key: "vadgaon", label: "Godown 2", refLabel: "Note (if any)", refRequired: false, watch: false, suiting: true, store: true },
+    { key: "discard", label: "Discard", refLabel: "Why (damaged, leftover)", refRequired: false, watch: false, suiting: true },
     { key: "other", label: "Other", refLabel: "Where and why", refRequired: true, watch: true, suiting: false },
   ],
   returnReasons: ["Customer returned", "Wrong piece sent", "Quality complaint", "Courier return (RTO)", "Sample came back", "Other"],
-  kinds: { taga: "Taga (fold)", thaan: "Book fold", cut: "Small piece" },
+  kinds: { taga: "Lump", thaan: "Book fold", cut: "Small length (SL)" },
+  printerHost: "",
+  printerPort: 9100,
 };
 
 export async function getSettings(): Promise<Settings> {
@@ -52,7 +55,7 @@ export async function getSettings(): Promise<Settings> {
   const saved = new Map(s.destinations.map((d) => [d.key, d]));
   const merged = DEFAULT_SETTINGS.destinations.map((d) => {
     const old = saved.get(d.key);
-    return old ? { ...d, ...old, store: d.store || old.store, label: d.key === "vadgaon" && old.label === "Vadgaon" ? d.label : old.label } : d;
+    return old ? { ...d, ...old, store: d.store || old.store, label: d.key === "vadgaon" && ["Vadgaon", "Warehouse 1 (Vadgaon)"].includes(old.label) ? d.label : old.label } : d;
   });
   for (const d of s.destinations) if (!merged.some((m) => m.key === d.key)) merged.push(d);
   return { ...s, destinations: merged };
@@ -67,4 +70,6 @@ export const STORAGE_KEY = "storage";
 
 /** Warehouses with no racks (Vadgaon and the others): sending there keeps the piece in stock. */
 export const stores = (s: Settings) => s.destinations.filter((d) => d.store);
+/** Places a piece can be sent that take it out of stock (Discard included). */
+export const DISCARD_KEY = "discard";
 export const destLabel = (s: Settings, key: string | null | undefined) => (key ? s.destinations.find((d) => d.key === key)?.label ?? key : "");
