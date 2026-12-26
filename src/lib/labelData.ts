@@ -5,7 +5,7 @@ import { istDay } from "./dates";
 import { getSettings } from "./settings";
 import type { LabelData } from "./labels";
 
-const KIND = { ROLL: "Roll", SUITING: "Suiting", TAGA: "Taga", THAAN: "Thaan", CUT: "Cut piece" } as const;
+const KIND = { ROLL: "Roll", SUITING: "Suiting", TAGA: "Taga", THAAN: "Book fold", CUT: "Small piece" } as const;
 
 /** What goes on each label. Never the mill's name or numbers. */
 export async function labelData(codesParam: string): Promise<LabelData[]> {

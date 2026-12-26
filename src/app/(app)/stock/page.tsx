@@ -3,11 +3,11 @@ import { prisma } from "@/lib/db";
 import { requireUser, isSupervisor, isOwner } from "@/lib/auth";
 import { getT } from "@/lib/lang";
 import { getSettings } from "@/lib/settings";
-import { stockWhere, type StockFilter } from "@/lib/stockQuery";
+import { stockWhere, statusOptions, whereLabel, millInclude, rootMill, type StockFilter } from "@/lib/stockQuery";
 import { fmtDate } from "@/lib/dates";
-import { mtr } from "@/lib/meters";
-import { Code, KindPill, PageHead, StatusPill, Stat } from "@/components/ui";
-import { IconDownload, IconSearch } from "@/components/icons";
+import { PageHead } from "@/components/ui";
+import { IconSearch } from "@/components/icons";
+import { StockTable, type StockRow } from "@/components/StockTable";
 
 export async function generateMetadata() {
   const { t } = await getT();
@@ -20,57 +20,40 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sto
   const { lang, t } = await getT();
   const f = await searchParams;
   const s = await getSettings();
-  const where = stockWhere(f, isOwner(user));
+  const owner = isOwner(user);
+  const where = stockWhere(f, owner);
   const [items, agg, racks] = await Promise.all([
-    prisma.item.findMany({ where, include: { rack: { select: { code: true } } }, orderBy: [{ createdAt: "desc" }, { code: "asc" }], take: 300 }),
+    prisma.item.findMany({ where, include: { rack: { select: { code: true, name: true } }, ...(owner ? millInclude : {}) }, orderBy: [{ createdAt: "desc" }, { code: "asc" }], take: 500 }),
     prisma.item.aggregate({ where, _count: true, _sum: { leftCm: true } }),
     prisma.rack.findMany({ where: { active: true }, select: { code: true }, orderBy: { code: "asc" } }),
   ]);
   const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]).toString();
-  const destLabel = (k: string | null) => (k ? t(s.destinations.find((d) => d.key === k)?.label ?? k) : "");
+  const rows: StockRow[] = items.map((i) => {
+    const mill = owner ? rootMill(i as never) : null;
+    return {
+      code: i.code, kind: i.kind, status: i.status, category: i.category, count: i.count, leftCm: i.leftCm, usableCm: i.usableCm,
+      where: whereLabel(i, s), cameIn: fmtDate(i.createdAt, lang), rollNo: mill?.rollNo ?? null, materialNo: mill?.materialNo ?? null,
+    };
+  });
 
   return (
     <div>
-      <PageHead icon={<IconSearch className="h-8 w-8" />} k="find" tone="bg-ink" lang={lang}>
-        {isSupervisor(user) && <a href={`/api/export/stock?${qs}`} className="btn"><IconDownload className="h-5 w-5" /> {t("Excel (CSV)")}</a>}
-      </PageHead>
-      <form className="card card-pad mb-4 grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
-        <label className="col-span-2 block"><span className="label">{t("search")}: {t("code or material no.")}</span><input name="q" defaultValue={f.q} className="input" placeholder="R7KQ2M4" /></label>
-        <Sel name="status" label={t("status")} value={f.status} options={[["", t("In the godown")], ["all", t("Everything")], ...["RECEIVED", "IN_RACK", "OUT_OF_RACK", "AT_VADGAON", "SENT", "RETURNED", "DAMAGED", "FINISHED"].map((x) => [x, t(`st_${x}`)] as [string, string])]} />
-        <Sel name="kind" label={t("kind")} value={f.kind} options={[["", t("All")], ...["ROLL", "SUITING", "TAGA", "THAAN", "CUT"].map((x) => [x, t(`k_${x}`)] as [string, string])]} />
+      <PageHead icon={<IconSearch />} k="find" tone="bg-ink" lang={lang} />
+      <form className="card mb-4 grid grid-cols-2 gap-2.5 p-3 sm:p-4 md:grid-cols-4 lg:grid-cols-7">
+        <label className="col-span-2 block"><span className="label">{t("search")}: {t("code or material no.")} · {t("* for all stock")}</span><input name="q" defaultValue={f.q} className="input input-sm" placeholder="R7KQ2M4 or *" /></label>
+        <Sel name="status" label={t("status")} value={f.status} options={statusOptions(s).map(([k, v]) => [k, t(v)] as [string, string])} />
+        <Sel name="cloth" label={t("Shirting or suiting")} value={f.cloth} options={[["", t("Both")], ["shirting", t("Shirting")], ["suiting", t("k_SUITING")]]} />
+        <Sel name="kind" label={t("Type")} value={f.kind} options={[["", t("All")], ...["ROLL", "SUITING", "TAGA", "THAAN", "CUT"].map((x) => [x, t(`k_${x}`)] as [string, string])]} />
         <Sel name="category" label={t("category")} value={f.category} options={[["", t("All")], ...s.categories.map((c) => [c, c] as [string, string])]} />
         <Sel name="rack" label={t("rack")} value={f.rack} options={[["", t("All")], ...racks.map((r) => [r.code, r.code] as [string, string])]} />
-        <label className="block"><span className="label">{t("At least (m)")}</span><input name="min" defaultValue={f.min} inputMode="decimal" className="input" /></label>
-        <div className="col-span-2 flex items-end gap-2 md:col-span-3 lg:col-span-5">
-          <button className="btn btn-primary min-h-12 px-6">{t("search")}</button>
-          <Link href="/stock" className="btn min-h-12">{t("Clear")}</Link>
+        <label className="block"><span className="label">{t("At least (m) – meters")}</span><input name="min" defaultValue={f.min} inputMode="decimal" className="input input-sm" /></label>
+        <div className="col-span-2 flex items-end gap-2 md:col-span-3 lg:col-span-6">
+          <button className="btn btn-primary min-h-10 px-6">{t("search")}</button>
+          <Link href="/stock" className="btn min-h-10">{t("Clear")}</Link>
+          <Link href="/stock?q=*" className="btn min-h-10">{t("All stock")}</Link>
         </div>
       </form>
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:max-w-lg">
-        <Stat label={t("Pieces")} value={agg._count} />
-        <Stat label={t("metersLeft")} value={mtr(agg._sum.leftCm ?? 0)} />
-      </div>
-      <div className="card overflow-x-auto">
-        <table className="tbl">
-          <thead><tr><th>{t("code")}</th><th>{t("kind")}</th><th>{t("category")}</th><th className="num">{t("count")}</th><th className="num">{t("metersLeft")}</th><th>{t("status")}</th><th>{t("rack")} / {t("sent to")}</th><th>{t("Came in")}</th></tr></thead>
-          <tbody>
-            {items.map((i) => (
-              <tr key={i.id}>
-                <td className="text-lg"><Code code={i.code} /></td>
-                <td><KindPill k={i.kind} lang={lang} /></td>
-                <td className="text-lg font-bold">{i.category}</td>
-                <td className="num">{i.count ?? "—"}</td>
-                <td className="num text-lg font-bold">{mtr(i.leftCm)}<div className="text-xs font-normal text-slate-500">of {mtr(i.usableCm)}</div></td>
-                <td><StatusPill s={i.status} lang={lang} /></td>
-                <td className="code">{i.status === "SENT" ? <span className="font-sans font-bold">{destLabel(i.destination)}</span> : i.rack?.code ?? "—"}</td>
-                <td className="whitespace-nowrap text-sm">{fmtDate(i.createdAt, lang)}</td>
-              </tr>
-            ))}
-            {!items.length && <tr><td colSpan={8} className="p-8 text-center text-lg text-slate-500">{t("Nothing found.")}</td></tr>}
-          </tbody>
-        </table>
-        {agg._count > items.length && <div className="p-3 text-center text-slate-500">{t("Showing the newest {n} of {total}. Narrow the search to see the rest.", { n: items.length, total: agg._count })}</div>}
-      </div>
+      <StockTable rows={rows} owner={owner} total={agg._count} meters={agg._sum.leftCm ?? 0} excelHref={isSupervisor(user) ? `/api/export/stock?${qs}` : null} title={t("Find stock")} />
     </div>
   );
 }
@@ -79,7 +62,7 @@ function Sel({ name, label, value, options }: { name: string; label: string; val
   return (
     <label className="block">
       <span className="label">{label}</span>
-      <select name={name} defaultValue={value ?? ""} className="input">
+      <select name={name} defaultValue={value ?? ""} className="input input-sm">
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
     </label>

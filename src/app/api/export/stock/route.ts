@@ -1,24 +1,60 @@
+import ExcelJS from "exceljs";
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { stockWhere } from "@/lib/stockQuery";
-import { csvResponse } from "@/lib/csv";
+import { getSettings } from "@/lib/settings";
+import { stockWhere, whereLabel, millInclude, rootMill } from "@/lib/stockQuery";
+import { clientWords, translate } from "@/lib/i18n";
 import { m } from "@/lib/meters";
 import { istDay } from "@/lib/dates";
 
-/** Stock list for Excel. Mill numbers only for the owner, and only when asked (?mill=1). */
+/** Stock list as an Excel file, with the header row frozen. Mill numbers only for the owner. */
 export async function GET(req: NextRequest) {
   const u = await getSession();
   if (!u || u.role === "STAFF") return NextResponse.json({ error: "Owner or supervisor only" }, { status: 403 });
   const sp = Object.fromEntries(req.nextUrl.searchParams);
-  const withMill = u.role === "OWNER" && sp.mill === "1";
-  const items = await prisma.item.findMany({ where: stockWhere(sp, u.role === "OWNER"), include: { rack: { select: { code: true } }, millRef: withMill }, orderBy: { code: "asc" }, take: 50000 });
-  const head = ["Code", "Kind", "Category", "Count", "Construction", "Finish", "Remark", "Usable m", "Left m", "Status", "Rack", "Sent to", "Reference", "Came in"];
-  if (withMill) head.push("Material no.", "Mill roll no.", "Batch no.");
-  const rows = items.map((i) => {
-    const r: (string | number | null)[] = [i.code, i.kind, i.category, i.count, i.construction, i.finish, i.remark, m(i.usableCm), m(i.leftCm), i.status, i.rack?.code ?? "", i.destination, i.destRef, istDay(i.createdAt)];
-    if (withMill) r.push(i.millRef?.materialNo ?? "", i.millRef?.rollNo ?? "", i.millRef?.batchNo ?? "");
-    return r;
+  const owner = u.role === "OWNER";
+  const s = await getSettings();
+  const items = await prisma.item.findMany({
+    where: stockWhere(sp, owner),
+    include: { rack: { select: { code: true, name: true } }, ...(owner ? millInclude : {}) },
+    orderBy: { code: "asc" }, take: 50000,
   });
-  return csvResponse(`stock-${istDay()}.csv`, [head, ...rows]);
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Stock", { views: [{ state: "frozen", ySplit: 1 }] });
+  const cols: { header: string; key: string; width: number }[] = [
+    { header: "Unique no", key: "code", width: 16 },
+    ...(owner ? [{ header: "Roll number", key: "rollNo", width: 14 }, { header: "Material no.", key: "materialNo", width: 14 }] : []),
+    { header: "Meters", key: "meters", width: 10 },
+    { header: "Type", key: "kind", width: 13 },
+    { header: "Status", key: "status", width: 16 },
+    { header: "Location", key: "where", width: 22 },
+    { header: "Category", key: "category", width: 10 },
+    { header: "Count", key: "count", width: 8 },
+    { header: "Construction", key: "construction", width: 14 },
+    { header: "Finish", key: "finish", width: 14 },
+    { header: "Remark", key: "remark", width: 22 },
+    { header: "Reference", key: "ref", width: 20 },
+    { header: "Came in", key: "cameIn", width: 12 },
+  ];
+  ws.columns = cols;
+  ws.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+  ws.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0B1220" } };
+  for (const i of items) {
+    const mill = owner ? rootMill(i as never) : null;
+    ws.addRow({
+      code: i.code, rollNo: mill?.rollNo ?? "", materialNo: mill?.materialNo ?? "", meters: Number(m(i.leftCm)),
+      kind: translate("en", `k_${i.kind}`), status: clientWords(translate("en", `st_${i.status}`)), where: whereLabel(i, s),
+      category: i.category, count: i.count ?? "", construction: i.construction ?? "", finish: i.finish ?? "", remark: i.remark ?? "",
+      ref: i.destRef ?? "", cameIn: istDay(i.createdAt),
+    });
+  }
+  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: cols.length } };
+  const buf = await wb.xlsx.writeBuffer();
+  return new NextResponse(buf as ArrayBuffer, {
+    headers: {
+      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": `attachment; filename="stock-${istDay()}.xlsx"`,
+    },
+  });
 }

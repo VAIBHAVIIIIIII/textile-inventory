@@ -2,7 +2,7 @@ import { Prisma, type ItemKind, type ItemStatus } from "@prisma/client";
 import { prisma, type Tx } from "../db";
 import { childCode, MAX_CHILDREN, MAX_DEPTH, newTopCode, parseScan } from "../codes";
 import { mtr } from "../meters";
-import { getSettings, type Settings } from "../settings";
+import { getSettings, destLabel, type Settings } from "../settings";
 import { translate, type Msg, type Params } from "../i18n";
 
 /** A mistake staff can fix (shown to them in plain words). */
@@ -63,7 +63,7 @@ async function findRack(db: Db, raw: string) {
 
 export type ScanResult =
   | { type: "rack"; code: string; id: number; godown: string; name: string | null; itemCount: number }
-  | { type: "item"; code: string; kind: ItemKind; status: ItemStatus; rack: string | null; leftCm: number; usableCm: number; category: string; destination: string | null }
+  | { type: "item"; code: string; kind: ItemKind; status: ItemStatus; rack: string | null; leftCm: number; usableCm: number; category: string; destination: string | null; destLabel: string }
   | { type: "error"; message: string; msg: Msg };
 
 export async function lookup(raw: string): Promise<ScanResult> {
@@ -80,6 +80,7 @@ export async function lookup(raw: string): Promise<ScanResult> {
   return {
     type: "item", code: item.code, kind: item.kind, status: item.status, rack: item.rack?.code ?? null,
     leftCm: item.leftCm, usableCm: item.usableCm, category: item.category, destination: item.destination,
+    destLabel: destLabel(await getSettings(), item.destination),
   };
 }
 
@@ -96,6 +97,7 @@ export type InwardRow = {
   finish?: string | null;
   remark?: string | null;
   millCm: number;
+  sample?: boolean; // the 0.4 m sample was cut off this roll (by choice, roll by roll)
 };
 
 export type InwardInput = {
@@ -131,8 +133,9 @@ export async function createInward(input: InwardInput, userId: number, settings?
     if (!(r.millCm > 0)) fail("Row {n}: enter the meters", { n: i + 1 });
     if (r.count !== null && r.count !== undefined && (!Number.isInteger(r.count) || r.count < 0)) fail("Row {n}: count must be a whole number", { n: i + 1 });
   });
-  const trim = input.kind === "ROLL" || s.trimSuiting ? s.trimCm : 0;
+  const trimOf = (r: InwardRow) => (r.sample ? s.trimCm : 0);
   input.rows.forEach((r, i) => {
+    const trim = trimOf(r);
     if (r.millCm - trim <= 0) fail("Row {n}: {m} is not more than the {trim} trim", { n: i + 1, m: mtr(r.millCm), trim: mtr(trim) });
   });
 
@@ -177,6 +180,7 @@ export async function createInward(input: InwardInput, userId: number, settings?
       const codes: string[] = [];
       for (const r of input.rows) {
         const code = await uniqueTopCode(t, input.kind === "ROLL" ? "R" : "S", taken);
+        const trim = trimOf(r);
         const usable = r.millCm - trim;
         const item = await t.item.create({
           data: {
@@ -192,7 +196,7 @@ export async function createInward(input: InwardInput, userId: number, settings?
           },
         });
         await t.event.create({
-          data: { type: "INWARD", itemId: item.id, cm: usable, userId, note: trim ? `${mtr(r.millCm)} from mill, ${mtr(trim)} trimmed` : null },
+          data: { type: "INWARD", itemId: item.id, cm: usable, userId, note: trim ? `${mtr(r.millCm)} from mill, ${mtr(trim)} sample cut` : null },
         });
         codes.push(code);
       }
@@ -209,18 +213,20 @@ export type PutAwayResult = { ok: true; code: string; rack: string; moved: strin
 export async function putAway(rackRaw: string, itemRaw: string, userId: number): Promise<PutAwayResult> {
   return withRetry(() =>
     tx(async (t) => {
+      const s = await getSettings();
+      const isStore = (k: string | null) => !!s.destinations.find((d) => d.key === k)?.store;
       const rack = await findRack(t, rackRaw);
       const item = await findItem(t, itemRaw);
       if (item.status === "FINISHED") fail("{code} is used up. Nothing is left on it", { code: item.code });
-      // Older data marked Vadgaon pieces as sent; they can come back to a rack too.
-      if (item.status === "SENT" && item.destination !== "vadgaon") {
-        fail("{code} was sent out ({dest}). Scan it on Return first", { code: item.code, dest: `@d_${item.destination}` });
+      // Older data marked warehouse pieces as sent; they can come back to a location too.
+      if (item.status === "SENT" && !isStore(item.destination)) {
+        fail("{code} was sent out ({dest}). Scan it on Return first", { code: item.code, dest: destLabel(s, item.destination) });
       }
       if (item.rackId === rack.id) {
         return { ok: true as const, code: item.code, rack: rack.code, moved: null, already: true, ...say("{code} is already in {rack}", { code: item.code, rack: rack.code }) };
       }
       const from = item.rack?.code ?? null;
-      const fromVadgaon = item.status === "AT_VADGAON" || (item.status === "SENT" && item.destination === "vadgaon");
+      const fromStore = item.status === "AT_VADGAON" || (item.status === "SENT" && isStore(item.destination));
       const wasInRack = item.status === "IN_RACK" || (item.status === "DAMAGED" && item.rackId !== null);
       await t.item.update({
         where: { id: item.id },
@@ -233,7 +239,7 @@ export async function putAway(rackRaw: string, itemRaw: string, userId: number):
       await t.event.create({
         data: {
           type: wasInRack ? "MOVED" : "PUT_AWAY", itemId: item.id, fromRackId: wasInRack ? item.rackId : null, toRackId: rack.id, userId,
-          note: fromVadgaon ? "Back from Vadgaon" : item.status === "RETURNED" ? "Back after return" : null,
+          note: fromStore ? `Back from ${destLabel(s, item.destination ?? "vadgaon")}` : item.status === "RETURNED" ? "Back after return" : null,
         },
       });
       return {
@@ -330,9 +336,9 @@ export async function cut(input: CutInput, userId: number) {
           code, kind: input.kind, parentId: parent.id, depth: parent.depth + 1, category: parent.category, count: parent.count,
           construction: parent.construction, finish: parent.finish, remark: parent.remark,
           usableCm: input.cm, leftCm: input.cm,
-          // A piece cut at Vadgaon stays at Vadgaon until it is sent on or brought back.
+          // A piece cut at a warehouse stays there until it is sent on or brought back.
           status: parent.status === "AT_VADGAON" ? "AT_VADGAON" : "OUT_OF_RACK",
-          destination: parent.status === "AT_VADGAON" ? "vadgaon" : input.destination || null, createdById: userId,
+          destination: parent.status === "AT_VADGAON" ? parent.destination ?? "vadgaon" : input.destination || null, createdById: userId,
         },
       });
       await t.event.create({
@@ -363,22 +369,22 @@ export async function send(input: SendInput, userId: number) {
   if (dest!.key === "dispatch" && s.dispatchTypes.length && !input.platform) fail("Choose the dispatch type");
   // Online keeps the site, dispatch keeps the dispatch type, in the same field.
   const subType = dest!.key === "online" || dest!.key === "dispatch" ? input.platform?.trim() || null : null;
-  const toVadgaon = dest!.key === "vadgaon";
+  const toStore = !!dest!.store;
   return withRetry(() =>
     tx(async (t) => {
       const done: string[] = [];
       for (const raw of input.codes) {
         const item = await findItem(t, raw);
-        if (item.status === "SENT") fail("{code} was already sent ({dest})", { code: item.code, dest: `@d_${item.destination}` });
-        if (toVadgaon && item.status === "AT_VADGAON") fail("{code} is already at Vadgaon", { code: item.code });
+        if (item.status === "SENT") fail("{code} was already sent ({dest})", { code: item.code, dest: destLabel(s, item.destination) });
+        if (toStore && item.status === "AT_VADGAON" && (item.destination ?? "vadgaon") === dest!.key) fail("{code} is already at {dest}", { code: item.code, dest: dest!.label });
         if (item.status === "FINISHED") fail("{code} is used up", { code: item.code });
         if (item.status === "DAMAGED") fail("{code} is marked damaged", { code: item.code });
         if (item.kind === "SUITING" && !dest!.suiting) fail("Suiting can't go to {dest}", { dest: `@${dest!.label}` });
         await t.item.update({
           where: { id: item.id },
           data: {
-            // Vadgaon is a second godown with no racks: pieces there are still stock.
-            status: toVadgaon ? "AT_VADGAON" : "SENT", destination: dest!.key, destRef: input.reference?.trim() || null,
+            // A warehouse with no racks (like Vadgaon): pieces there are still stock.
+            status: toStore ? "AT_VADGAON" : "SENT", destination: dest!.key, destRef: input.reference?.trim() || null,
             platform: subType, sentAt: new Date(), rackId: null,
           },
         });
@@ -388,7 +394,7 @@ export async function send(input: SendInput, userId: number) {
             reference: [subType, input.reference?.trim()].filter(Boolean).join(" · ") || null,
             note: [
               item.rackId ? `Taken straight from ${item.rack?.code}` : null,
-              item.status === "AT_VADGAON" ? "Sent from Vadgaon" : null,
+              item.status === "AT_VADGAON" ? `Sent from ${destLabel(s, item.destination ?? "vadgaon")}` : null,
               input.note?.trim() || null,
             ].filter(Boolean).join(". ") || null,
           },
@@ -577,7 +583,7 @@ export async function kundli(raw: string, withMill: boolean) {
 
 export function statusWord(s: ItemStatus) {
   return {
-    RECEIVED: "received, not in a rack yet", IN_RACK: "in rack", OUT_OF_RACK: "out of rack", SENT: "sent out", AT_VADGAON: "at Vadgaon godown",
-    RETURNED: "returned, waiting for a rack", DAMAGED: "damaged", FINISHED: "used up",
+    RECEIVED: "no location yet", IN_RACK: "in location", OUT_OF_RACK: "out of location", SENT: "sent out", AT_VADGAON: "at a warehouse",
+    RETURNED: "rebook (came back)", DAMAGED: "damaged", FINISHED: "finished",
   }[s];
 }

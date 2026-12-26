@@ -24,6 +24,6 @@ export async function GET(req: NextRequest) {
     e.fromRack?.code ?? "", e.toRack?.code ?? "", e.destination ?? "", e.reference ?? "", e.childCode ?? "", e.warning ? "Yes" : "", e.note ?? "",
   ]);
   return csvResponse(`events-${from}${to !== from ? `-to-${to}` : ""}.csv`, [
-    ["Time", "Staff", "Code", "Category", "Action", "Meters", "From rack", "To rack", "Destination", "Reference", "Piece made", "Problem", "Note"], ...rows,
+    ["Time", "Staff", "Code", "Category", "Action", "Meters", "From location", "To location", "Destination", "Reference", "Piece made", "Problem", "Note"], ...rows,
   ]);
 }

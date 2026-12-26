@@ -34,8 +34,8 @@ export function Code({ code, link = true }: { code: string; link?: boolean }) {
 export function PageHead({ icon, k, title, sub, tone, lang, children }: { icon: React.ReactNode; k?: Key; title?: string; sub?: string; tone: string; lang: Lang; children?: React.ReactNode }) {
   const main = title ?? translate(lang, k!);
   return (
-    <div className="mb-6 flex flex-wrap items-center gap-4">
-      <span className={`chip h-12 w-12 [&_svg]:h-6 [&_svg]:w-6 ${tone}`}>{icon}</span>
+    <div className="mb-4 flex flex-wrap items-center gap-3 sm:mb-6 sm:gap-4">
+      <span className={`chip h-10 w-10 sm:h-12 sm:w-12 [&_svg]:h-5 [&_svg]:w-5 sm:[&_svg]:h-6 sm:[&_svg]:w-6 ${tone}`}>{icon}</span>
       <div className="min-w-0 leading-tight">
         <h1>{main}</h1>
         {sub && <div className="mt-0.5 text-[15px] text-slate-500">{sub}</div>}
@@ -55,7 +55,7 @@ export function Stat({ label, value, tone = "bg-white", sub }: { label: string; 
   const DOT: Record<string, string> = { amber: "bg-amber-400", emerald: "bg-emerald-400", indigo: "bg-indigo-400", pink: "bg-pink-400", rose: "bg-rose-500", sky: "bg-sky-400" };
   const dot = DOT[tone.match(/bg-(\w+)-/)?.[1] ?? ""];
   return (
-    <div className="card p-4 sm:p-5">
+    <div className="card p-3 sm:p-5">
       <div className="flex items-center gap-2 text-[13px] font-medium text-slate-500">
         {dot && <span className={`h-2 w-2 rounded-full ${dot}`} />}
         {label}

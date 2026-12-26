@@ -100,7 +100,7 @@ export function Cut({ initialCode, destinations, owner }: { initialCode: string;
         <div className="space-y-4 rounded-2xl bg-emerald-600 p-5 text-white shadow-lg">
           <div className="text-lg font-bold tracking-widest opacity-90">{t("✓ NEW PIECE MADE")}</div>
           <div className="code text-5xl sm:text-6xl">{done.code}</div>
-          <div className="text-2xl font-bold">{t("{m} cut from {code}", { m: mtr(done.cm), code: done.parent })}</div>
+          <div className="text-xl sm:text-2xl font-bold">{t("{m} cut from {code}", { m: mtr(done.cm), code: done.parent })}</div>
           <Link href={`/labels/print?codes=${done.code}&auto=1`} className="btn btn-lg w-full border-white bg-white text-emerald-800 sm:w-auto">
             <IconPrinter /> {t("printLabel")}
           </Link>
@@ -146,9 +146,9 @@ export function Cut({ initialCode, destinations, owner }: { initialCode: string;
           <div className="grid gap-2">
             {list.map((r) => (
               <button key={r.code} onClick={() => { setRoll(r); setKind(null); setMeters(""); }} className={`flex flex-wrap items-center gap-x-5 gap-y-1 rounded-2xl border-2 p-3 text-left ${roll?.code === r.code ? "border-ink bg-ink text-white" : "border-slate-200 bg-white hover:border-slate-400"}`}>
-                <span className="code text-2xl">{r.code}</span>
+                <span className="code text-xl sm:text-2xl">{r.code}</span>
                 <span className="text-lg font-bold">{t(`k_${r.kind}`)}</span>
-                <span className="text-2xl font-bold tabular-nums">{mtr(r.leftCm)} <span className="text-base font-semibold opacity-70">{t("left")}</span></span>
+                <span className="text-xl sm:text-2xl font-bold tabular-nums">{mtr(r.leftCm)} <span className="text-base font-semibold opacity-70">{t("left")}</span></span>
                 <span className="text-lg">{t("rack")}: <b className="font-mono">{r.rack ?? "—"}</b></span>
                 <span className="text-lg">{t("Cat {c}", { c: r.category })}{r.count !== null ? ` · ${t("Count {n}", { n: r.count })}` : ""}</span>
               </button>
@@ -163,7 +163,7 @@ export function Cut({ initialCode, destinations, owner }: { initialCode: string;
           <div className="grid grid-cols-3 gap-3">
             {kinds.map((k) => (
               <button key={k} onClick={() => setKind(k)} className={`choice ${kind === k ? "choice-on" : ""}`}>
-                <span className="text-2xl">{k === "TAGA" ? "▭" : k === "THAAN" ? "▤" : "✂"}</span>
+                <span className="text-xl sm:text-2xl">{k === "TAGA" ? "▭" : k === "THAAN" ? "▤" : "✂"}</span>
                 {t(`k_${k}`)}
               </button>
             ))}
@@ -181,10 +181,10 @@ export function Cut({ initialCode, destinations, owner }: { initialCode: string;
               onChange={(e) => setMeters(e.target.value.replace(/[^\d.]/g, ""))}
               inputMode="decimal"
               placeholder="0"
-              className={`w-48 rounded-2xl border-2 px-4 py-3 text-right font-mono text-4xl font-bold focus:outline-none ${tooMuch ? "border-ret bg-rose-50" : "border-ink"}`}
+              className={`w-48 rounded-2xl border-2 px-4 py-3 text-right font-mono text-3xl sm:text-4xl font-bold focus:outline-none ${tooMuch ? "border-ret bg-rose-50" : "border-ink"}`}
               onKeyDown={(e) => { if (e.key === "Enter") confirm(); }}
             />
-            <span className="text-3xl font-bold">m</span>
+            <span className="text-2xl sm:text-3xl font-bold">m</span>
             <span className="text-lg">{t("of {m} left", { m: mtr(roll.leftCm) })}</span>
             <button type="button" onClick={() => setMeters(m(roll.leftCm))} className="btn">{t("All ({m})", { m: mtr(roll.leftCm) })}</button>
           </div>
@@ -198,7 +198,7 @@ export function Cut({ initialCode, destinations, owner }: { initialCode: string;
             ))}
           </div>
 
-          <button onClick={confirm} disabled={!canGo} className="btn btn-lg btn-go mt-2 w-full text-2xl">
+          <button onClick={confirm} disabled={!canGo} className="btn btn-lg btn-go mt-2 w-full text-xl sm:text-2xl">
             ✂ {t("Cut")} {cm ? mtr(cm) : ""} {kind ? `· ${t(`k_${kind}`)}` : ""}
           </button>
         </section>

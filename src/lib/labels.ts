@@ -13,7 +13,7 @@ const esc = (s: string) => s.replace(/[\^~\\]/g, " ");
 /** The small line under a rack or spot code. */
 export function rackLine(l: { godown: string; name: string | null }) {
   if (l.name) return `SPOT · ${l.name.toUpperCase()}`;
-  return `RACK · ${l.godown === "VADGAON" ? "VADGAON" : "MAIN GODOWN"}`;
+  return `LOCATION · ${l.godown === "VADGAON" ? "VADGAON" : "MAIN GODOWN"}`;
 }
 
 /**
@@ -37,7 +37,7 @@ export function zpl(l: LabelData): string {
       `^FO30,165^A0N,64,64^FD${esc(l.code)}^FS`,
       `^FO30,245^A0N,34,34^FD${esc(l.kindLabel)}  Cat ${esc(l.category)}${l.count !== null ? `  Count ${l.count}` : ""}^FS`,
       `^FO30,290^A0N,34,34^FD${esc(mtr(l.meters))}   In ${esc(l.date)}^FS`,
-      `^FO30,335^A0N,34,34^FDRack: ${esc(l.rack ?? "____________")}^FS`,
+      `^FO30,335^A0N,34,34^FDLocation: ${esc(l.rack ?? "____________")}^FS`,
       "^XZ",
     ].join("\n");
   }

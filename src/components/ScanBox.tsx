@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { IconCamera, IconScan } from "./icons";
+import { locationChoicesAction } from "@/app/actions/scan";
 import { CameraScanner } from "./CameraScanner";
 import { useT } from "./lang";
 
@@ -15,6 +16,7 @@ export function ScanBox({
   busy,
   tone = "bg-ink",
   autoFocus = true,
+  pickLocation = false,
 }: {
   prompt: string;
   sub?: string;
@@ -22,11 +24,17 @@ export function ScanBox({
   busy?: boolean;
   tone?: string;
   autoFocus?: boolean;
+  /** Also offer every location in a list, for when there is no scanner or the label is torn. */
+  pickLocation?: boolean;
 }) {
   const { t } = useT();
   const ref = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState("");
   const [camera, setCamera] = useState(false);
+  const [choices, setChoices] = useState<{ value: string; label: string }[]>([]);
+  useEffect(() => {
+    if (pickLocation) locationChoicesAction().then(setChoices).catch(() => setChoices([]));
+  }, [pickLocation]);
 
   // Desktops and handheld scanners: keep the box ready. Phones: don't pop the keyboard on their own.
   const desk = () => typeof window !== "undefined" && window.matchMedia("(pointer: fine)").matches;
@@ -74,18 +82,18 @@ export function ScanBox({
   submitRef.current = submit;
 
   return (
-    <div className={`relative overflow-hidden rounded-2xl p-5 text-white shadow-lg shadow-slate-900/10 sm:p-6 ${tone}`}>
+    <div className={`relative overflow-hidden rounded-2xl p-3.5 text-white shadow-lg shadow-slate-900/10 sm:p-5 ${tone}`}>
       <div aria-hidden className="pointer-events-none absolute -top-16 -right-12 h-48 w-48 rounded-full bg-white/10" />
       <div aria-hidden className="pointer-events-none absolute -bottom-20 right-24 h-40 w-40 rounded-full bg-white/5" />
       <div className="relative flex items-center gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20"><IconScan className="h-6 w-6" /></span>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20 sm:h-11 sm:w-11"><IconScan className="h-5 w-5 sm:h-6 sm:w-6" /></span>
         <div>
-          <div className="text-lg font-bold leading-tight tracking-tight sm:text-xl">{prompt}</div>
+          <div className="text-base font-bold leading-tight tracking-tight sm:text-xl">{prompt}</div>
           {sub && <div className="text-sm text-white/75">{sub}</div>}
         </div>
       </div>
       <form
-        className="relative mt-4 flex gap-2"
+        className="relative mt-3 flex gap-1.5 sm:mt-4 sm:gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           submit(value);
@@ -102,13 +110,23 @@ export function ScanBox({
           placeholder={t("scanHint")}
           aria-label={prompt}
           disabled={busy}
-          className="min-h-14 min-w-0 flex-1 rounded-xl border-0 bg-white px-4 py-3 font-mono text-xl font-semibold tracking-wider text-ink uppercase shadow-sm placeholder:font-sans placeholder:text-[15px] placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-white/40"
+          className="min-h-12 min-w-0 flex-1 rounded-xl border-0 bg-white px-3 py-2 font-mono text-lg sm:min-h-14 sm:px-4 sm:text-xl font-semibold tracking-wider text-ink uppercase shadow-sm placeholder:font-sans placeholder:text-[15px] placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-white/40"
         />
-        <button type="button" onClick={() => setCamera(true)} className="flex min-w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl bg-white/15 px-3 text-xs font-semibold ring-1 ring-white/25 hover:bg-white/25" aria-label={t("camera")}>
-          <IconCamera className="h-6 w-6" />
+        <button type="submit" disabled={busy || !value.trim()} className="shrink-0 rounded-xl bg-white px-4 text-base font-bold text-ink shadow-sm hover:bg-slate-100 disabled:opacity-50">{t("OK")}</button>
+        <button type="button" onClick={() => setCamera(true)} className="flex min-w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl bg-white/15 px-2 text-[11px] font-semibold ring-1 ring-white/25 hover:bg-white/25" aria-label={t("camera")}>
+          <IconCamera className="h-5 w-5" />
           <span>{t("camera")}</span>
         </button>
       </form>
+      {pickLocation && choices.length > 0 && (
+        <label className="relative mt-2 flex flex-col gap-1 text-sm text-white/85 sm:flex-row sm:items-center sm:gap-2">
+          <span className="shrink-0">{t("No scanner? Choose the location:")}</span>
+          <select value="" onChange={(e) => e.target.value && submit(e.target.value)} disabled={busy} className="min-h-10 w-full min-w-0 flex-1 rounded-lg border-0 bg-white/95 px-2 text-[15px] text-ink">
+            <option value="">{t("Choose…")}</option>
+            {choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+          </select>
+        </label>
+      )}
       {camera && (
         <CameraScanner
           onClose={() => setCamera(false)}

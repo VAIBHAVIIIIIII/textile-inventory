@@ -71,7 +71,7 @@ function Label({ l }: { l: LabelData }) {
         {l.kindLabel} · Cat {l.category}{l.count !== null ? ` · Count ${l.count}` : ""}
       </div>
       <div style={{ fontSize: "3.6mm", fontWeight: 700, lineHeight: 1.25 }}>{mtr(l.meters)} · In {l.date}</div>
-      <div style={{ fontSize: "3.6mm", fontWeight: 700, lineHeight: 1.25 }}>Rack: {l.rack ?? "________"}</div>
+      <div style={{ fontSize: "3.6mm", fontWeight: 700, lineHeight: 1.25 }}>Location: {l.rack ?? "________"}</div>
     </div>
   );
 }

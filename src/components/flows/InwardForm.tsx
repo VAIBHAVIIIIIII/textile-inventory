@@ -9,10 +9,11 @@ import { beep } from "../feedback";
 import { useT } from "../lang";
 import { IconInward, IconScan, IconX } from "../icons";
 
-type Row = { materialNo: string; rollNo: string; batchNo: string; millBarcode: string; category: string; count: string; construction: string; finish: string; remark: string; meters: string };
+type Row = { materialNo: string; rollNo: string; batchNo: string; millBarcode: string; category: string; count: string; construction: string; finish: string; remark: string; meters: string; sample: boolean };
 const blank = (prev?: Row): Row => ({
   materialNo: prev?.materialNo ?? "", rollNo: "", batchNo: prev?.batchNo ?? "", millBarcode: "",
   category: prev?.category ?? "", count: prev?.count ?? "", construction: prev?.construction ?? "", finish: prev?.finish ?? "", remark: "", meters: "",
+  sample: prev?.sample ?? false,
 });
 
 /**
@@ -35,7 +36,8 @@ export function InwardForm({ merchants, categories, trimCm, trimSuiting, today }
   const [millScan, setMillScan] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const trim = kind === "ROLL" || trimSuiting ? trimCm : 0;
+  const trimOf = (r: Row) => (r.sample ? trimCm : 0);
+  const [tried, setTried] = useState(false);
   const set = (i: number, k: keyof Row, v: string) => setRows((r) => r.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const totalMill = rows.reduce((a, r) => a + (toCm(r.meters) ?? 0), 0);
   const filled = rows.filter((r) => toCm(r.meters));
@@ -59,7 +61,11 @@ export function InwardForm({ merchants, categories, trimCm, trimSuiting, today }
     else { setMerchantId("new"); setMerchantName(d.merchantName ?? ""); }
     setInvoiceNo(d.invoiceNo);
     if (d.date) setDate(d.date);
-    setRows(d.rows.map((x) => ({ ...blank(), materialNo: x.materialNo, rollNo: x.rollNo, batchNo: x.batchNo, meters: x.meters, remark: x.remark })));
+    setRows(d.rows.map((x) => ({
+      ...blank(), materialNo: x.materialNo, rollNo: x.rollNo, batchNo: x.batchNo, meters: x.meters, remark: x.remark,
+      category: x.category && categories.includes(x.category) ? x.category : "", count: x.count ?? "", sample: !!x.sample,
+      construction: x.construction ?? "", finish: x.finish ?? "",
+    })));
     setBanner({ kind: d.warnings.length ? "warn" : "ok", text: t("{n} rolls read from bill {bill}", { n: d.rows.length, bill: d.invoiceNo }), sub: d.warnings.length ? d.warnings.map(tx).join(". ") : t("Now choose the category for each roll") });
     beep(d.warnings.length ? "warn" : "ok");
   };
@@ -77,6 +83,13 @@ export function InwardForm({ merchants, categories, trimCm, trimSuiting, today }
   };
 
   const save = async () => {
+    setTried(true);
+    if (problems.length) {
+      setBanner({ kind: "error", text: t("Before saving:"), sub: problems.join(". ") });
+      beep("error");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
     setBusy(true);
     const r = await createInwardAction({
       merchantId: merchantId && merchantId !== "new" ? Number(merchantId) : null,
@@ -84,7 +97,7 @@ export function InwardForm({ merchants, categories, trimCm, trimSuiting, today }
       invoiceNo, inwardDate: date, kind,
       rows: filled.map((x) => ({
         materialNo: x.materialNo, rollNo: x.rollNo, batchNo: x.batchNo, millBarcode: x.millBarcode, category: x.category,
-        count: x.count ? Number(x.count) : null, construction: x.construction, finish: x.finish, remark: x.remark, millCm: toCm(x.meters)!,
+        count: x.count ? Number(x.count) : null, construction: x.construction, finish: x.finish, remark: x.remark, millCm: toCm(x.meters)!, sample: x.sample,
       })),
     });
     setBusy(false);
@@ -94,7 +107,15 @@ export function InwardForm({ merchants, categories, trimCm, trimSuiting, today }
   };
 
   const missingCat = filled.some((r) => !r.category);
-  const ready = (merchantId && (merchantId !== "new" || merchantName.trim())) && invoiceNo.trim() && filled.length > 0 && !missingCat && !busy;
+  // The save button always works; pressing it says exactly what is still missing.
+  const noMerchant = !merchantId || (merchantId === "new" && !merchantName.trim());
+  const problems = [
+    noMerchant ? t("Choose the merchant") : null,
+    !invoiceNo.trim() ? t("Enter the invoice no.") : null,
+    !filled.length ? t("Enter the meters for at least one roll") : null,
+    missingCat ? t("Choose a category for every roll") : null,
+  ].filter(Boolean) as string[];
+  const bad = (on: boolean) => (tried && on ? "border-ret ring-4 ring-rose-100" : "");
 
   return (
     <div className="space-y-4">
@@ -103,28 +124,30 @@ export function InwardForm({ merchants, categories, trimCm, trimSuiting, today }
 
       <section className="card card-pad space-y-4">
         <div className="grid grid-cols-2 gap-3">
-          <button onClick={() => setKind("ROLL")} className={`choice ${kind === "ROLL" ? "choice-on" : ""}`}>{t("k_ROLL")}<span className="text-sm font-semibold opacity-75">{t("Shirting and others · {m} trim", { m: mtr(trimCm) })}</span></button>
-          <button onClick={() => setKind("SUITING")} className={`choice ${kind === "SUITING" ? "choice-on" : ""}`}>{t("k_SUITING")}<span className="text-sm font-semibold opacity-75">{trimSuiting ? t("Book fold · {m} trim", { m: mtr(trimCm) }) : t("Book fold · no trim")}</span></button>
+          <button onClick={() => setKind("ROLL")} className={`choice ${kind === "ROLL" ? "choice-on" : ""}`}>{t("Shirting")}<span className="text-sm font-medium opacity-75">{t("Codes start with R")}</span></button>
+          <button onClick={() => setKind("SUITING")} className={`choice ${kind === "SUITING" ? "choice-on" : ""}`}>{t("k_SUITING")}<span className="text-sm font-medium opacity-75">{t("Codes start with S")}</span></button>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="block">
             <span className="label">{t("Merchant *")}</span>
-            <select value={merchantId} onChange={(e) => setMerchantId(e.target.value)} className="input">
+            <select value={merchantId} onChange={(e) => setMerchantId(e.target.value)} className={`input ${bad(noMerchant)}`}>
               <option value="">{t("Choose…")}</option>
               {merchants.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
               <option value="new">{t("+ New merchant")}</option>
             </select>
             {merchantId === "new" && <input value={merchantName} onChange={(e) => setMerchantName(e.target.value)} placeholder={t("Merchant name")} className="input mt-2" />}
           </label>
-          <label className="block"><span className="label">{t("Invoice no. *")}</span><input value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} className="input" /></label>
+          <label className="block"><span className="label">{t("Invoice no. *")}</span><input value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} className={`input ${bad(!invoiceNo.trim())}`} /></label>
           <label className="block"><span className="label">{t("Inward date")}</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="input" /></label>
         </div>
         <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
-          <span className="font-bold">{t("Have the mill's packing list file?")}</span>
+          <span className="font-semibold">{t("Rolls in an Excel file?")}</span>
           <label className="btn cursor-pointer">
             {t("Import XLS / CSV")}
             <input ref={fileRef} type="file" accept=".xls,.xlsx,.csv,.txt" className="sr-only" onChange={(e) => e.target.files?.[0] && importFile(e.target.files[0])} />
           </label>
+          <a href="/api/template/inward" className="btn">{t("Download Excel template")}</a>
+          <span className="w-full text-sm text-slate-500">{t("Fill the template, one row per roll, then import it. The mill's own packing list also works if it has a bill no. and a roll table.")}</span>
         </div>
         {preview && (
           <div className="rounded-2xl border-2 border-inw p-3">
@@ -143,7 +166,7 @@ export function InwardForm({ merchants, categories, trimCm, trimSuiting, today }
       <section className="card card-pad space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2>{t("Rolls in this delivery: {n}", { n: filled.length })}</h2>
-          <div className="text-lg">{t("Mill meters {a} · usable {b}", { a: mtr(totalMill), b: mtr(Math.max(0, totalMill - trim * filled.length)) })}</div>
+          <div className="text-base">{t("Mill meters {a} · usable {b}", { a: mtr(totalMill), b: mtr(Math.max(0, totalMill - filled.reduce((a, r) => a + trimOf(r), 0))) })}</div>
         </div>
         <form onSubmit={(e) => { e.preventDefault(); addFromMillScan(millScan); }} className="flex items-center gap-2 rounded-2xl bg-inw/10 p-2">
           <IconScan className="h-7 w-7 shrink-0 text-inw" />
@@ -165,7 +188,7 @@ export function InwardForm({ merchants, categories, trimCm, trimSuiting, today }
                   <F label={t("Batch / lot no.")} v={r.batchNo} on={(v) => set(i, "batchNo", v)} />
                   <label className="block">
                     <span className="label">{t("category")} *</span>
-                    <select value={r.category} onChange={(e) => set(i, "category", e.target.value)} className={`input input-sm ${!r.category && cm ? "border-ret" : ""}`}>
+                    <select value={r.category} onChange={(e) => set(i, "category", e.target.value)} className={`input input-sm ${!r.category && (cm || tried) ? "border-ret" : ""}`}>
                       <option value="">—</option>
                       {categories.map((c) => <option key={c} value={c}>{c}</option>)}
                     </select>
@@ -173,12 +196,16 @@ export function InwardForm({ merchants, categories, trimCm, trimSuiting, today }
                   <F label={t("count")} v={r.count} on={(v) => set(i, "count", v.replace(/\D/g, ""))} num />
                   <label className="block">
                     <span className="label">{t("Mill meters *")}</span>
-                    <input value={r.meters} onChange={(e) => set(i, "meters", e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" className="input input-sm text-right font-bold" />
-                    {cm ? <span className="mt-1 block text-sm font-bold text-emerald-700">→ {t("{m} usable", { m: mtr(cm - trim) })}</span> : null}
+                    <input value={r.meters} onChange={(e) => set(i, "meters", e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" className={`input input-sm text-right font-bold ${tried && !filled.length && i === 0 ? "border-ret" : ""}`} />
+                    {cm ? <span className="mt-1 block text-sm font-semibold text-emerald-700">→ {t("{m} usable", { m: mtr(cm - trimOf(r)) })}</span> : null}
                   </label>
                   <F label={t("Construction")} v={r.construction} on={(v) => set(i, "construction", v)} />
                   <F label={t("Finish")} v={r.finish} on={(v) => set(i, "finish", v)} />
                   <div className="col-span-2"><F label={t("Remark")} v={r.remark} on={(v) => set(i, "remark", v)} /></div>
+                  <label className="col-span-2 flex min-h-12 cursor-pointer items-center gap-3 self-end rounded-xl border border-slate-200 bg-slate-50 px-3 sm:col-span-2">
+                    <input type="checkbox" checked={r.sample} onChange={(e) => setRows((x) => x.map((y, j) => (j === i ? { ...y, sample: e.target.checked } : y)))} className="h-5 w-5" />
+                    <span className="text-[15px] font-medium">{t("{m} sample cut from this roll", { m: mtr(trimCm) })}</span>
+                  </label>
                 </div>
               </div>
             );
@@ -188,10 +215,10 @@ export function InwardForm({ merchants, categories, trimCm, trimSuiting, today }
       </section>
 
       <div className="sticky bottom-2 z-10">
-        <button onClick={save} disabled={!ready} className="btn btn-lg btn-go w-full text-2xl shadow-lg">
+        <button onClick={save} disabled={busy} className="btn btn-lg btn-go w-full text-lg shadow-lg">
           ✓ {t(filled.length === 1 ? "Save {n} roll and make labels" : "Save {n} rolls and make labels", { n: filled.length })}
         </button>
-        {missingCat && <div className="mt-1 rounded-xl bg-white p-2 text-center font-bold text-ret">{t("Choose a category for every roll")}</div>}
+        {tried && problems.length > 0 && <div className="mt-1 rounded-xl bg-white p-2 text-center font-semibold text-ret shadow">{problems.join(" · ")}</div>}
       </div>
     </div>
   );

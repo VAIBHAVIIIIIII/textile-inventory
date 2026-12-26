@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { readGrid } from "@/lib/purchases/grid";
 import { parsePackingList } from "@/lib/purchases/packingList";
+import { parseTemplate } from "@/lib/purchases/template";
 import { createInward, TrackError, type InwardInput } from "@/lib/services/tracking";
 import { run } from "./result";
 
@@ -25,7 +26,7 @@ export type PackingPreview = {
     invoiceNo: string;
     date: string | null;
     warnings: string[];
-    rows: { materialNo: string; rollNo: string; batchNo: string; meters: string; remark: string }[];
+    rows: { materialNo: string; rollNo: string; batchNo: string; meters: string; remark: string; category?: string; count?: string; sample?: boolean; construction?: string; finish?: string }[];
   }[];
   warnings: string[];
 };
@@ -37,7 +38,18 @@ export async function readPackingListAction(form: FormData) {
     const file = form.get("file");
     if (!(file instanceof File) || !file.size) throw new TrackError({ k: "Choose the packing list file" });
     if (file.size > 8 * 1024 * 1024) throw new TrackError({ k: "This file is too big (8 MB at most)" });
-    const list = parsePackingList(await readGrid(file.name, Buffer.from(await file.arrayBuffer())));
+    const grid = await readGrid(file.name, Buffer.from(await file.arrayBuffer()));
+    // Our own Excel template first, then the mill's packing list layouts.
+    const own = parseTemplate(grid);
+    if (own) {
+      const docs = [];
+      for (const d of own) {
+        const merchantId = d.merchantName ? (await prisma.merchant.findFirst({ where: { name: { equals: d.merchantName, mode: "insensitive" } } }))?.id ?? null : null;
+        docs.push({ merchantName: d.merchantName, merchantId, invoiceNo: d.invoiceNo, date: d.date, warnings: d.warnings, rows: d.rows });
+      }
+      return { docs, warnings: docs.length ? [] : ["No rolls found in this file"] };
+    }
+    const list = parsePackingList(grid);
     const docs = [];
     for (const d of list.docs) {
       let merchantId: number | null = null;

@@ -188,7 +188,7 @@ export function parsePackingList(grid: Grid): PackingList {
     letterhead.push(row.filter(Boolean).join(" "));
   }
   close();
-  if (!docs.length) warnings.push("Couldn't find a bill no. and a roll table (Design, Roll No., Qty) in this file");
+  if (!docs.length) warnings.push("This file isn't in a format the app knows. Download the Excel template on this page, fill one row per roll and import that");
   return { docs, warnings };
 }
 

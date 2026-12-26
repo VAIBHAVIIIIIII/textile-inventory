@@ -13,7 +13,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "db:reset": "prisma migrate reset --force",
-    "test": "tsx --test tests/codes.test.ts tests/meters.test.ts tests/packing.test.ts",
+    "test": "tsx --test tests/codes.test.ts tests/meters.test.ts tests/packing.test.ts tests/template.test.ts",
     "test:db": "RUN_DB_TESTS=1 tsx --env-file=.env.test --test tests/flow.test.ts",
     "create-owner": "tsx --env-file=.env scripts/create-owner.ts"
   },
@@ -27,6 +27,7 @@
     "bcryptjs": "^3.0.3",
     "bwip-js": "^4.11.4",
     "exceljs": "^4.4.0",
+    "html-to-image": "^1.11.13",
     "jose": "^6.3.1",
     "next": "15.5",
     "papaparse": "^5.7.2",

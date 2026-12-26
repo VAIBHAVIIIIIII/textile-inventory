@@ -19,7 +19,7 @@ const dict = {
   home: { en: "Home", hi: "होम", mr: "होम" },
   scan: { en: "Scan", hi: "स्कैन", mr: "स्कॅन" },
   scanAnything: { en: "Scan any label", hi: "कोई भी लेबल स्कैन करें", mr: "कोणतेही लेबल स्कॅन करा" },
-  scanHint: { en: "Use the scanner, or type the code and press Enter", hi: "स्कैनर चलाएँ, या कोड लिखकर Enter दबाएँ", mr: "स्कॅनर वापरा, किंवा कोड टाइप करून Enter दाबा" },
+  scanHint: { en: "Scan, or type the code here", hi: "स्कैनर चलाएँ, या कोड लिखकर Enter दबाएँ", mr: "स्कॅनर वापरा, किंवा कोड टाइप करून Enter दाबा" },
   camera: { en: "Camera", hi: "कैमरा", mr: "कॅमेरा" },
   inward: { en: "New rolls", hi: "नए रोल", mr: "नवीन रोल" },
   inwardSub: { en: "Roll came in", hi: "माल आया", mr: "माल आला" },
@@ -86,20 +86,20 @@ const dict = {
   pinPrompt: { en: "Enter your PIN", hi: "अपना पिन डालें", mr: "तुमचा पिन टाका" },
   whoAreYou: { en: "Who are you?", hi: "आप कौन हैं?", mr: "तुम्ही कोण आहात?" },
   // statuses
-  st_RECEIVED: { en: "Not racked", hi: "रैक में नहीं", mr: "रॅकमध्ये नाही" },
-  st_IN_RACK: { en: "In rack", hi: "रैक में", mr: "रॅकमध्ये" },
-  st_OUT_OF_RACK: { en: "Out of rack", hi: "रैक से बाहर", mr: "रॅकबाहेर" },
+  st_RECEIVED: { en: "No location yet", hi: "रैक में नहीं", mr: "रॅकमध्ये नाही" },
+  st_IN_RACK: { en: "In location", hi: "रैक में", mr: "रॅकमध्ये" },
+  st_OUT_OF_RACK: { en: "Out of location", hi: "रैक से बाहर", mr: "रॅकबाहेर" },
   st_SENT: { en: "Sent", hi: "भेजा गया", mr: "पाठवले" },
-  st_AT_VADGAON: { en: "At Vadgaon", hi: "वडगांव में", mr: "वडगावला" },
-  st_RETURNED: { en: "Returned", hi: "वापस आया", mr: "परत आले" },
+  st_AT_VADGAON: { en: "At warehouse", hi: "वडगांव में", mr: "वडगावला" },
+  st_RETURNED: { en: "Rebook", hi: "वापस आया", mr: "परत आले" },
   st_DAMAGED: { en: "Damaged", hi: "खराब", mr: "खराब" },
-  st_FINISHED: { en: "Used up", hi: "खत्म", mr: "संपले" },
+  st_FINISHED: { en: "Finished", hi: "खत्म", mr: "संपले" },
   // kinds
   k_ROLL: { en: "Roll", hi: "रोल", mr: "रोल" },
   k_SUITING: { en: "Suiting", hi: "सूटिंग", mr: "सूटिंग" },
   k_TAGA: { en: "Taga", hi: "तागा", mr: "तागा" },
-  k_THAAN: { en: "Thaan", hi: "थान", mr: "थान" },
-  k_CUT: { en: "Cut piece", hi: "कट पीस", mr: "कट पीस" },
+  k_THAAN: { en: "Book fold", hi: "थान", mr: "थान" },
+  k_CUT: { en: "Small piece", hi: "कट पीस", mr: "कट पीस" },
   // destinations
   d_dispatch: { en: "Dispatch", hi: "डिस्पैच", mr: "डिस्पॅच" },
   d_retail: { en: "Retail", hi: "रिटेल", mr: "रिटेल" },
@@ -129,8 +129,26 @@ function word(lang: Lang, key: string): string | null {
  * The text for a key in a language. A value starting with @ is itself a key (a status, kind or
  * destination), so it is translated too.
  */
+/**
+ * The client's own words (Dec 26): a rack or a spot is a "Location", a thaan is a "Book fold"
+ * and a cut piece is a "Small piece". Applied to every English line, so the code can keep its names.
+ */
+const CLIENT_WORDS: [RegExp, string][] = [
+  [/\bRACK or SPOT\b/g, "LOCATION"], [/\b[Rr]ack or spot\b/g, "location"], [/\(rack or spot\)/g, "(location)"],
+  [/\bNot racked\b/g, "No location yet"], [/\bCan be racked\b/g, "Can go to a location"],
+  [/\bSpots \(open area, under the table\)/g, "Open locations (open area, under the table)"],
+  [/\bAdd a spot\b/g, "Add an open location"], [/\bthe spot's name\b/g, "the location's name"], [/^Spot$/, "Open location"],
+  [/\bRACKS\b/g, "LOCATIONS"], [/\bRACK\b/g, "LOCATION"], [/\bRacks\b/g, "Locations"], [/\bracks\b/g, "locations"],
+  [/\bRack\b/g, "Location"], [/\brack\b/g, "location"],
+  [/\bThaan\b/g, "Book fold"], [/\bthaan\b/g, "book fold"], [/\bCut piece\b/g, "Small piece"], [/\bcut piece\b/g, "small piece"],
+];
+// {placeholders} are left alone, so "{rack}" still takes the location's code.
+export const clientWords = (s: string) =>
+  s.split(/(\{\w+\})/).map((part) => (/^\{\w+\}$/.test(part) ? part : CLIENT_WORDS.reduce((x, [re, to]) => x.replace(re, to), part))).join("");
+
 export function translate(lang: Lang, key: Key | string, params?: Params): string {
   let s = word(lang, key) ?? key;
+  if (lang === "en") s = clientWords(s);
   // English only: "1 pieces" → "1 piece" (Hindi and Marathi use the same word for one or many).
   if (lang === "en" && params?.n === 1) s = s.replace(/\{n\} (piece|roll|label|scan|digit)s\b/g, "{n} $1");
   if (params) {
@@ -174,7 +192,7 @@ function onePart(lang: Lang, text: string): string {
 /** Saved English text (an event note, a list item from settings) in the chosen language where known. */
 export function translateText(lang: Lang, text: string | null | undefined): string {
   if (!text) return "";
-  if (lang === "en") return text;
+  if (lang === "en") return clientWords(text);
   const whole = onePart(lang, text);
   if (whole !== text) return whole;
   return text.split(/(?<=\.) /).map((part) => {

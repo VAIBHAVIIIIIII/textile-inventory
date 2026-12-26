@@ -83,7 +83,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<F> 
         <Link href="/today" className="btn btn-lg">{t("today")}</Link>
       </form>
 
-      <h2 className="text-2xl">{label}</h2>
+      <h2 className="text-xl sm:text-2xl">{label}</h2>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         <Stat label={t("Rolls received")} value={received._count} sub={mtr(received._sum.cm ?? 0)} tone="bg-indigo-50" />
         <Stat label={t("Meters cut")} value={mtr(cutAgg._sum.cm ?? 0)} sub={t("{n} pieces made", { n: cutAgg._count })} tone="bg-amber-50" />

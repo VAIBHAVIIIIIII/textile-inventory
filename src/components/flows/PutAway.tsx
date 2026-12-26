@@ -104,11 +104,11 @@ export function PutAway({ initialRack, initialCode, move }: { initialRack: strin
         <Step n={2} done={here.length > 0} active={!!rack} title={move ? t("stepPiece") : t("stepRolls")} value={rack ? t("{n} placed", { n: here.length }) : pending ?? null} />
       </div>
 
-      <ScanBox prompt={rack ? t("stepRolls") : t("stepRack")} sub={rack ? t("Rack {rack} · scan another rack to switch", { rack }) : pending ? t("{code} is waiting", { code: pending }) : undefined} onScan={onScan} busy={busy} tone={tone} />
+      <ScanBox prompt={rack ? t("stepRolls") : t("stepRack")} sub={rack ? t("Rack {rack} · scan another rack to switch", { rack }) : pending ? t("{code} is waiting", { code: pending }) : undefined} onScan={onScan} busy={busy} tone={tone} pickLocation={!rack} />
       <Banner state={banner} />
 
       {rack && here.length > 0 && (
-        <div className="rounded-2xl bg-emerald-50 p-4 text-2xl font-bold text-emerald-900 ring-2 ring-emerald-300">
+        <div className="rounded-2xl bg-emerald-50 p-4 text-xl sm:text-2xl font-bold text-emerald-900 ring-2 ring-emerald-300">
           ✓ {t(here.length === 1 ? "{n} piece placed in {rack}" : "{n} pieces placed in {rack}", { n: here.length, rack })}
         </div>
       )}

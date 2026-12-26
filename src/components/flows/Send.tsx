@@ -84,7 +84,7 @@ export function Send({ initialCode, destinations, platforms, dispatchTypes }: { 
       {sent && (
         <div className="rounded-2xl bg-emerald-600 p-5 text-white shadow-lg">
           <div className="text-lg font-bold tracking-widest opacity-90">{t("✓ SENT")}</div>
-          <div className="text-2xl font-bold">{t(sent.codes.length === 1 ? "{n} piece sent to {dest}" : "{n} pieces sent to {dest}", { n: sent.codes.length, dest: t(sent.destination) })}</div>
+          <div className="text-xl sm:text-2xl font-bold">{t(sent.codes.length === 1 ? "{n} piece sent to {dest}" : "{n} pieces sent to {dest}", { n: sent.codes.length, dest: t(sent.destination) })}</div>
           <div className="mt-2 font-mono text-lg font-bold">{sent.codes.join("  ")}</div>
         </div>
       )}
@@ -163,7 +163,7 @@ export function Send({ initialCode, destinations, platforms, dispatchTypes }: { 
             </label>
           )}
 
-          <button onClick={confirm} disabled={!ready} className="btn btn-lg btn-go w-full text-2xl">
+          <button onClick={confirm} disabled={!ready} className="btn btn-lg btn-go w-full text-xl sm:text-2xl">
             ➜ {dest ? t(pieces.length === 1 ? "Send {n} piece to {dest}" : "Send {n} pieces to {dest}", { n: pieces.length, dest: dLabel(dest) }) : t(pieces.length === 1 ? "Send {n} piece" : "Send {n} pieces", { n: pieces.length })}
           </button>
           {dest && needsPlatform && <div className="text-base font-bold text-ret">{dest.key === "online" ? t("Choose the site first") : t("Choose the dispatch type first")}</div>}

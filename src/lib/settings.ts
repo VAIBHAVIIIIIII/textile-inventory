@@ -7,11 +7,12 @@ export type Destination = {
   refRequired: boolean;
   watch: boolean; // show on the owner's problem list when out too long (samples)
   suiting: boolean; // offered for suiting
+  store?: boolean; // a warehouse with no racks: pieces sent there are still stock
 };
 
 export type Settings = {
-  trimCm: number; // taken off every roll at inward
-  trimSuiting: boolean;
+  trimCm: number; // the sample cut, taken off a roll at inward only when ticked for that roll
+  trimSuiting: boolean; // no longer used: the sample cut is chosen roll by roll
   alertDays: number; // pieces out longer than this are flagged (watched destinations)
   categories: string[];
   platforms: string[];
@@ -23,7 +24,7 @@ export type Settings = {
 
 export const DEFAULT_SETTINGS: Settings = {
   trimCm: 40,
-  trimSuiting: true, // the client: every roll loses 0.4 m, suiting too
+  trimSuiting: false, // the client (Dec 26): the 0.4 m sample is cut by choice, roll by roll
   alertDays: 7,
   categories: ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"],
   platforms: ["Meesho", "Amazon", "Flipkart"],
@@ -33,18 +34,28 @@ export const DEFAULT_SETTINGS: Settings = {
     { key: "retail", label: "Retail", refLabel: "Bill no. (if any)", refRequired: false, watch: false, suiting: true },
     { key: "online", label: "Online", refLabel: "Order no.", refRequired: true, watch: false, suiting: true },
     { key: "sample", label: "Sample", refLabel: "Given to (person)", refRequired: true, watch: true, suiting: false },
-    { key: "vadgaon", label: "Vadgaon", refLabel: "Note (if any)", refRequired: false, watch: false, suiting: true },
+    { key: "vadgaon", label: "Warehouse 1 (Vadgaon)", refLabel: "Note (if any)", refRequired: false, watch: false, suiting: true, store: true },
+    { key: "wh2", label: "Warehouse 2", refLabel: "Note (if any)", refRequired: false, watch: false, suiting: true, store: true },
+    { key: "wh3", label: "Warehouse 3", refLabel: "Note (if any)", refRequired: false, watch: false, suiting: true, store: true },
     { key: "other", label: "Other", refLabel: "Where and why", refRequired: true, watch: true, suiting: false },
   ],
   returnReasons: ["Customer returned", "Wrong piece sent", "Quality complaint", "Courier return (RTO)", "Sample came back", "Other"],
-  kinds: { taga: "Taga (fold)", thaan: "Thaan (book fold)", cut: "Cut piece" },
+  kinds: { taga: "Taga (fold)", thaan: "Book fold", cut: "Small piece" },
 };
 
 export async function getSettings(): Promise<Settings> {
   const rows = await prisma.setting.findMany();
   const out: Record<string, unknown> = { ...DEFAULT_SETTINGS };
   for (const r of rows) if (r.key in DEFAULT_SETTINGS) out[r.key] = r.value;
-  return out as Settings;
+  const s = out as Settings;
+  // Saved lists from before a new destination or warehouse was added: keep their names, add what's missing.
+  const saved = new Map(s.destinations.map((d) => [d.key, d]));
+  const merged = DEFAULT_SETTINGS.destinations.map((d) => {
+    const old = saved.get(d.key);
+    return old ? { ...d, ...old, store: d.store || old.store, label: d.key === "vadgaon" && old.label === "Vadgaon" ? d.label : old.label } : d;
+  });
+  for (const d of s.destinations) if (!merged.some((m) => m.key === d.key)) merged.push(d);
+  return { ...s, destinations: merged };
 }
 
 export async function saveSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
@@ -53,3 +64,7 @@ export async function saveSetting<K extends keyof Settings>(key: K, value: Setti
 
 /** "Storage" means back into a rack, so it is offered as put-away, not as a send. */
 export const STORAGE_KEY = "storage";
+
+/** Warehouses with no racks (Vadgaon and the others): sending there keeps the piece in stock. */
+export const stores = (s: Settings) => s.destinations.filter((d) => d.store);
+export const destLabel = (s: Settings, key: string | null | undefined) => (key ? s.destinations.find((d) => d.key === key)?.label ?? key : "");

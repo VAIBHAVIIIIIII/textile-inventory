@@ -51,7 +51,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
         <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
           <Big label={t("metersLeft")} value={mtr(item.leftCm)} sub={t("of {m} usable", { m: mtr(item.usableCm) })} />
           {item.status === "AT_VADGAON" ? (
-            <Big label={t("Where")} value={t("Vadgaon godown")} sub={t("No racks there")} />
+            <Big label={t("Where")} value={destLabel(item.destination ?? "vadgaon") ?? "—"} sub={t("Warehouse, no locations inside")} />
           ) : (
             <Big label={item.status === "SENT" ? t("Sent to") : t("rack")} value={item.status === "SENT" ? destLabel(item.destination) ?? "—" : item.rack?.code ?? "—"} sub={item.status === "SENT" ? [item.platform ? t(item.platform) : null, item.destRef].filter(Boolean).join(" · ") || undefined : item.rack ? item.rack.name ? t(item.rack.name) : item.rack.godown === "VADGAON" ? t("Vadgaon") : t("Main godown") : undefined} mono={item.status !== "SENT"} />
           )}
@@ -142,7 +142,7 @@ function Big({ label, value, sub, mono }: { label: string; value: string; sub?: 
   return (
     <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-inset ring-slate-200/70">
       <div className="text-[13px] font-medium text-slate-500">{label}</div>
-      <div className={`mt-1 text-2xl font-bold tracking-tight ${mono ? "font-mono" : ""}`}>{value}</div>
+      <div className={`mt-1 text-xl sm:text-2xl font-bold tracking-tight ${mono ? "font-mono" : ""}`}>{value}</div>
       {sub && <div className="mt-0.5 text-sm text-slate-500">{sub}</div>}
     </div>
   );
@@ -154,7 +154,7 @@ function Row({ k, v }: { k: string; v: string }) {
 
 function Tree({ node, current, lang, destLabel }: { node: KundliNode; current: string; lang: Lang; destLabel: (k: string | null) => string | null }) {
   const here = node.code === current;
-  const where = node.status === "SENT" ? `→ ${destLabel(node.destination)}` : node.status === "AT_VADGAON" ? translate(lang, "Vadgaon") : node.rack ? node.rack : null;
+  const where = node.status === "SENT" ? `→ ${destLabel(node.destination)}` : node.status === "AT_VADGAON" ? destLabel(node.destination ?? "vadgaon") : node.rack ? node.rack : null;
   return (
     <div>
       <Link href={`/item/${node.code}`} className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2 ${here ? "bg-ink text-white" : "hover:bg-slate-100"}`}>

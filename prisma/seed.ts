@@ -66,7 +66,7 @@ async function main() {
     rows: meters1.map((mt, i) => ({
       materialNo: i < 6 ? "SW-2201" : "SW-3105", rollNo: `R${4100 + i}`, batchNo: i < 6 ? "LT-0101" : "LT-0102",
       category: i < 6 ? "A" : "C", count: i < 6 ? 40 : 60, construction: i < 6 ? "132 x 72" : "144 x 80",
-      finish: i < 6 ? "Mercerised" : "Peach", remark: i === 4 ? "Small stain at end" : null, millCm: Math.round(mt * 100),
+      finish: i < 6 ? "Mercerised" : "Peach", remark: i === 4 ? "Small stain at end" : null, millCm: Math.round(mt * 100), sample: i % 3 !== 2,
     })),
   }, ganesh.id);
   await svc.logLabels(d1.codes, ganesh.id);
@@ -91,7 +91,7 @@ async function main() {
     rows: [120, 118.4, 121, 119.5, 80, 82.3, 79, 81].map((mt, i) => ({
       materialNo: i < 4 ? "KR-77" : "KR-81", rollNo: `${9900 + i}`, batchNo: i < 4 ? "B-23" : "B-24",
       category: i < 4 ? "B" : "E", count: i < 4 ? 30 : 50, construction: i < 4 ? "108 x 60" : "120 x 70",
-      finish: i < 4 ? "Soft" : "Stiff", millCm: Math.round(mt * 100),
+      finish: i < 4 ? "Soft" : "Stiff", millCm: Math.round(mt * 100), sample: i % 3 !== 2,
     })),
   }, imran.id);
   await svc.logLabels(d2.codes, imran.id);
@@ -123,7 +123,7 @@ async function main() {
     merchantId: m3.id, invoiceNo: "IS/884", inwardDate: at(-3, 10, 30), kind: "SUITING",
     rows: [25, 25, 24.5, 25, 26, 25].map((mt, i) => ({
       materialNo: "IND-SUIT-12", rollNo: `BF${300 + i}`, batchNo: "S-09", category: i < 3 ? "G" : "H", count: 2,
-      construction: "Twill", finish: i < 3 ? "Navy" : "Charcoal", millCm: Math.round(mt * 100),
+      construction: "Twill", finish: i < 3 ? "Navy" : "Charcoal", millCm: Math.round(mt * 100), sample: i % 3 !== 2,
     })),
   }, ganesh.id);
   await svc.logLabels(d3.codes, ganesh.id);
@@ -161,7 +161,7 @@ async function main() {
     merchantId: m1.id, invoiceNo: "SWM/26-27/0451", inwardDate: at(0, 9, 30), kind: "ROLL",
     rows: [100, 101.5, 99, 98.2, 100.8].map((mt, i) => ({
       materialNo: "SW-4410", rollNo: `R${4300 + i}`, batchNo: "LT-0140", category: "D", count: 80, construction: "160 x 90",
-      finish: "Wrinkle free", millCm: Math.round(mt * 100),
+      finish: "Wrinkle free", millCm: Math.round(mt * 100), sample: i % 3 !== 2,
     })),
   }, ganesh.id);
   await svc.logLabels(d4.codes, ganesh.id);

@@ -78,8 +78,7 @@ export function SettingsEditor({ initial }: { initial: SettingsInit }) {
     <section className="card card-pad space-y-4">
       <h2>{t("Lists and numbers")}</h2>
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="block"><span className="label">{t("Trim taken off every roll (m)")}</span><input value={v.trimM} onChange={(e) => setV({ ...v, trimM: e.target.value })} inputMode="decimal" className="input" /></label>
-        <label className="flex items-center gap-2 pt-6 font-bold"><input type="checkbox" checked={v.trimSuiting} onChange={(e) => setV({ ...v, trimSuiting: e.target.checked })} className="h-6 w-6" /> {t("Trim suiting too")}</label>
+        <label className="block"><span className="label">{t("Sample cut, when ticked for a roll (m)")}</span><input value={v.trimM} onChange={(e) => setV({ ...v, trimM: e.target.value })} inputMode="decimal" className="input" /></label>
         <label className="block"><span className="label">{t("Flag samples out longer than (days)")}</span><input value={v.alertDays} onChange={(e) => setV({ ...v, alertDays: Number(e.target.value.replace(/\D/g, "")) || 0 })} inputMode="numeric" className="input" /></label>
         <label className="block"><span className="label">{t("Categories (comma between)")}</span><input value={v.categories} onChange={(e) => setV({ ...v, categories: e.target.value })} className="input" /></label>
         <label className="block"><span className="label">{t("Online sites")}</span><input value={v.platforms} onChange={(e) => setV({ ...v, platforms: e.target.value })} className="input" /></label>
@@ -88,11 +87,11 @@ export function SettingsEditor({ initial }: { initial: SettingsInit }) {
       </div>
       <div className="overflow-x-auto">
         <table className="tbl">
-          <thead><tr><th>{t("Destination")}</th><th>{t("What to write down")}</th><th>{t("Must write")}</th><th>{t("Flag if out long")}</th><th>{t("Suiting can go")}</th></tr></thead>
+          <thead><tr><th>{t("Destination or warehouse")}</th><th>{t("What to write down")}</th><th>{t("Must write")}</th><th>{t("Flag if out long")}</th><th>{t("Suiting can go")}</th></tr></thead>
           <tbody>
             {v.destinations.map((d, i) => (
               <tr key={d.key}>
-                <td><input value={d.label} onChange={(e) => setD(i, { label: e.target.value })} className="input input-sm" /></td>
+                <td><div className="flex items-center gap-2"><input value={d.label} onChange={(e) => setD(i, { label: e.target.value })} className="input input-sm" />{d.store && <span className="pill bg-cyan-50 text-cyan-800">{t("Warehouse")}</span>}</div></td>
                 <td><input value={d.refLabel} onChange={(e) => setD(i, { refLabel: e.target.value })} className="input input-sm" /></td>
                 <td><input type="checkbox" checked={d.refRequired} onChange={(e) => setD(i, { refRequired: e.target.checked })} className="h-6 w-6" /></td>
                 <td><input type="checkbox" checked={d.watch} onChange={(e) => setD(i, { watch: e.target.checked })} className="h-6 w-6" /></td>
@@ -102,6 +101,13 @@ export function SettingsEditor({ initial }: { initial: SettingsInit }) {
           </tbody>
         </table>
       </div>
+      <button type="button" className="btn btn-sm" onClick={() => {
+        const n = v.destinations.filter((d) => d.store).length + 1;
+        let key = `wh${n}`;
+        while (v.destinations.some((d) => d.key === key)) key = `wh${Number(key.slice(2)) + 1}`;
+        setV({ ...v, destinations: [...v.destinations, { key, label: `Warehouse ${n}`, refLabel: "Note (if any)", refRequired: false, watch: false, suiting: true, store: true }] });
+      }}>{t("+ Add a warehouse")}</button>
+      <p className="text-sm text-slate-500">{t("A warehouse has no locations inside it: pieces sent there stay in stock until they are sent on or brought back. Save settings after adding one.")}</p>
       <MsgBox msg={msg} />
       <button disabled={pending} className="btn btn-primary btn-lg" onClick={() => start(async () => {
         const r = await saveSettings(v);

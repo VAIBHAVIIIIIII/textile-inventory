@@ -26,14 +26,15 @@ after(async () => {
 });
 
 const rows = (n: number, meters = 100) =>
-  Array.from({ length: n }, (_, i) => ({ materialNo: "MAT-1", rollNo: `MR${i}`, batchNo: "B1", category: "A", count: 40, millCm: meters * 100 }));
+  Array.from({ length: n }, (_, i) => ({ materialNo: "MAT-1", rollNo: `MR${i}`, batchNo: "B1", category: "A", count: 40, millCm: meters * 100, sample: i === 0 }));
 
 test("a roll's whole life: inward, rack, cut, send, return, kundli", { skip }, async () => {
   const inw = await svc.createInward({ merchantName: "Test Mills", invoiceNo: "INV-1", inwardDate: new Date(), kind: "ROLL", rows: rows(2) }, uid);
   assert.equal(inw.codes.length, 2);
   const [a, b] = inw.codes;
   const roll = await prisma.item.findUniqueOrThrow({ where: { code: a }, include: { millRef: true } });
-  assert.equal(roll.usableCm, 9960, "0.4 m trimmed");
+  assert.equal(roll.usableCm, 9960, "0.4 m sample cut, because it was ticked");
+  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: b } })).usableCm, 10000, "no sample ticked, nothing cut");
   assert.equal(roll.millCm, 10000);
   assert.equal(roll.millRef?.rollNo, "MR0");
   assert.ok(!a.includes("MR0") && !a.includes("MAT"), "our code holds nothing of the mill's");
@@ -112,8 +113,8 @@ test("a roll's whole life: inward, rack, cut, send, return, kundli", { skip }, a
   await assert.rejects(svc.putAway("K-A01-1", a, uid), /used up/);
 });
 
-test("suiting loses the 0.4 m trim too, and can't go to sample", { skip }, async () => {
-  const inw = await svc.createInward({ merchantName: "Suit Co", invoiceNo: "S-1", inwardDate: new Date(), kind: "SUITING", rows: [{ category: "G", millCm: 2500 }] }, uid);
+test("suiting gets an S code, loses the sample cut only when ticked, and can't go to sample", { skip }, async () => {
+  const inw = await svc.createInward({ merchantName: "Suit Co", invoiceNo: "S-1", inwardDate: new Date(), kind: "SUITING", rows: [{ category: "G", millCm: 2500, sample: true }] }, uid);
   const [s] = inw.codes;
   assert.match(s, /^S/);
   assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: s } })).usableCm, 2460);
@@ -125,7 +126,7 @@ test("Vadgaon: a store with no racks; pieces there can be cut, sent on or brough
   const [c, d] = inw.codes;
   await svc.send({ codes: [c, d], destination: "vadgaon" }, uid);
   assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: c } })).status, "AT_VADGAON");
-  await assert.rejects(svc.send({ codes: [c], destination: "vadgaon" }, uid), /already at Vadgaon/);
+  await assert.rejects(svc.send({ codes: [c], destination: "vadgaon" }, uid), /already at Warehouse 1/);
   const piece = await svc.cut({ parentCode: c, kind: "THAAN", cm: 1000 }, uid);
   assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: piece.code } })).status, "AT_VADGAON", "a piece cut there stays there");
   await svc.send({ codes: [piece.code], destination: "retail" }, uid);
@@ -133,7 +134,7 @@ test("Vadgaon: a store with no racks; pieces there can be cut, sent on or brough
   const back = await svc.putAway("K-A01-1", d, uid);
   assert.match(back.message, /placed in K-A01-1/);
   const ev = await prisma.event.findFirstOrThrow({ where: { type: "PUT_AWAY", item: { code: d } }, orderBy: { id: "desc" } });
-  assert.equal(ev.note, "Back from Vadgaon");
+  assert.equal(ev.note, "Back from Warehouse 1 (Vadgaon)");
 });
 
 test("labels: the second print of a code is a reprint", { skip }, async () => {
@@ -147,5 +148,5 @@ test("labels: the second print of a code is a reprint", { skip }, async () => {
 
 test("a typo in a scanned code is caught before anything is saved", { skip }, async () => {
   await assert.rejects(svc.putAway("K-A01-1", "R00000Z", uid), /typing mistake/);
-  await assert.rejects(svc.putAway("R00000Z", "K-A01-1", uid), /not a rack code/);
+  await assert.rejects(svc.putAway("R00000Z", "K-A01-1", uid), /not a location code/);
 });

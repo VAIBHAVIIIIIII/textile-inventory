@@ -96,3 +96,10 @@ export async function findRollsToCut(query: string) {
   }
   return items.map((i) => ({ code: i.code, kind: i.kind, leftCm: i.leftCm, usableCm: i.usableCm, rack: i.rack?.code ?? null, status: i.status, category: i.category, count: i.count }));
 }
+
+/** Every location, for picking one from a list when there is no scanner or the label is torn. */
+export async function locationChoicesAction() {
+  await requireUser();
+  const racks = await prisma.rack.findMany({ where: { active: true }, select: { code: true, name: true }, orderBy: [{ godown: "asc" }, { row: "asc" }, { shelf: "asc" }] });
+  return racks.map((r) => ({ value: r.code, label: r.name ? `${r.code} · ${r.name}` : r.code }));
+}

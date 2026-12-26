@@ -20,6 +20,21 @@ Many people using it may not read much, so the floor screens are built around sc
 - Buttons and headings in **English, Hindi or Marathi** (switch at the top). The English word stays under the translated one, so supervisors and staff can talk about the same button.
 - Typing mistakes are caught: codes use no I, L, O or U, and the last character is a check character, so one wrong or swapped character is refused before anything is saved.
 
+## Client review, Dec 26
+
+The client's words are used on screen: **Location** (not rack), **Book fold** (not thaan), **Small piece** (not cut piece), **Rebook** (came back), **Finished** (used up). Codes and the database keep their old names.
+
+- **New rolls:** Save is always on and lists what is missing. The 0.4 m sample cut is ticked roll by roll (off by default). Rolls can come from a fixed Excel template (download it on the New rolls page, one row per roll).
+- **Typing beside every scan:** every scan box has an OK button for a typed code, and location steps have a pick list.
+- **One window after a scan:** cut, add to or move location, remove from location, and send to Dispatch, Retail, Online or a warehouse, without leaving the page.
+- **Warehouses:** Warehouse 1 (Vadgaon), Warehouse 2 and Warehouse 3, with no locations inside; Settings can rename them and add more. Pieces there stay in stock.
+- **Find stock:** the client's status list (All locations, In warehouse, Open location, Online, Retail sale, each warehouse, Dispatch, Rebook, Finished, more), shirting (R codes) or suiting (S codes), "At least (m)", `*` for all stock, choose columns, Excel download with the header frozen, and a picture to share on WhatsApp.
+- **Locations page:** search, and boxes or a list.
+
+### Shared phones on Wi-Fi
+
+Phones without a SIM work as scanners on the same Wi-Fi as the computer that runs the app. Open `http://<computer's IP>:3000` in Chrome; each worker taps their name, types their PIN and signs out after. Typing a code always works. The phone camera needs HTTPS, so on plain `http://` over Wi-Fi use a Bluetooth barcode scanner paired to the phone (it types like a keyboard), or serve the app over HTTPS.
+
 ## Screens
 
 | Screen | Who | What it does |
@@ -34,7 +49,7 @@ Many people using it may not read much, so the floor screens are built around sc
 | Return | All | Scan the piece, choose why it came back and its condition: good, damaged (kept apart) or short (type the meters that came back; the shortage is logged). |
 | Move | All | Put in rack for a roll that's already racked: scan the new rack and the roll. |
 | Kundli | All | Now (status, rack or destination, meters left of usable), birth details, family tree with every child and where it is, meter check (usable = left + in pieces + found short), and every event with who and when. Mill numbers only for the owner. Supervisors can mark damaged; the owner can correct meters after a re-measure. |
-| Find stock | All | Search by our code (the owner can also search by the mill's material no.), filter by status, kind, category, rack and meters. Excel export for owner and supervisor (mill numbers only for the owner, only with `?mill=1`). |
+| Find stock | All | Search by our code (the owner can also search by the mill's material no.), filter by status, kind, category, rack and meters. Excel export for owner and supervisor (mill roll and material numbers only for the owner). |
 | Racks | All | Every rack and spot (open area, under the table) with pieces and meters, and what is at Vadgaon. Supervisors add racks and spots and print their labels. |
 | Daily view | Owner, supervisor | Day totals (rolls received, meters cut, pieces sent by destination, returns, wrong rack scans), problems first (wrong racks, short and damaged returns, reprinted labels, corrections, samples out longer than the alert days), then every entry with filters. Any date or range, Excel export. |
 | Labels | Owner, supervisor | Reprint a label by scanning or typing the old code; the reprint is logged. Recent labels. |

@@ -108,7 +108,7 @@ export function TakeOut({ initialCode }: { initialCode: string }) {
         <div className="space-y-4 rounded-2xl bg-rose-600 p-5 text-white shadow-lg">
           <div className="flex items-center gap-3">
             <IconAlert className="h-12 w-12" />
-            <div className="text-2xl font-bold leading-tight">{t("WRONG RACK")}</div>
+            <div className="text-xl sm:text-2xl font-bold leading-tight">{t("WRONG RACK")}</div>
           </div>
           <div className="text-xl font-bold leading-snug">
             {t("{code} is listed in {listed}, you scanned {rack}", { code: mismatch.code, listed: mismatch.listed, rack: mismatch.scanned })}
@@ -126,6 +126,7 @@ export function TakeOut({ initialCode }: { initialCode: string }) {
           onScan={onScan}
           busy={busy}
           tone="bg-out"
+          pickLocation={!!picked}
         />
       )}
       <Banner state={banner} />
