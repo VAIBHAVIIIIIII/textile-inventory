@@ -1,7 +1,7 @@
 import type { Tx } from "../db";
 import { prisma } from "../db";
 import { mtr } from "../meters";
-import { fail, say, tx, withRetry, findItem } from "./tracking";
+import { fail, say, tx, withRetry, findItem, checkDisposition, type DispositionExpectation } from "./tracking";
 
 /**
  * Dispatch to a customer. A delivery gathers pieces (they wait in the open area), has the invoice,
@@ -39,7 +39,7 @@ async function customerFor(t: Tx, c: CustomerInput) {
 
 export type DeliveryInput = CustomerInput & { invoiceNo?: string | null; dispatchType?: string | null; note?: string | null };
 
-export async function createDelivery(input: DeliveryInput, userId: number) {
+export async function createDelivery(input: DeliveryInput, userId: number, addCode?: string, expected?: DispositionExpectation) {
   return withRetry(() =>
     tx(async (t) => {
       const customer = await customerFor(t, input);
@@ -49,6 +49,7 @@ export async function createDelivery(input: DeliveryInput, userId: number) {
           dispatchType: input.dispatchType?.trim() || null, note: input.note?.trim() || null, createdById: userId,
         },
       });
+      if (addCode) await addPieceToDelivery(t, d, addCode, userId, expected);
       return { deliveryNo: d.deliveryNo, customerNo: customer?.customerNo ?? null };
     }),
   );
@@ -80,23 +81,25 @@ export async function updateDelivery(no: string, input: DeliveryInput, userId: n
   );
 }
 
-export async function addToDelivery(no: string, raw: string, userId: number) {
+async function addPieceToDelivery(t: Tx, d: { id: number; deliveryNo: string }, raw: string, userId: number, expected?: DispositionExpectation) {
+  const item = await findItem(t, raw);
+  if (item.deliveryId === d.id) return { code: item.code, ...say("{code} is already on this delivery", { code: item.code }) };
+  checkDisposition(item, expected);
+  if (item.deliveryId) {
+    const other = await t.delivery.findUnique({ where: { id: item.deliveryId }, select: { deliveryNo: true, status: true } });
+    if (other?.status === "OPEN") fail("{code} is already on delivery {no}", { code: item.code, no: other.deliveryNo });
+  }
+  if (item.status === "SENT") fail("{code} was already sent", { code: item.code });
+  if (item.status === "FINISHED" || item.leftCm <= 0) fail("{code} is used up", { code: item.code });
+  if (item.status === "DAMAGED") fail("{code} is marked damaged", { code: item.code });
+  await t.item.update({ where: { id: item.id }, data: { deliveryId: d.id } });
+  await t.event.create({ data: { type: "DELIVERY_ADDED", itemId: item.id, reference: d.deliveryNo, cm: item.leftCm, userId } });
+  return { code: item.code, ...say("{code} added to {no} ({m})", { code: item.code, no: d.deliveryNo, m: mtr(item.leftCm) }) };
+}
+
+export async function addToDelivery(no: string, raw: string, userId: number, expected?: DispositionExpectation) {
   return withRetry(() =>
-    tx(async (t) => {
-      const d = await openDelivery(t, no);
-      const item = await findItem(t, raw);
-      if (item.deliveryId === d.id) return { code: item.code, ...say("{code} is already on this delivery", { code: item.code }) };
-      if (item.deliveryId) {
-        const other = await t.delivery.findUnique({ where: { id: item.deliveryId }, select: { deliveryNo: true, status: true } });
-        if (other?.status === "OPEN") fail("{code} is already on delivery {no}", { code: item.code, no: other.deliveryNo });
-      }
-      if (item.status === "SENT") fail("{code} was already sent", { code: item.code });
-      if (item.status === "FINISHED" || item.leftCm <= 0) fail("{code} is used up", { code: item.code });
-      if (item.status === "DAMAGED") fail("{code} is marked damaged", { code: item.code });
-      await t.item.update({ where: { id: item.id }, data: { deliveryId: d.id } });
-      await t.event.create({ data: { type: "DELIVERY_ADDED", itemId: item.id, reference: d.deliveryNo, cm: item.leftCm, userId } });
-      return { code: item.code, ...say("{code} added to {no} ({m})", { code: item.code, no: d.deliveryNo, m: mtr(item.leftCm) }) };
-    }),
+    tx(async (t) => addPieceToDelivery(t, await openDelivery(t, no), raw, userId, expected)),
   );
 }
 

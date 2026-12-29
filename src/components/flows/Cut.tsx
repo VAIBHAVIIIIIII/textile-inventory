@@ -8,30 +8,44 @@ import { ScanBox } from "../ScanBox";
 import { Banner, type BannerState } from "../Banner";
 import { beep } from "../feedback";
 import { useT } from "../lang";
-import { IconPrinter, IconRackIn, IconScissors, IconTruck } from "../icons";
+import { IconPrinter, IconScissors } from "../icons";
 import { FormPick, type FormKind } from "../FormPick";
 import { useFloorRequest } from "../ConnectionNotice";
+import { CutDisposition, type CutHandlingSettings, type FollowThrough } from "./CutDisposition";
+import type { ItemKind } from "@prisma/client";
 
 type Roll = Awaited<ReturnType<typeof findRollsToCut>>[number];
 type Kind = "ROLL" | "TAGA" | "THAAN" | "CUT";
-type Done = { code: string; rollNo: string | null; kind: Kind; parent: string; leftCm: number; finished: boolean; parentInRack: string | null; cm: number };
+type Done = { code: string; rollNo: string | null; kind: ItemKind; parent: string; leftCm: number; finished: boolean; parentInRack: string | null; cm: number };
 
 /**
  * Cutting: find the roll (scan it, or scan its rack to list every roll in that rack; the owner can
  * also type the mill's material no.),
  * choose what you're making and how many meters. The new piece gets its own code and label.
  */
-export function Cut({ initialCode, destinations, owner, fixedCode }: { initialCode: string; destinations: { key: string; label: string }[]; owner: boolean; fixedCode?: string }) {
+export function Cut({ initialCode, settings, owner, fixedCode, onCutSaved, onFinish, onBusy }: { initialCode: string; settings: CutHandlingSettings; owner: boolean; fixedCode?: string; onCutSaved?: () => void; onFinish?: () => void; onBusy?: (busy: boolean) => void }) {
   const { t } = useT();
   const [list, setList] = useState<Roll[] | null>(null);
   const [roll, setRoll] = useState<Roll | null>(null);
   const [kind, setKind] = useState<Kind | null>(null);
   const [meters, setMeters] = useState("");
-  const [dest, setDest] = useState<string>("");
   const [leftForm, setLeftForm] = useState<FormKind | null>(null);
   const [banner, setBanner] = useState<BannerState>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
+  const [resolved, setResolved] = useState<Record<string, FollowThrough>>({});
+  const [handlingBusy, setHandlingBusy] = useState<Record<string, boolean>>({});
+  const cutting = useRef(false);
+  const [cutOnce, setCutOnce] = useState(false);
+  const setResolution = useCallback((code: string, result: FollowThrough | null) => setResolved((prev) => {
+    if (prev[code] === result || (!result && !prev[code])) return prev;
+    const next = { ...prev };
+    if (result) next[code] = result; else delete next[code];
+    return next;
+  }), []);
+  const setPieceBusy = useCallback((code: string, active: boolean) => setHandlingBusy((prev) => prev[code] === active ? prev : { ...prev, [code]: active }), []);
+  const anyBusy = busy || Object.values(handlingBusy).some(Boolean);
+  useEffect(() => { onBusy?.(anyBusy); return () => onBusy?.(false); }, [anyBusy, onBusy]);
   const request = useFloorRequest(setBusy, setBanner);
   const started = useRef(false);
   const metersRef = useRef<HTMLInputElement>(null);
@@ -82,8 +96,10 @@ export function Cut({ initialCode, destinations, owner, fixedCode }: { initialCo
   const kinds: Kind[] = ["ROLL", "TAGA", "THAAN", "CUT"];
 
   const confirm = async () => {
-    if (!canGo) return;
-    const r = await request(() => cutAction({ parentCode: roll!.code, kind: kind!, cm: cm!, destination: dest || null, requireOut: !!fixedCode, leftForm: roll!.kind === "SUITING" || roll!.kind === "CUT" ? null : leftForm }), true);
+    if (!canGo || cutting.current) return;
+    cutting.current = true;
+    const r = await request(() => cutAction({ parentCode: roll!.code, kind: kind!, cm: cm!, requireOut: !!fixedCode, leftForm: roll!.kind === "SUITING" || roll!.kind === "CUT" ? null : leftForm }), true);
+    cutting.current = false;
     if (!r) return false;
     if (!r.ok) {
       setBanner({ kind: "error", text: r.error });
@@ -92,7 +108,11 @@ export function Cut({ initialCode, destinations, owner, fixedCode }: { initialCo
     }
     beep("ok");
     setBanner(null);
-    setDone({ code: r.code, rollNo: r.rollNo ?? null, kind: kind!, parent: r.parent, leftCm: r.leftCm, finished: r.finished, parentInRack: r.parentInRack, cm: cm! });
+    setCutOnce(true);
+    setResolved({});
+    setHandlingBusy({});
+    setDone({ code: r.code, rollNo: r.rollNo ?? null, kind: r.kind, parent: r.parent, leftCm: r.leftCm, finished: r.finished, parentInRack: r.parentInRack, cm: cm! });
+    onCutSaved?.();
   };
 
   const again = () => {
@@ -100,47 +120,40 @@ export function Cut({ initialCode, destinations, owner, fixedCode }: { initialCo
     setDone(null);
     setKind(null);
     setMeters("");
-    setDest("");
     if (parent) search(parent);
   };
 
   if (done) {
+    const allHandled = !!resolved[done.code] && (done.finished || !!resolved[done.parent]);
+    const canCutMore = !done.finished && !!resolved[done.code] &&
+      (!resolved[done.parent] || resolved[done.parent] === "deferred");
+    const labels = [done.code, ...(!done.finished ? [done.parent] : [])];
     return (
       <div className="space-y-4">
         <Head />
         <div className="animate-in space-y-3 rounded-2xl bg-emerald-600 p-4 text-white shadow-lg">
-          <div className="text-xs font-bold tracking-widest opacity-90">{t("✓ NEW PIECE MADE")}</div>
-          <div className="code text-3xl sm:text-4xl">{done.code}</div>
-          <div className="text-base font-semibold">{t(`k_${done.kind}`)} · {t("{m} cut from {code}", { m: mtr(done.cm), code: done.parent })}{done.rollNo ? ` · ${t("roll no.")} ${done.rollNo}` : ""}</div>
-          <div className="grid grid-cols-3 gap-2">
-            <Link href={`/labels/print?codes=${done.code}&auto=1`} className="btn border-white bg-white text-emerald-800"><IconPrinter className="h-4 w-4" /> {t("New label")}</Link>
-            <Link href={`/put-away?code=${done.code}`} className="btn border-white/40 bg-white/15 text-white hover:bg-white/25"><IconRackIn className="h-4 w-4" /> {t("Location")}</Link>
-            <Link href={`/scan?code=${done.code}`} className="btn border-white/40 bg-white/15 text-white hover:bg-white/25"><IconTruck className="h-4 w-4" /> {t("Send")}</Link>
+          <div className="text-xs font-bold tracking-widest opacity-90">{t("Cut recorded")}</div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="code text-3xl sm:text-4xl">{done.code}</div>
+              <div className="text-base font-semibold">{t(`k_${done.kind}`)} · {t("{m} cut from {code}", { m: mtr(done.cm), code: done.parent })}{done.rollNo ? ` · ${t("roll no.")} ${done.rollNo}` : ""}</div>
+            </div>
+            <a href={`/labels/print?codes=${encodeURIComponent(labels.join(","))}`} target="_blank" rel="noopener noreferrer" className="btn border-white bg-white text-emerald-800">
+              <IconPrinter className="h-5 w-5" />{t(done.finished ? "Print new label" : "Print both updated labels")}
+            </a>
           </div>
+          <p className="text-sm opacity-90">{t("Handle each resulting piece separately, then print its current label.")}</p>
         </div>
-        <div className="card card-pad space-y-3">
-          {done.finished ? (
-            <div className="text-xl font-bold">{t("{code} is used up. Nothing is left on it", { code: done.parent })}</div>
-          ) : (
-            <>
-              <div className="text-xl font-bold">{t("{m} left on {code}", { m: mtr(done.leftCm), code: done.parent })}</div>
-              {done.parentInRack ? (
-                <div className="text-lg">{t("It is still listed in rack {rack}", { rack: done.parentInRack })}</div>
-              ) : (
-                <>
-                  <div className="text-lg font-bold">{t("restOfRoll")}</div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <Link href={`/put-away?code=${done.parent}`} className="btn btn-lg bg-put border-put text-white"><IconRackIn /> {t("backToRack")}</Link>
-                    <Link href="/" className="btn btn-lg">{t("keepAtTable")}</Link>
-                  </div>
-                </>
-              )}
-            </>
-          )}
-          <div className="flex flex-wrap gap-3 pt-2">
-            {!done.finished && <button onClick={again} className="btn btn-lg bg-cut border-cut text-white"><IconScissors /> {t("Cut more from this roll")}</button>}
-            <Link href={`/item/${done.code}`} className="btn btn-lg">{t("history")}</Link>
-          </div>
+        <div className={`grid items-start gap-3 ${done.finished ? "" : "xl:grid-cols-2"}`}>
+          <CutDisposition key={done.code} code={done.code} title={t("New piece from cut")} meters={done.cm} newPiece settings={settings} onResolved={setResolution} onBusy={setPieceBusy} />
+          {!done.finished && <CutDisposition key={done.parent} code={done.parent} title={t("Remaining roll or piece")} meters={done.leftCm} newPiece={false} settings={settings} onResolved={setResolution} onBusy={setPieceBusy} />}
+        </div>
+        {done.finished && <div className="card card-pad text-base font-semibold">{t("{code} is used up. Nothing is left on it", { code: done.parent })}</div>}
+        <div className="card card-pad flex flex-wrap items-center gap-2">
+          {canCutMore && <button type="button" onClick={again} disabled={anyBusy} className="btn btn-lg bg-cut border-cut text-white"><IconScissors /> {t("Cut more from this roll")}</button>}
+          {onFinish && <button type="button" disabled={!allHandled || anyBusy} onClick={onFinish} className="btn btn-lg btn-go">{t("Finish cut workflow")}</button>}
+          {!onFinish && allHandled && <Link href="/take-out" className="btn btn-lg btn-go">{t("Finish cut workflow")}</Link>}
+          {!allHandled && <p className="w-full text-sm text-slate-600">{t("Select a handling action or Handle later for each result before finishing.")}</p>}
         </div>
       </div>
     );
@@ -152,6 +165,7 @@ export function Cut({ initialCode, destinations, owner, fixedCode }: { initialCo
       {!fixedCode && <ScanBox prompt={t("stepRollOrRack")} sub={owner ? t("A rack shows every roll in it. You can also type the mill's material no.") : t("A rack shows every roll in it")} onScan={search} busy={busy} tone="bg-cut" autoFocus={!roll} manualScope="cut" />}
       {fixedCode && !roll && !busy && <button className="btn btn-sm" onClick={() => search(fixedCode)}>{t("Retry lookup")}</button>}
       <Banner state={banner} />
+      {cutOnce && !done && onFinish && <button type="button" disabled={busy} onClick={onFinish} className="btn btn-sm">{t("Finish without another cut")}</button>}
 
       {list && !fixedCode && (
         <section className="card card-pad flow-history">
@@ -213,13 +227,7 @@ export function Cut({ initialCode, destinations, owner, fixedCode }: { initialCo
             <FormPick value={leftForm} onChange={setLeftForm} label={t("What's left on {code} is now a…", { code: roll.code })} />
           )}
 
-          <h2 className="pt-2">4. {t("whereGoing")}</h2>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <button onClick={() => setDest("")} className={`choice min-h-14 text-base ${dest === "" ? "choice-on" : ""}`}>{t("notKnown")}</button>
-            {destinations.map((d) => (
-              <button key={d.key} onClick={() => setDest(d.key)} className={`choice min-h-14 text-base ${dest === d.key ? "choice-on" : ""}`}>{t(d.label)}</button>
-            ))}
-          </div>
+          <p className="text-sm text-slate-600">{t("Record the cut first. Select the destination and print labels afterwards.")}</p>
 
           <button onClick={confirm} disabled={!canGo} className="btn btn-lg btn-go mt-2 w-full text-xl sm:text-2xl">
             ✂ {t("Cut")} {cm ? mtr(cm) : ""} {kind ? `· ${t(`k_${kind}`)}` : ""}

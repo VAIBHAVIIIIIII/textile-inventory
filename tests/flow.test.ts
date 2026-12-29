@@ -46,8 +46,8 @@ test("a roll's whole life: inward, rack, cut, send, return, kundli", { skip }, a
   await assert.rejects(svc.createInward({ merchantName: "Test Mills", invoiceNo: "INV-2", inwardDate: new Date(), kind: "ROLL", rows: rows(1) }, uid), /already entered as/);
 
   // Put-away, then a move.
-  assert.match((await svc.putAway("K-A01-1", a, uid)).message, /placed in K-A01-1/);
-  assert.match((await svc.putAway("K-A01-1", b, uid)).message, /placed/);
+  assert.match((await svc.putAway("K-A01-1", a, uid)).message, /assigned to K-A01-1/);
+  assert.match((await svc.putAway("K-A01-1", b, uid)).message, /assigned to/);
   const mv = await svc.putAway("k-a01-2", b, uid);
   assert.equal(mv.moved, "K-A01-1");
 
@@ -141,7 +141,7 @@ test("Vadgaon: a store with no racks; pieces there can be cut, sent on or brough
   await svc.send({ codes: [piece.code], destination: "retail" }, uid);
   assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: piece.code } })).status, "SENT");
   const back = await svc.putAway("K-A01-1", d, uid);
-  assert.match(back.message, /placed in K-A01-1/);
+  assert.match(back.message, /assigned to K-A01-1/);
   const ev = await prisma.event.findFirstOrThrow({ where: { type: "PUT_AWAY", item: { code: d } }, orderBy: { id: "desc" } });
   assert.equal(ev.note, "Back from Godown 2");
 });
@@ -224,4 +224,48 @@ test("manual picker locates torn labels without changing stock or revealing mill
   await assert.rejects(svc.cut({ parentCode: code, kind: "CUT", cm: 10, requireOut: true }, uid), /Use Take out first/);
   assert.equal((await prisma.item.findUniqueOrThrow({ where: { code }, include: { rack: true } })).rack?.code, "K-A01-2");
   assert.equal((await prisma.item.findUniqueOrThrow({ where: { code } })).leftCm, 4200);
+});
+
+test("post-cut dispositions preserve meters and reject stale/duplicate actions", { skip }, async () => {
+  const { codes: [parent] } = await svc.createInward({
+    merchantName: "Disposition Test Mills", invoiceNo: "CUT-DISPOSITION-1", inwardDate: new Date(), kind: "ROLL",
+    rows: [{ category: "D", millCm: 10000 }],
+  }, uid);
+  await svc.putAway("K-A01-1", parent, uid);
+  await svc.takeOut(parent, "K-A01-1", uid);
+  const child = await svc.cut({ parentCode: parent, kind: "CUT", cm: 2500, requireOut: true }, uid);
+  assert.equal(child.leftCm, 7500);
+  const expectChild = { status: "OUT_OF_RACK" as const, leftCm: 2500, destination: null };
+  const expectParent = { status: "OUT_OF_RACK" as const, leftCm: 7500, destination: null };
+  // Send the cut piece, then assign the leftover: independent, canonical item records.
+  await svc.send({ codes: [child.code], destination: "retail", expected: expectChild }, uid);
+  await assert.rejects(svc.send({ codes: [child.code], destination: "retail", expected: expectChild }, uid), /changed since the cut/);
+  await svc.putAway("K-A01-2", parent, uid, null, true, expectParent);
+  await assert.rejects(svc.send({ codes: [parent], destination: "retail", expected: expectParent }, uid), /changed since the cut/);
+  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: child.code } })).status, "SENT");
+  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: parent }, include: { rack: true } })).rack?.code, "K-A01-2");
+  assert.equal(await prisma.event.count({ where: { item: { code: child.code }, type: "SENT" } }), 1);
+  assert.equal((await svc.kundli(parent, true))!.meterCheck.gapCm, 0);
+
+  const { codes: [roll] } = await svc.createInward({
+    merchantName: "Disposition Test Mills", invoiceNo: "CUT-DISPOSITION-2", inwardDate: new Date(), kind: "ROLL",
+    rows: [{ category: "D", millCm: 10000 }],
+  }, uid);
+  const piece = await svc.cut({ parentCode: roll, kind: "CUT", cm: 1000, requireOut: true }, uid);
+  const expected = { status: "OUT_OF_RACK" as const, leftCm: 1000, destination: null };
+  const delivery = await dlv.createDelivery({ name: "Cut Test Customer", invoiceNo: "D-CUT-1", dispatchType: "Transport" }, uid, piece.code, expected);
+  const staged = await prisma.item.findUniqueOrThrow({ where: { code: piece.code }, include: { delivery: true } });
+  assert.equal(staged.delivery?.deliveryNo, delivery.deliveryNo, "the preselected piece is added atomically");
+  assert.equal(staged.status, "OUT_OF_RACK", "reservation is not dispatch");
+  await dlv.addToDelivery(delivery.deliveryNo, piece.code, uid, expected);
+  assert.equal(await prisma.event.count({ where: { item: { code: piece.code }, type: "DELIVERY_ADDED" } }), 1, "refresh/retry cannot add a duplicate");
+  const deliveries = await prisma.delivery.count();
+  await assert.rejects(dlv.createDelivery({ name: "Other", invoiceNo: "D-CUT-2" }, uid, piece.code, expected), /changed since the cut/);
+  assert.equal(await prisma.delivery.count(), deliveries, "a stale selected piece leaves no orphan delivery");
+  await dlv.dispatchDelivery(delivery.deliveryNo, uid);
+  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: piece.code } })).status, "SENT");
+  const rootExpected = { status: "RECEIVED" as const, leftCm: 9000, destination: null };
+  await svc.send({ codes: [roll], destination: "vadgaon", expected: rootExpected }, uid);
+  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: roll } })).status, "AT_VADGAON");
+  assert.equal((await svc.kundli(roll, true))!.meterCheck.gapCm, 0);
 });

@@ -18,14 +18,14 @@ export async function labelData(codesParam: string): Promise<LabelData[]> {
       const r = await prisma.rack.findUnique({ where: { code: p.code } });
       if (r) out.push({ type: "rack", code: r.code, godown: r.godown, name: r.name });
     } else if (p.type === "item") {
-      const i = await prisma.item.findUnique({ where: { code: p.code }, include: { rack: { select: { code: true } }, inward: { select: { inwardDate: true } } } });
+      const i = await prisma.item.findUnique({ where: { code: p.code }, include: { rack: { select: { code: true } }, inward: { select: { inwardDate: true } }, delivery: { select: { deliveryNo: true } } } });
       if (!i) continue;
       const date = istDay(i.inward?.inwardDate ?? i.createdAt).split("-").reverse().join("-");
+      const dest = i.delivery && i.status !== "SENT" ? `Delivery ${i.delivery.deliveryNo}` : i.destination ? s.destinations.find((d) => d.key === i.destination)?.label ?? i.destination : null;
       if (i.depth === 0) {
-        out.push({ type: "roll", code: i.code, rollNo: i.rollNo, kindLabel: KIND[i.kind], category: i.category, count: i.count, meters: i.usableCm, date, rack: i.rack?.code ?? null });
+        out.push({ type: "roll", code: i.code, rollNo: i.rollNo, kindLabel: KIND[i.kind], category: i.category, count: i.count, meters: i.leftCm, date, rack: i.rack?.code ?? null, destination: dest });
       } else {
-        const dest = i.destination ? s.destinations.find((d) => d.key === i.destination)?.label ?? i.destination : null;
-        out.push({ type: "piece", code: i.code, rollNo: i.rollNo, kindLabel: KIND[i.kind], meters: i.usableCm, date, destination: dest });
+        out.push({ type: "piece", code: i.code, rollNo: i.rollNo, kindLabel: KIND[i.kind], meters: i.leftCm, date, destination: dest, rack: i.rack?.code ?? null });
       }
     }
   }

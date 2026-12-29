@@ -12,5 +12,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const sp = await searchParams;
   const user = await requireUser();
   const s = await getSettings();
-  return <TakeOut initialCode={sp.code ?? ""} destinations={s.destinations.map((d) => ({ key: d.key, label: d.label }))} owner={isOwner(user)} />;
+  return <TakeOut initialCode={sp.code ?? ""} settings={{ destinations: s.destinations, platforms: s.platforms }} owner={isOwner(user)} />;
 }

@@ -7,6 +7,7 @@
  * still shows while its translation is added.
  */
 import { TEXT } from "./i18n-text";
+import { COPY_EN, COPY_LOCAL } from "./i18n-copy";
 
 export type Lang = "en" | "hi" | "mr";
 export const LANGS: { key: Lang; label: string; short: string }[] = [
@@ -119,6 +120,8 @@ const SHORT = dict as Record<string, Record<Lang, string>>;
 const LONG = TEXT as Record<string, { hi: string; mr: string }>;
 
 function word(lang: Lang, key: string): string | null {
+  const updated = lang === "en" ? COPY_EN[key] : COPY_LOCAL[key]?.[lang];
+  if (typeof updated === "string") return updated;
   const s = SHORT[key];
   if (s) return s[lang] || s.en;
   if (lang === "en") return LONG[key] ? key : null;
@@ -151,7 +154,7 @@ export function translate(lang: Lang, key: Key | string, params?: Params): strin
   let s = word(lang, key) ?? key;
   if (lang === "en") s = clientWords(s);
   // English only: "1 pieces" → "1 piece" (Hindi and Marathi use the same word for one or many).
-  if (lang === "en" && params?.n === 1) s = s.replace(/\{n\} (piece|roll|label|scan|digit)s\b/g, "{n} $1");
+  if (lang === "en" && params?.n === 1) s = s.replace(/\{n\} (piece|roll|label|scan|digit|exception)s\b/g, "{n} $1");
   if (params) {
     s = s.replace(/\{(\w+)\}/g, (m, name) => {
       const v = params[name];

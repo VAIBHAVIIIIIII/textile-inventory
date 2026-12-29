@@ -9,7 +9,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const lang = await getLang();
   return (
     <LangProvider lang={lang}>
-      <AppShell name={user.name} role={user.role} sup={isSupervisor(user)} owner={isOwner(user)} shop={process.env.SHOP_NAME || "Godown"} logout={logout}>
+      <AppShell name={user.name} role={user.role} sup={isSupervisor(user)} owner={isOwner(user)} shop={process.env.SHOP_NAME || "Warehouse"} logout={logout}>
         {children}
       </AppShell>
     </LangProvider>

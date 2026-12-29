@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { getT } from "@/lib/lang";
+import type { DispositionExpectation } from "@/lib/services/tracking";
 import { getSettings } from "@/lib/settings";
 import { fmtDate } from "@/lib/dates";
 import { PageHead } from "@/components/ui";
@@ -14,10 +15,15 @@ export async function generateMetadata() {
 }
 export const dynamic = "force-dynamic";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ add?: string; customer?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ add?: string; customer?: string; cut?: string; status?: string; cm?: string; destination?: string }> }) {
   await requireUser();
   const { lang, t } = await getT();
   const sp = await searchParams;
+  const cutState = sp.cut === "1";
+  const n = Number(sp.cm);
+  const validCut = !!sp.add && !!sp.status && ["RECEIVED", "OUT_OF_RACK", "AT_VADGAON", "RETURNED"].includes(sp.status) && Number.isInteger(n) && n > 0;
+  const expected: DispositionExpectation | undefined = cutState && validCut ? { status: sp.status as DispositionExpectation["status"], leftCm: n, destination: sp.destination || null } : undefined;
+  const addCode = cutState && !validCut ? undefined : sp.add;
   const s = await getSettings();
   const cust = sp.customer ? await prisma.customer.findUnique({ where: { customerNo: sp.customer.toUpperCase() } }) : null;
   const include = { customer: true, _count: { select: { items: true } }, items: { select: { leftCm: true } } } as const;
@@ -34,7 +40,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
       <td className="num">{d._count.items}</td>
       <td className="num">{sum(d).toFixed(1)} m</td>
       <td className="whitespace-nowrap text-xs text-slate-500">{fmtDate(d.dispatchedAt ?? d.createdAt, lang)}</td>
-      <td>{d.status === "OPEN" ? (sp.add ? <AddToOpen no={d.deliveryNo} code={sp.add} /> : <span className="pill bg-amber-100 text-amber-900">{t("Getting ready")}</span>) : d.status === "DISPATCHED" ? <span className="pill bg-emerald-100 text-emerald-900">{t("Dispatched")}</span> : <span className="pill bg-slate-100 text-slate-600">{t("Cancelled")}</span>}</td>
+      <td>{d.status === "OPEN" ? (addCode ? <AddToOpen no={d.deliveryNo} code={addCode} expected={expected} /> : <span className="pill bg-amber-100 text-amber-900">{t("Getting ready")}</span>) : d.status === "DISPATCHED" ? <span className="pill bg-emerald-100 text-emerald-900">{t("Dispatched")}</span> : <span className="pill bg-slate-100 text-slate-600">{t("Cancelled")}</span>}</td>
     </tr>
   );
   const head = <thead><tr><th>{t("Delivery no.")}</th><th>{t("Customer")}</th><th>{t("Invoice no.")}</th><th className="num">{t("Pieces")}</th><th className="num">{t("Meters")}</th><th>{t("Date")}</th><th /></tr></thead>;
@@ -45,7 +51,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
         {cust && <Link href="/dispatch" className="btn btn-sm">{t("All customers")}</Link>}
         <Link href="/sales?ch=dispatch" className="btn btn-sm">{t("Dispatch report")}</Link>
       </PageHead>
-      {sp.add && <div className="rounded-xl bg-emerald-50 px-3 py-2 text-sm ring-1 ring-emerald-200">{t("Choose a delivery for {code}, or start a new one.", { code: sp.add })}</div>}
+      {addCode && <div className="rounded-xl bg-emerald-50 px-3 py-2 text-sm ring-1 ring-emerald-200">{t("Choose a delivery for {code}, or start a new one.", { code: addCode })}</div>}
+      {cutState && !validCut && <div className="rounded-xl bg-amber-50 px-3 py-2 text-sm ring-1 ring-amber-200">{t("Return to the cut result and refresh its status before dispatching.")}</div>}
       <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
         <div className="space-y-4">
           <section>
@@ -57,7 +64,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
             <div className="card overflow-x-auto"><table className="tbl">{head}<tbody>{recent.map((d) => <Row key={d.id} d={d} />)}</tbody></table></div>
           </section>
         </div>
-        <NewDelivery dispatchTypes={s.dispatchTypes} addCode={sp.add} />
+        {(!cutState || validCut) && <NewDelivery dispatchTypes={s.dispatchTypes} addCode={addCode} expected={expected} />}
       </div>
     </div>
   );
