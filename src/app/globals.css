@@ -106,6 +106,9 @@
   .rollcall-content .home-kpis a > div:nth-child(3) { margin-top: 4px; }
   .rollcall-content .home-event-list > div { padding: 8px 12px; }
   .rollcall-content .location-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+  .rollcall-content .location-grid > a { padding: 7px; }
+  .rollcall-content .location-board > :not([hidden]) { margin-block: 0 9px; }
+  .rollcall-content .location-board > :last-child { margin-block-end: 0; }
   .rollcall-content .manage-racks-grid { grid-template-columns: repeat(auto-fit, minmax(188px, 1fr)); }
   .rollcall-content .stock-cards { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
   .rollcall-content .stock-page { display: flex; flex-direction: column; height: calc(100dvh - 40px); }
@@ -150,6 +153,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
     grid-template-areas: "heading heading" "people config" "merchants config";
+    grid-template-rows: auto min-content minmax(0, 1fr);
     align-items: start;
     gap: 12px;
   }
@@ -160,7 +164,8 @@
   .rollcall-content .settings-merchants { grid-area: merchants; }
   .rollcall-content .settings-page .tbl th { white-space: normal; }
   .rollcall-content .settings-page .tbl :is(th, td) { padding-inline: 7px; }
-  .rollcall-content .settings-people .tbl td, .rollcall-content .settings-merchants .tbl td { overflow-wrap: anywhere; }
+  .rollcall-content .settings-merchants .tbl td:nth-child(2) { overflow-wrap: anywhere; }
+  .rollcall-content .settings-page .btn { white-space: nowrap; overflow-wrap: normal; }
   .rollcall-content .settings-config .tbl .input { min-width: 7rem; }
   .rollcall-content :is(.settings-people, .settings-merchants) > div.grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -168,4 +173,9 @@
   .rollcall-content :is(.settings-people, .settings-merchants) > div.grid > div:last-child {
     grid-column: 1 / -1;
   }
+}
+
+@media screen and (min-width: 1280px) and (max-height: 800px) {
+  .rollcall-content .dashboard-home { gap: 10px; }
+  .rollcall-content .home-event-list > div { padding-block: 5px; }
 }

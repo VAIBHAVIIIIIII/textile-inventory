@@ -24,7 +24,7 @@ export function LocationBoard({ groups, stores }: { groups: LocGroup[]; stores: 
   const storesShown = stores.filter((s) => !needle || s.label.toUpperCase().includes(needle));
 
   return (
-    <div className="space-y-5">
+    <div className="location-board space-y-5">
       <div className="flex flex-wrap items-center gap-2">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Search a location, like A01 or OPEN")} className="input input-sm max-w-xs flex-1" aria-label={t("Search")} />
         <div role="group" aria-label={t("View")} className="flex overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
