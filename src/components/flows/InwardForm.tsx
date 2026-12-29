@@ -7,6 +7,7 @@ import { addCategory } from "@/app/actions/admin";
 import { mtr, toCm } from "@/lib/meters";
 import { Banner, type BannerState } from "../Banner";
 import { beep } from "../feedback";
+import { ConnectionNotice, useFloorRequest } from "../ConnectionNotice";
 import { useT } from "../lang";
 import { IconInward, IconScan, IconX } from "../icons";
 
@@ -36,6 +37,7 @@ export function InwardForm({ merchants, categories: initialCats, nextRollNo, tod
   const [rows, setRows] = useState<Row[]>([blank()]);
   const [banner, setBanner] = useState<BannerState>(null);
   const [busy, setBusy] = useState(false);
+  const request = useFloorRequest(setBusy, setBanner);
   const [preview, setPreview] = useState<PackingPreview | null>(null);
   const [millScan, setMillScan] = useState("");
   const [adding, setAdding] = useState<number | null>(null);
@@ -59,11 +61,10 @@ export function InwardForm({ merchants, categories: initialCats, nextRollNo, tod
   }
 
   const importFile = async (f: File) => {
-    setBusy(true);
     const fd = new FormData();
     fd.set("file", f);
-    const r = await readPackingListAction(fd);
-    setBusy(false);
+    const r = await request(() => readPackingListAction(fd));
+    if (!r) return;
     if (fileRef.current) fileRef.current.value = "";
     if (!r.ok) { setBanner({ kind: "error", text: r.error }); beep("error"); return; }
     if (!r.docs.length) { setBanner({ kind: "error", text: r.warnings[0] ? tx(r.warnings[0]) : t("No rolls found in this file") }); beep("error"); return; }
@@ -98,7 +99,8 @@ export function InwardForm({ merchants, categories: initialCats, nextRollNo, tod
   };
 
   const saveCategory = async (i: number) => {
-    const r = await addCategory(newCat);
+    const r = await request(() => addCategory(newCat), true);
+    if (!r) return;
     if (!r.ok) { setBanner({ kind: "error", text: r.error }); return; }
     if (!categories.includes(r.category)) setCategories((c) => [...c, r.category]);
     set(i, "category", r.category);
@@ -123,15 +125,14 @@ export function InwardForm({ merchants, categories: initialCats, nextRollNo, tod
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
-    setBusy(true);
-    const r = await createInwardAction({
+    const r = await request(() => createInwardAction({
       merchantName: merchant, invoiceNo, inwardDate: date, kind: "ROLL",
       rows: filled.map((x) => ({
         cloth: x.cloth, ourRollNo: x.ourRollNo || null, materialNo: x.materialNo, rollNo: x.rollNo, batchNo: x.batchNo, millBarcode: x.millBarcode, category: x.category,
         count: x.count ? Number(x.count) : null, construction: x.construction, finish: x.finish, remark: x.remark, millCm: toCm(x.meters)!,
       })),
-    });
-    setBusy(false);
+    }), true);
+    if (!r) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     if (!r.ok) { setBanner({ kind: "error", text: r.error }); beep("error"); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     beep("ok");
     router.push(`/inward/${r.inwardId}?new=1`);
@@ -140,6 +141,7 @@ export function InwardForm({ merchants, categories: initialCats, nextRollNo, tod
   return (
     <div className="space-y-3">
       <FlowHead icon={<IconInward />} title={t("inward")} sub={t("inwardSub")} tone="bg-inw" />
+      <ConnectionNotice />
       <Banner state={banner} onClose={() => setBanner(null)} />
 
       <section className="card card-pad space-y-3">

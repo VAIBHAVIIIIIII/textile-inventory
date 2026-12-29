@@ -55,7 +55,7 @@ export function AppShell({ name, role, sup, owner, shop, logout, children }: {
           {(Object.keys(FLOWS) as (keyof typeof FLOWS)[]).map((k) => {
             const F = FLOWS[k];
             const Icon = JOB_ICON[k];
-            const on = k !== "move" && here(F.href);
+            const on = here(F.href);
             return (
               <Link key={k} href={F.href} className="nav-item" aria-current={on ? "page" : undefined}>
                 <span className={`chip h-7 w-7 rounded-lg ${F.tone}`}><Icon className="h-4 w-4" /></span>
@@ -109,9 +109,9 @@ export function AppShell({ name, role, sup, owner, shop, logout, children }: {
   return (
     <div className="min-h-screen lg:flex">
       {/* Side menu on computers */}
-      <aside className="no-print hidden w-64 shrink-0 bg-ink lg:block">
+      <aside className="desktop-sidebar no-print hidden w-64 shrink-0 bg-ink lg:block">
         <div className="sticky top-0 flex h-screen flex-col">
-          <div className="px-5 pt-6 pb-6"><Brand /></div>
+          <div className="px-5 pt-6 pb-6 lg:pt-4 lg:pb-4"><Brand /></div>
           <Menu />
           <Me />
         </div>
@@ -137,8 +137,8 @@ export function AppShell({ name, role, sup, owner, shop, logout, children }: {
         </div>
       )}
 
-      <main className="min-w-0 flex-1 pb-24 lg:pb-10">
-        <div className="mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-5 lg:px-10 lg:py-8">{children}</div>
+      <main className="min-w-0 flex-1 pb-24 lg:pb-4">
+        <div className="rollcall-content mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-5 lg:max-w-[1700px] lg:px-5 lg:py-4">{children}</div>
       </main>
 
       {/* Bottom bar on phones */}

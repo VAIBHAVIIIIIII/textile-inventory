@@ -24,7 +24,7 @@ export function LocationBoard({ groups, stores }: { groups: LocGroup[]; stores: 
   const storesShown = stores.filter((s) => !needle || s.label.toUpperCase().includes(needle));
 
   return (
-    <div className="space-y-5">
+    <div className="location-board space-y-5">
       <div className="flex flex-wrap items-center gap-2">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Search a location, like A01 or OPEN")} className="input input-sm max-w-xs flex-1" aria-label={t("Search")} />
         <div role="group" aria-label={t("View")} className="flex overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -37,7 +37,7 @@ export function LocationBoard({ groups, stores }: { groups: LocGroup[]; stores: 
         <section key={g.title}>
           <div className="section-title">{g.title} · {g.list.length}</div>
           {view === "grid" ? (
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+            <div className="location-grid grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
               {g.list.map((l) => (
                 <Link key={l.code} href={`/racks/${l.code}`} className={`rounded-xl border p-2.5 transition hover:border-slate-300 hover:shadow-sm ${l.pieces ? "border-slate-200 bg-white" : "border-dashed border-slate-200 bg-slate-50"}`}>
                   <div className="code truncate text-[0.9375rem]">{l.code}</div>

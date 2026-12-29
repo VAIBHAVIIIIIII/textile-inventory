@@ -17,7 +17,7 @@ export function UsersEditor({ users, me }: { users: U[]; me: number }) {
   const [msg, setMsg] = useState<Msg>(null);
   const [pending, start] = useTransition();
   return (
-    <section className="card card-pad space-y-3">
+    <section className="settings-people card card-pad space-y-3">
       <div className="flex items-center justify-between">
         <h2>{t("People and PINs")}</h2>
         <button className="btn" onClick={() => setEdit({ name: "", phone: "", role: "STAFF", active: true, pin: "" })}>{t("+ Add person")}</button>
@@ -75,7 +75,7 @@ export function SettingsEditor({ initial }: { initial: SettingsInit }) {
   const [pending, start] = useTransition();
   const setD = (i: number, patch: Partial<Destination>) => setV({ ...v, destinations: v.destinations.map((d, j) => (j === i ? { ...d, ...patch } : d)) });
   return (
-    <section className="card card-pad space-y-4">
+    <section className="settings-config card card-pad space-y-4">
       <h2>{t("Lists and numbers")}</h2>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="block"><span className="label">{t("Sample cut, when ticked for a roll (m)")}</span><input value={v.trimM} onChange={(e) => setV({ ...v, trimM: e.target.value })} inputMode="decimal" className="input" /></label>
@@ -127,7 +127,7 @@ export function MerchantsEditor({ merchants }: { merchants: (M & { id: number })
   const [msg, setMsg] = useState<Msg>(null);
   const [pending, start] = useTransition();
   return (
-    <section className="card card-pad space-y-3">
+    <section className="settings-merchants card card-pad space-y-3">
       <div className="flex items-center justify-between">
         <h2>{t("Merchants (suppliers)")}</h2>
         <button className="btn" onClick={() => setEdit({ name: "", gstin: "", phone: "", city: "" })}>{t("+ Add merchant")}</button>

@@ -3,14 +3,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ScanResult } from "@/lib/services/tracking";
-import { lookupAction, putAwayAction, takeOutAction, sendAction, locationChoicesAction } from "@/app/actions/scan";
+import { lookupAction, putAwayAction, sendAction, locationChoicesAction } from "@/app/actions/scan";
 import { mtr } from "@/lib/meters";
 import { MAX_DEPTH } from "@/lib/codes";
 import { ScanBox } from "../ScanBox";
 import { Banner, type BannerState } from "../Banner";
 import { beep } from "../feedback";
 import { useT } from "../lang";
-import { IconRackIn, IconRackOut, IconScissors, IconReturn, IconTree, IconPrinter, IconRacks } from "../icons";
+import { useFloorRequest } from "../ConnectionNotice";
+import { IconRackIn, IconRackOut, IconReturn, IconTree, IconPrinter, IconRacks } from "../icons";
 
 export type SendChoice = { key: string; label: string; refLabel: string; refRequired: boolean; store: boolean; suiting: boolean; types: string[] };
 
@@ -34,6 +35,7 @@ export function ScanScreen({ initial, dests }: { initial: string; dests: SendCho
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<Open>(null);
   const [banner, setBanner] = useState<BannerState>(null);
+  const request = useFloorRequest(setBusy, setBanner);
   const [locs, setLocs] = useState<{ value: string; label: string }[]>([]);
   const [loc, setLoc] = useState("");
   const [ref, setRef] = useState("");
@@ -41,17 +43,20 @@ export function ScanScreen({ initial, dests }: { initial: string; dests: SendCho
   const first = useRef(initial);
 
   const scan = useCallback(async (code: string, keepBanner = false) => {
-    setBusy(true);
-    const r = await lookupAction(code);
-    setBusy(false);
+    const r = await request(() => lookupAction(code));
+    if (!r) return false;
     setRes(r);
     setOpen(null);
     if (!keepBanner) setBanner(null);
     if (!keepBanner) beep(r.type === "error" ? "error" : "ok");
-  }, []);
+  }, [request]);
 
   useEffect(() => {
-    if (first.current) scan(first.current);
+    if (first.current) {
+      const code = first.current;
+      first.current = "";
+      scan(code);
+    }
   }, [scan]);
   useEffect(() => {
     if (open?.kind === "location" && !locs.length) locationChoicesAction().then(setLocs).catch(() => {});
@@ -70,21 +75,13 @@ export function ScanScreen({ initial, dests }: { initial: string; dests: SendCho
 
   const place = async (code: string, rack: string) => {
     if (!rack) return;
-    setBusy(true);
-    const r = await putAwayAction(rack, code);
-    setBusy(false);
+    const r = await request(() => putAwayAction(rack, code), true);
+    if (!r) return false;
     await done(r as never, code);
   };
-  const takeOut = async (code: string, rack: string) => {
-    setBusy(true);
-    const r = await takeOutAction(code, rack, "found_here");
-    setBusy(false);
-    await done(r.ok ? { ok: true, ...(r.result as { message?: string; warning?: boolean }) } : r, code);
-  };
   const send = async (code: string, d: SendChoice) => {
-    setBusy(true);
-    const r = await sendAction({ codes: [code], destination: d.key, reference: ref || null, platform: sub || null });
-    setBusy(false);
+    const r = await request(() => sendAction({ codes: [code], destination: d.key, reference: ref || null, platform: sub || null }), true);
+    if (!r) return false;
     await done(r as never, code, t("{code} sent to {dest}", { code, dest: t(d.label) }));
   };
 
@@ -103,7 +100,7 @@ export function ScanScreen({ initial, dests }: { initial: string; dests: SendCho
 
   return (
     <div className="space-y-3">
-      <ScanBox prompt={t("scanAnything")} sub={t("Roll, piece or rack")} onScan={(c) => (open?.kind === "location" && res?.type === "item" && /^K-/i.test(c.trim()) ? place(res.code, c.trim().toUpperCase()) : scan(c))} busy={busy} />
+      <ScanBox prompt={t("scanAnything")} sub={t("Roll, piece or rack")} onScan={(c) => (open?.kind === "location" && res?.type === "item" && /^K-/i.test(c.trim()) ? place(res.code, c.trim().toUpperCase()) : scan(c))} busy={busy} allowLocation />
       <Banner state={banner} />
       {res?.type === "error" && <Banner state={{ kind: "error", text: res.message }} />}
       {res?.type === "rack" && (
@@ -142,9 +139,8 @@ export function ScanScreen({ initial, dests }: { initial: string; dests: SendCho
             </div>
 
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {canCut && <L href={`/cut?code=${res.code}`} tone="bg-cut" icon={<IconScissors className="h-6 w-6" />} k="cut" />}
-              {canPlace && <B onClick={() => setOpen(open?.kind === "location" ? null : { kind: "location" })} on={open?.kind === "location"} tone="bg-put" icon={<IconRackIn className="h-6 w-6" />} label={t(canTakeOut ? "Move" : "Add to a location")} />}
-              {canTakeOut && <B onClick={() => takeOut(res.code, res.rack!)} tone="bg-out" icon={<IconRackOut className="h-6 w-6" />} label={t("Remove from location")} />}
+              {canPlace && !canTakeOut && <B onClick={() => setOpen(open?.kind === "location" ? null : { kind: "location" })} on={open?.kind === "location"} tone="bg-put" icon={<IconRackIn className="h-6 w-6" />} label={t("Add to a location")} />}
+              {(canTakeOut || canCut) && <L href={`/take-out?code=${res.code}`} tone="bg-out" icon={<IconRackOut className="h-6 w-6" />} k={canTakeOut ? "takeOut" : "Cut or move"} />}
               {res.status === "SENT" && <L href={`/return?code=${res.code}`} tone="bg-ret" icon={<IconReturn className="h-6 w-6" />} k="returnPiece" />}
             </div>
             {sendable.length > 0 && (

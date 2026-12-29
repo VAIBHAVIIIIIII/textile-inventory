@@ -36,9 +36,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sto
   const more = !!(f.kind || f.category || f.rack);
 
   return (
-    <div>
+    <div className="stock-page">
       {/* The search pane stays put; only the results scroll (her ask, Dec 26). */}
-      <div className="sticky top-[52px] z-20 -mx-3 bg-paper/95 px-3 pb-2 pt-1 backdrop-blur sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-10 lg:px-10 lg:pt-3">
+      <div className="stock-search sticky top-[52px] z-20 -mx-3 bg-paper/95 px-3 pb-2 pt-1 backdrop-blur sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-5 lg:px-5 lg:pt-1">
         <form className="card grid grid-cols-2 items-end gap-2 p-2.5 sm:grid-cols-4 lg:grid-cols-6">
           <label className="col-span-2 block"><span className="label">{t("Unique no., roll no., material no. or * for all")}</span><input name="q" defaultValue={f.q} className="input input-sm" placeholder="R7KQ2M4, 1042 or *" /></label>
           <Sel name="status" label={t("Where")} value={f.status} options={statusOptions(s)} />

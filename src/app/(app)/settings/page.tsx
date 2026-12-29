@@ -22,7 +22,7 @@ export default async function Page() {
     getSettings(),
   ]);
   return (
-    <div className="space-y-5">
+    <div className="settings-page space-y-5">
       <PageHead icon={<IconGear className="h-8 w-8" />} k="settings" tone="bg-ink" lang={lang} />
       <UsersEditor users={users} me={me.uid} />
       <SettingsEditor initial={{ trimM: m(s.trimCm), trimSuiting: s.trimSuiting, alertDays: s.alertDays, categories: s.categories.join(", "), platforms: s.platforms.join(", "), dispatchTypes: (s.dispatchTypes ?? []).join(", "), returnReasons: s.returnReasons.join("\n"), destinations: s.destinations }} />

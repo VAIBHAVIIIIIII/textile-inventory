@@ -8,6 +8,7 @@ import { ScanBox } from "../ScanBox";
 import { Banner, type BannerState } from "../Banner";
 import { beep } from "../feedback";
 import { useT } from "../lang";
+import { useFloorRequest } from "../ConnectionNotice";
 import { IconRackIn, IconReturn } from "../icons";
 
 type Piece = { code: string; kind: string; leftCm: number; destination: string | null; destLabel: string };
@@ -22,6 +23,7 @@ export function ReturnFlow({ initialCode, reasons }: { initialCode: string; reas
   const [back, setBack] = useState("");
   const [locs, setLocs] = useState<{ value: string; label: string; open: boolean }[]>([]);
   const [place, setPlace] = useState("");
+  const [manualPlace, setManualPlace] = useState("");
   useEffect(() => {
     locationChoicesAction().then((l) => {
       const list = l.map((x) => ({ ...x, open: /OPEN/.test(x.value) }));
@@ -31,14 +33,14 @@ export function ReturnFlow({ initialCode, reasons }: { initialCode: string; reas
   }, []);
   const [banner, setBanner] = useState<BannerState>(null);
   const [busy, setBusy] = useState(false);
+  const request = useFloorRequest(setBusy, setBanner);
   const [done, setDone] = useState<{ code: string; condition: Cond; leftCm: number; lossCm: number; placed: string | null } | null>(null);
   const started = useRef(false);
 
   const scan = useCallback(async (raw: string) => {
     setDone(null);
-    setBusy(true);
-    const r = await pieceInfo(raw);
-    setBusy(false);
+    const r = await request(() => pieceInfo(raw));
+    if (!r) return false;
     if (r.type === "error") { setBanner({ kind: "error", text: r.message }); beep("error"); return; }
     if (r.type === "rack") { setBanner({ kind: "error", text: `That is rack ${r.code}`, sub: t("stepPiece") }); beep("error"); return; }
     if (r.status !== "SENT") { setBanner({ kind: "error", text: t("{code} was not sent out", { code: r.code }), sub: t(`st_${r.status}`) }); beep("error"); return; }
@@ -48,7 +50,7 @@ export function ReturnFlow({ initialCode, reasons }: { initialCode: string; reas
     setBack("");
     setBanner(null);
     beep("ok");
-  }, [t]);
+  }, [t, request]);
 
   useEffect(() => {
     if (started.current || !initialCode) return;
@@ -61,9 +63,8 @@ export function ReturnFlow({ initialCode, reasons }: { initialCode: string; reas
 
   const confirm = async () => {
     if (!ready) return;
-    setBusy(true);
-    const r = await returnAction({ code: piece!.code, reason, condition: cond!, returnedCm: cond === "short" ? backCm : null, placeTo: place || null });
-    setBusy(false);
+    const r = await request(() => returnAction({ code: piece!.code, reason, condition: cond!, returnedCm: cond === "short" ? backCm : null, placeTo: manualPlace.trim().toUpperCase() || place || null }), true);
+    if (!r) return false;
     if (!r.ok) { setBanner({ kind: "error", text: r.error }); beep("error"); return; }
     beep(cond === "good" ? "ok" : "warn");
     setDone({ code: r.code, condition: r.condition, leftCm: r.leftCm, lossCm: r.lossCm, placed: r.placed ?? null });
@@ -89,7 +90,7 @@ export function ReturnFlow({ initialCode, reasons }: { initialCode: string; reas
         </div>
       )}
 
-      <ScanBox prompt={t("stepPiece")} onScan={scan} busy={busy} tone="bg-ret" autoFocus={!piece} />
+      <ScanBox prompt={t("stepPiece")} onScan={scan} busy={busy} tone="bg-ret" autoFocus={!piece} manualScope="return" />
       <Banner state={banner} />
 
       {piece && (
@@ -129,7 +130,7 @@ export function ReturnFlow({ initialCode, reasons }: { initialCode: string; reas
 
           <div>
             <h2 className="mb-2 text-base font-bold">3. {t("Where does it go now?")}</h2>
-            <select value={place} onChange={(e) => setPlace(e.target.value)} className="input input-sm max-w-sm">
+            <select aria-label={t("Location")} value={manualPlace ? "" : place} onChange={(e) => { setPlace(e.target.value); setManualPlace(""); }} className="input input-sm max-w-sm">
               {locs.filter((l) => l.open).map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
               <option value="discard">{t("Discard (damaged or leftover)")}</option>
               <optgroup label="Racks">
@@ -137,6 +138,10 @@ export function ReturnFlow({ initialCode, reasons }: { initialCode: string; reas
               </optgroup>
               <option value="">{t("Decide later")}</option>
             </select>
+            <label className="mt-2 block max-w-sm">
+              <span className="label">{t("Or type the location code")}</span>
+              <input className="input input-sm font-mono uppercase" value={manualPlace} onChange={(e) => { setManualPlace(e.target.value); setPlace(""); }} placeholder="K-01" />
+            </label>
           </div>
 
           <button onClick={confirm} disabled={!ready} className="btn btn-lg btn-go w-full">{t("↩ Save return")}</button>

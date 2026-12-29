@@ -192,3 +192,36 @@ test("meters can be corrected after cutting; the difference is kept for the merc
   const k = await svc.kundli(c, true);
   assert.equal(k!.meterCheck.gapCm, 0, "meters still add up after the correction");
 });
+
+test("manual picker locates torn labels without changing stock or revealing mill numbers to staff", { skip }, async () => {
+  const { findManualItems } = await import("../src/lib/manualLookup");
+  const inw = await svc.createInward({
+    merchantName: "Manual Test Mills", invoiceNo: "MANUAL-01", inwardDate: new Date(), kind: "ROLL",
+    rows: [{ category: "D", millCm: 5200, materialNo: "PRIVATE-MAT-TEST", ourRollNo: "9090" }],
+  }, uid);
+  const code = inw.codes[0];
+  await svc.putAway("K-A01-1", code, uid);
+  const no = await findManualItems("9090", "takeOut", false);
+  assert.ok(no.rows.some((r) => r.code === code && r.rack === "K-A01-1"));
+  assert.ok((await findManualItems("k-a01-1", "takeOut", false)).rows.some((r) => r.code === code));
+  assert.equal((await findManualItems("PRIVATE-MAT-TEST", "takeOut", false)).rows.length, 0);
+  assert.ok((await findManualItems("PRIVATE-MAT-TEST", "takeOut", true)).rows.some((r) => r.code === code));
+  assert.equal((await findManualItems(code, "return", true)).rows.length, 0);
+  assert.equal((await findManualItems(code, "cut", true)).rows.length, 0, "rack stock must be taken out first");
+  const out = await svc.takeOut(code, "K-A01-1", uid);
+  assert.equal(out.ok, true);
+  const choices = await findManualItems("9090", "cut", false);
+  assert.equal(choices.rows.find((r) => r.code === code)?.status, "OUT_OF_RACK");
+  const child = await svc.cut({ parentCode: code, kind: "CUT", cm: 1000 }, uid);
+  assert.ok((await findManualItems("PRIVATE-MAT-TEST", "send", true)).rows.some((r) => r.code === child.code));
+  await svc.send({ codes: [child.code], destination: "retail" }, uid);
+  assert.ok((await findManualItems("9090-01", "return", false)).rows.some((r) => r.code === child.code));
+  assert.ok(!(await findManualItems("9090-01", "putAway", false)).rows.some((r) => r.code === child.code), "customer dispatch must return before storing");
+  await svc.putAway("K-A01-2", code, uid, null, true);
+  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code }, include: { rack: true } })).rack?.code, "K-A01-2");
+  // A second operator may have placed the piece again after the first operator picked it.
+  await assert.rejects(svc.putAway("K-A01-1", code, uid, null, true), /Use Take out first/);
+  await assert.rejects(svc.cut({ parentCode: code, kind: "CUT", cm: 10, requireOut: true }, uid), /Use Take out first/);
+  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code }, include: { rack: true } })).rack?.code, "K-A01-2");
+  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code } })).leftCm, 4200);
+});

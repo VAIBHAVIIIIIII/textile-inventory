@@ -10,6 +10,7 @@ import { ScanBox } from "./ScanBox";
 import { Banner, type BannerState } from "./Banner";
 import { beep } from "./feedback";
 import { useT } from "./lang";
+import { ConnectionNotice, useFloorRequest } from "./ConnectionNotice";
 
 type Cust = { id: number; customerNo: string; name: string; phone: string | null };
 
@@ -57,15 +58,15 @@ export function NewDelivery({ dispatchTypes, addCode }: { dispatchTypes: string[
   const [type, setType] = useState("");
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<BannerState>(null);
+  const request = useFloorRequest(setBusy, setBanner);
   const go = async () => {
-    setBusy(true);
-    const r = await createDeliveryAction({ customerId: cust.id ?? null, name: cust.name, phone: cust.phone, invoiceNo, dispatchType: type }, addCode);
-    setBusy(false);
+    const r = await request(() => createDeliveryAction({ customerId: cust.id ?? null, name: cust.name, phone: cust.phone, invoiceNo, dispatchType: type }, addCode), true);
     if (r && !r.ok) setBanner({ kind: "error", text: r.error });
   };
   return (
     <div className="card card-pad space-y-2.5">
       <h2 className="text-base font-bold">{t("New delivery")}{addCode ? ` · ${t("with {code}", { code: addCode })}` : ""}</h2>
+      <ConnectionNotice />
       <Banner state={banner} />
       <CustomerPick value={cust} onChange={setCust} />
       <div className="grid gap-2 sm:grid-cols-2">
@@ -106,6 +107,7 @@ export function DeliveryDesk({ no, open, lines, header, dispatchTypes }: {
   const router = useRouter();
   const [banner, setBanner] = useState<BannerState>(null);
   const [busy, setBusy] = useState(false);
+  const request = useFloorRequest(setBusy, setBanner);
   const [cust, setCust] = useState<{ id?: number; name: string; phone: string; label?: string }>(header.customer ? { id: header.customer.id, name: "", phone: "", label: header.customer.label } : { name: "", phone: "" });
   const [invoiceNo, setInvoiceNo] = useState(header.invoiceNo);
   const [type, setType] = useState(header.dispatchType);
@@ -116,13 +118,14 @@ export function DeliveryDesk({ no, open, lines, header, dispatchTypes }: {
     beep(r.ok ? "ok" : "error");
     if (r.ok) router.refresh();
   };
-  const add = async (code: string) => { setBusy(true); say(await addToDeliveryAction(no, code)); setBusy(false); };
-  const remove = async (code: string) => { setBusy(true); say(await removeFromDeliveryAction(no, code)); setBusy(false); };
-  const saveHead = async () => { setBusy(true); say(await updateDeliveryAction(no, { customerId: cust.id ?? null, name: cust.name, phone: cust.phone, invoiceNo, dispatchType: type })); setBusy(false); };
+  const add = async (code: string) => { const r = await request(() => addToDeliveryAction(no, code), true); if (!r) return false; say(r); };
+  const remove = async (code: string) => { const r = await request(() => removeFromDeliveryAction(no, code), true); if (r) say(r); };
+  const saveHead = async () => { const r = await request(() => updateDeliveryAction(no, { customerId: cust.id ?? null, name: cust.name, phone: cust.phone, invoiceNo, dispatchType: type }), true); if (r) say(r); };
   const total = lines.reduce((a, l) => a + l.leftCm, 0);
 
   return (
     <div className="space-y-3">
+      <ConnectionNotice />
       <Banner state={banner} onClose={() => setBanner(null)} />
       {open && (
         <div className="card card-pad space-y-2.5">
@@ -140,7 +143,7 @@ export function DeliveryDesk({ no, open, lines, header, dispatchTypes }: {
           </div>
         </div>
       )}
-      {open && <ScanBox prompt={t("Scan or type each piece for this delivery")} sub={t("Pieces wait in the open area until the delivery goes")} onScan={add} busy={busy} tone="bg-send" />}
+      {open && <ScanBox prompt={t("Scan or type each piece for this delivery")} sub={t("Pieces wait in the open area until the delivery goes")} onScan={add} busy={busy} tone="bg-send" manualScope="send" />}
 
       <div className="card overflow-x-auto">
         <div className="flex items-center justify-between px-3 py-2 text-sm">
@@ -174,7 +177,7 @@ export function DeliveryDesk({ no, open, lines, header, dispatchTypes }: {
             <div className="space-y-2">
               <div className="text-sm font-semibold">{sure === "dispatch" ? t("Send all {n} pieces out on {no}? They leave stock.", { n: lines.length, no }) : t("Cancel {no}? Its {n} pieces stay in stock to go back to racks.", { no, n: lines.length })}</div>
               <div className="flex gap-2">
-                <button disabled={busy} onClick={async () => { setBusy(true); const r = sure === "dispatch" ? await dispatchDeliveryAction(no) : await cancelDeliveryAction(no); setBusy(false); setSure(null); say(r); }} className={`btn ${sure === "dispatch" ? "btn-go" : "btn-danger"}`}>{sure === "dispatch" ? t("Yes, dispatch") : t("Yes, cancel it")}</button>
+                <button disabled={busy} onClick={async () => { const r = sure === "dispatch" ? await request(() => dispatchDeliveryAction(no), true) : await request(() => cancelDeliveryAction(no), true); if (r) { setSure(null); say(r); } }} className={`btn ${sure === "dispatch" ? "btn-go" : "btn-danger"}`}>{sure === "dispatch" ? t("Yes, dispatch") : t("Yes, cancel it")}</button>
                 <button onClick={() => setSure(null)} className="btn">{t("Back")}</button>
               </div>
             </div>

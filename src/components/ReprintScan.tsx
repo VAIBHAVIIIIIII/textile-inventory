@@ -17,7 +17,7 @@ export function ReprintScan() {
       <ScanBox
         prompt={t("Reprint a label")}
         sub={t("Scan the old label, or type its code")}
-        tone="bg-slate-700"
+        tone="bg-slate-700" allowLocation
         onScan={(raw) => {
           const p = parseScan(raw);
           if (p.type === "item" || p.type === "rack") router.push(`/labels/print?codes=${p.code}`);

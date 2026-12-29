@@ -71,20 +71,20 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
   );
 
   return (
-    <div className="space-y-8">
+    <div className="dashboard-home space-y-8">
       {sp.denied && <Notice kind="error">{t("That page is for the owner or supervisor.")}</Notice>}
 
-      <div className="flex flex-wrap items-end justify-between gap-2">
+      <div className="home-intro flex flex-wrap items-end justify-between gap-2">
         <div>
           <div className="text-sm font-medium text-slate-500">{fmtDate(new Date(), lang)}</div>
           <h1 className="mt-1">{t(`${greeting()}, {name}`, { name: user.name.split(" ")[0] })}</h1>
         </div>
       </div>
 
-      <HomeScan />
+      <div className="home-scan"><HomeScan /></div>
 
       {board && (
-        <section>
+        <section className="home-kpis">
           <div className="section-title">{t("At a glance")}</div>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Kpi href="/stock" label={t("Pieces in the godown")} value={board.pieces} sub={t("{m} in stock", { m: mtr(board.meters) })} />
@@ -95,9 +95,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
         </section>
       )}
 
-      <section>
+      <section className="home-jobs">
         <div className="section-title">{t("Floor jobs")}</div>
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+        <div className="home-job-grid grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
           {(Object.keys(FLOWS) as (keyof typeof FLOWS)[]).map((f) => <Tile key={f} f={f} />)}
           <Link href="/dispatch" className="tile group">
             <div className="flex items-start justify-between">
@@ -133,7 +133,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
       </section>
 
       {board && (
-        <section>
+        <section className="home-recent">
           <div className="mb-3 flex items-center justify-between">
             <div className="section-title mb-0">{t("Recent activity")}</div>
             <Link href="/today" className="text-sm font-semibold text-brand hover:underline">{t("See all")}</Link>
@@ -143,7 +143,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
               <IconAlert className="h-5 w-5" />{t("{n} to check", { n: board.problems })}
             </Link>
           )}
-          <div className="card grid divide-y divide-slate-100 md:grid-cols-2 md:divide-y-0">
+          <div className="home-event-list card grid divide-y divide-slate-100 md:grid-cols-2 md:divide-y-0">
             {board.recent.map((e, i) => (
               <div key={e.id} className={`flex gap-3 px-5 py-4 ${i > 1 ? "md:border-t md:border-slate-100" : ""} ${i % 2 ? "md:border-l md:border-slate-100" : ""}`}>
                 <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${EVENT_WORD[e.type].dot}`} />
