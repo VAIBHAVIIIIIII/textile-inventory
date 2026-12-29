@@ -260,16 +260,27 @@ async function setForm(t: Tx, item: { id: number; kind: ItemKind }, form: Form |
 
 // ---------------------------------------------------------------- put-away and moves
 
+/** The post-cut handling screen acts on a known piece, but a second operator may change it
+ * before confirmation. Match the displayed stock state within the mutation transaction. */
+export type DispositionExpectation = { status: ItemStatus; leftCm: number; destination: string | null };
+export function checkDisposition(item: { code: string; status: ItemStatus; leftCm: number; destination: string | null; rackId: number | null; deliveryId: number | null }, expected?: DispositionExpectation) {
+  if (!expected) return;
+  if (item.rackId !== null || item.deliveryId !== null || item.status !== expected.status || item.leftCm !== expected.leftCm || item.destination !== expected.destination) {
+    fail("{code} changed since the cut. Refresh its status before selecting another action.", { code: item.code });
+  }
+}
+
 export type PutAwayResult = { ok: true; code: string; rack: string; moved: string | null; already: boolean; message: string; msg: Msg };
 
 /** Put-away: rack first, then the roll. A roll already in another rack is moved. */
-export async function putAway(rackRaw: string, itemRaw: string, userId: number, form?: Form | null, requireOut = false): Promise<PutAwayResult> {
+export async function putAway(rackRaw: string, itemRaw: string, userId: number, form?: Form | null, requireOut = false, expected?: DispositionExpectation): Promise<PutAwayResult> {
   return withRetry(() =>
     tx(async (t) => {
       const s = await getSettings();
       const isStore = (k: string | null) => !!s.destinations.find((d) => d.key === k)?.store;
       const rack = await findRack(t, rackRaw);
       const item = await findItem(t, itemRaw);
+      checkDisposition(item, expected);
       if (requireOut && item.rackId !== null) fail("{code} is already in a location. Use Take out first.", { code: item.code });
       if (item.status === "FINISHED") fail("{code} is used up. Nothing is left on it", { code: item.code });
       // Older data marked warehouse pieces as sent; they can come back to a location too.
@@ -371,6 +382,7 @@ export async function cut(input: CutInput, userId: number) {
     tx(async (t) => {
       const parent = await findItem(t, input.parentCode);
       if (input.requireOut && parent.rackId !== null) fail("{code} is already in a location. Use Take out first.", { code: parent.code });
+      if (input.requireOut && parent.deliveryId !== null) fail("Remove {code} from its delivery before cutting.", { code: parent.code });
       if (parent.status === "SENT") fail("{code} was sent out. It can't be cut", { code: parent.code });
       if (parent.status === "FINISHED" || parent.leftCm <= 0) fail("{code} is used up. Nothing is left to cut", { code: parent.code });
       if (parent.status === "DAMAGED") fail("{code} is on hold as damaged. Ask the supervisor first", { code: parent.code });
@@ -411,20 +423,21 @@ export async function cut(input: CutInput, userId: number) {
         data: { type: "CHILD_MADE", itemId: child.id, cm: input.cm, destination: input.destination || null, userId, note: `Cut from ${parent.code}` },
       });
       if (!finished) await setForm(t, parent, input.leftForm, userId);
-      return { code, rollNo: child.rollNo, parent: parent.code, leftCm: left, finished, parentInRack: !finished && parent.status === "IN_RACK" ? parent.rack?.code ?? null : null };
+      return { code, rollNo: child.rollNo, kind: child.kind, parent: parent.code, leftCm: left, finished, parentInRack: !finished && parent.status === "IN_RACK" ? parent.rack?.code ?? null : null };
     }),
   );
 }
 
 // ---------------------------------------------------------------- sending
 
-export type SendInput = { codes: string[]; destination: string; reference?: string | null; platform?: string | null; note?: string | null };
+export type SendInput = { codes: string[]; destination: string; reference?: string | null; platform?: string | null; note?: string | null; expected?: DispositionExpectation };
 
 export async function send(input: SendInput, userId: number) {
   const s = await getSettings();
   const dest = s.destinations.find((d) => d.key === input.destination);
   if (!dest) fail("Choose where it is going");
   if (!input.codes.length) fail("Scan at least one piece");
+  if (input.expected && input.codes.length !== 1) fail("Handle one cut result at a time.");
   if (dest!.refRequired && !input.reference?.trim()) fail("Fill in: {what}", { what: `@${dest!.refLabel}` });
   if (dest!.key === "online" && !input.platform) fail("Choose Meesho, Amazon or Flipkart");
   if (dest!.key === "dispatch" && s.dispatchTypes.length && !input.platform) fail("Choose the dispatch type");
@@ -436,6 +449,7 @@ export async function send(input: SendInput, userId: number) {
       const done: string[] = [];
       for (const raw of input.codes) {
         const item = await findItem(t, raw);
+        checkDisposition(item, input.expected);
         if (item.status === "SENT") fail("{code} was already sent ({dest})", { code: item.code, dest: destLabel(s, item.destination) });
         if (toStore && item.status === "AT_VADGAON" && (item.destination ?? "vadgaon") === dest!.key) fail("{code} is already at {dest}", { code: item.code, dest: dest!.label });
         if (item.status === "FINISHED") fail("{code} is used up", { code: item.code });

@@ -51,7 +51,7 @@ function Label({ l }: { l: LabelData }) {
         <div style={{ height: "8.5mm" }} dangerouslySetInnerHTML={{ __html: svg }} />
         <div style={{ fontSize: "5.2mm", fontWeight: 800, fontFamily: "JetBrains Mono, monospace", lineHeight: 1.05, marginTop: "0.8mm", letterSpacing: "0.2mm" }}>{l.code}</div>
         <div style={{ fontSize: "2.7mm", fontWeight: 700, lineHeight: 1.2 }}>{l.kindLabel} · {mtr(l.meters)} · {l.date}</div>
-        <div style={{ fontSize: "2.5mm", lineHeight: 1.2 }}>{[l.rollNo ? `Roll no. ${l.rollNo}` : "", l.destination ? `For: ${l.destination}` : ""].filter(Boolean).join(" · ")}</div>
+        <div style={{ fontSize: "2.5mm", lineHeight: 1.2 }}>{[l.rollNo ? `Roll no. ${l.rollNo}` : "", l.rack ? `Location: ${l.rack}` : l.destination ? `For: ${l.destination}` : ""].filter(Boolean).join(" · ")}</div>
       </div>
     );
   }
@@ -72,7 +72,7 @@ function Label({ l }: { l: LabelData }) {
         {l.rollNo ? `Roll no. ${l.rollNo} · ` : ""}{l.kindLabel} · Cat {l.category}{l.count !== null ? ` · Count ${l.count}` : ""}
       </div>
       <div style={{ fontSize: "3.6mm", fontWeight: 700, lineHeight: 1.25 }}>{mtr(l.meters)} · In {l.date}</div>
-      <div style={{ fontSize: "3.6mm", fontWeight: 700, lineHeight: 1.25 }}>Location: {l.rack ?? "________"}</div>
+      <div style={{ fontSize: "3.6mm", fontWeight: 700, lineHeight: 1.25 }}>{l.rack ? `Location: ${l.rack}` : l.destination ? `For: ${l.destination}` : "Location: ________"}</div>
     </div>
   );
 }

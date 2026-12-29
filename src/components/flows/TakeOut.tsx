@@ -13,6 +13,7 @@ import { useT } from "../lang";
 import { IconAlert, IconRackOut } from "../icons";
 import { Step, PutAway } from "./PutAway";
 import { Cut } from "./Cut";
+import type { CutHandlingSettings } from "./CutDisposition";
 import { ConnectionNotice, useFloorRequest } from "../ConnectionNotice";
 
 type Picked = { code: string; rack: string | null; leftCm: number; canCut: boolean };
@@ -21,7 +22,7 @@ type Mismatch = { code: string; listed: string | null; scanned: string };
 type Row = { code: string; rack: string; warning: boolean; at: string };
 
 /** Take-out: scan the roll, then the rack it came from. A wrong rack is caught and logged. */
-export function TakeOut({ initialCode, destinations, owner }: { initialCode: string; destinations: { key: string; label: string }[]; owner: boolean }) {
+export function TakeOut({ initialCode, settings, owner }: { initialCode: string; settings: CutHandlingSettings; owner: boolean }) {
   const { lang, t } = useT();
   const [picked, setPicked] = useState<Picked | null>(null);
   const [mismatch, setMismatch] = useState<Mismatch | null>(null);
@@ -31,6 +32,9 @@ export function TakeOut({ initialCode, destinations, owner }: { initialCode: str
   const [next, setNext] = useState<Next | null>(null);
   const [action, setAction] = useState<"cut" | "move" | null>(null);
   const [moveDone, setMoveDone] = useState(false);
+  const [cutSaved, setCutSaved] = useState(false);
+  const [cutBusy, setCutBusy] = useState(false);
+  const markCutSaved = useCallback(() => setCutSaved(true), []);
   const request = useFloorRequest(setBusy, setBanner);
   const started = useRef(false);
 
@@ -49,6 +53,7 @@ export function TakeOut({ initialCode, destinations, owner }: { initialCode: str
     setNext(null);
     setAction(null);
     setMoveDone(false);
+    setCutSaved(false);
     if (!inRack) {
       if (["RECEIVED", "OUT_OF_RACK", "RETURNED", "AT_VADGAON", "DAMAGED"].includes(r.status)) {
         setPicked(null);
@@ -115,7 +120,7 @@ export function TakeOut({ initialCode, destinations, owner }: { initialCode: str
   }, [initialCode, pick]);
 
   const reset = () => {
-    setPicked(null); setMismatch(null); setNext(null); setAction(null); setMoveDone(false); setBanner(null);
+    setPicked(null); setMismatch(null); setNext(null); setAction(null); setMoveDone(false); setCutSaved(false); setCutBusy(false); setBanner(null);
   };
   return (
     <div className="space-y-4 flow-workspace">
@@ -160,17 +165,17 @@ export function TakeOut({ initialCode, destinations, owner }: { initialCode: str
         <div className="space-y-3">
           <div className="card card-pad animate-in">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-sm font-semibold">{moveDone ? t("Move completed for {code}", { code: next.code }) : t("What next for {code}?", { code: next.code })}</div>
-              <button className="btn btn-sm" onClick={reset}>{t("Take out next roll")}</button>
+              <div className="text-sm font-semibold">{moveDone ? t("Move completed for {code}", { code: next.code }) : cutSaved ? t("Cut recorded. Handle the resulting pieces below.") : t("What next for {code}?", { code: next.code })}</div>
+              {!cutSaved && <button className="btn btn-sm" disabled={cutBusy} onClick={reset}>{t("Take out next roll")}</button>}
             </div>
-            {!moveDone && <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {next.canCut && <button type="button" aria-pressed={action === "cut"} onClick={() => setAction("cut")} className={`btn btn-lg border-cut bg-cut text-white hover:brightness-95 ${action === "cut" ? "ring-4 ring-amber-300" : ""}`}>{t("cut")}</button>}
-              <button type="button" aria-pressed={action === "move"} onClick={() => setAction("move")} className={`btn btn-lg border-mov bg-mov text-white hover:brightness-95 ${action === "move" ? "ring-4 ring-amber-300" : ""}`}>{t("move")}</button>
+            {!moveDone && !cutSaved && <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {next.canCut && <button type="button" disabled={cutBusy} aria-pressed={action === "cut"} onClick={() => setAction("cut")} className={`btn btn-lg border-cut bg-cut text-white hover:brightness-95 ${action === "cut" ? "ring-4 ring-amber-300" : ""}`}>{t("cut")}</button>}
+              <button type="button" disabled={cutBusy} aria-pressed={action === "move"} onClick={() => setAction("move")} className={`btn btn-lg border-mov bg-mov text-white hover:brightness-95 ${action === "move" ? "ring-4 ring-amber-300" : ""}`}>{t("move")}</button>
               <Link href={`/scan?code=${next.code}`} className="btn btn-lg">{t("More")}</Link>
-              <button type="button" onClick={reset} className="btn btn-lg">{t("Keep out for now")}</button>
+              <button type="button" disabled={cutBusy} onClick={reset} className="btn btn-lg">{t("Keep out for now")}</button>
             </div>}
           </div>
-          {action === "cut" && <Cut key={next.code} initialCode={next.code} fixedCode={next.code} destinations={destinations} owner={owner} />}
+          {action === "cut" && <Cut key={next.code} initialCode={next.code} fixedCode={next.code} settings={settings} owner={owner} onCutSaved={markCutSaved} onFinish={reset} onBusy={setCutBusy} />}
           {action === "move" && <PutAway key={next.code} initialRack="" initialCode={next.code} fixedCode={next.code} move onPlaced={() => setMoveDone(true)} />}
         </div>
       )}
@@ -191,10 +196,10 @@ export function TakeOut({ initialCode, destinations, owner }: { initialCode: str
           </table>
         </div>
       )}
-      <div className="flex gap-3">
-        <button className="btn" disabled={busy} onClick={reset}>{t("startAgain")}</button>
+      {!cutSaved && <div className="flex gap-3">
+        <button className="btn" disabled={busy || cutBusy} onClick={reset}>{t("startAgain")}</button>
         <Link href="/" className="btn">{t("done")}</Link>
-      </div>
+      </div>}
     </div>
   );
 }

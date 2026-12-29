@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import {
   addToDeliveryAction, cancelDeliveryAction, createDeliveryAction, dispatchDeliveryAction, findCustomers, removeFromDeliveryAction, updateDeliveryAction,
 } from "@/app/actions/dispatch";
+import type { DispositionExpectation } from "@/lib/services/tracking";
 import { mtr } from "@/lib/meters";
 import { ScanBox } from "./ScanBox";
 import { Banner, type BannerState } from "./Banner";
@@ -51,7 +52,7 @@ function CustomerPick({ value, onChange }: { value: { id?: number; name: string;
   );
 }
 
-export function NewDelivery({ dispatchTypes, addCode }: { dispatchTypes: string[]; addCode?: string }) {
+export function NewDelivery({ dispatchTypes, addCode, expected }: { dispatchTypes: string[]; addCode?: string; expected?: DispositionExpectation }) {
   const { t } = useT();
   const [cust, setCust] = useState<{ id?: number; name: string; phone: string; label?: string }>({ name: "", phone: "" });
   const [invoiceNo, setInvoiceNo] = useState("");
@@ -60,7 +61,7 @@ export function NewDelivery({ dispatchTypes, addCode }: { dispatchTypes: string[
   const [banner, setBanner] = useState<BannerState>(null);
   const request = useFloorRequest(setBusy, setBanner);
   const go = async () => {
-    const r = await request(() => createDeliveryAction({ customerId: cust.id ?? null, name: cust.name, phone: cust.phone, invoiceNo, dispatchType: type }, addCode), true);
+    const r = await request(() => createDeliveryAction({ customerId: cust.id ?? null, name: cust.name, phone: cust.phone, invoiceNo, dispatchType: type }, addCode, expected), true);
     if (r && !r.ok) setBanner({ kind: "error", text: r.error });
   };
   return (
@@ -85,14 +86,17 @@ export function NewDelivery({ dispatchTypes, addCode }: { dispatchTypes: string[
   );
 }
 
-export function AddToOpen({ no, code }: { no: string; code: string }) {
+export function AddToOpen({ no, code, expected }: { no: string; code: string; expected?: DispositionExpectation }) {
   const { t } = useT();
   const router = useRouter();
   const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [banner, setBanner] = useState<BannerState>(null);
+  const request = useFloorRequest(setBusy, setBanner);
   return (
     <span className="inline-flex items-center gap-2">
-      <button className="btn btn-sm btn-go" onClick={async () => { const r = await addToDeliveryAction(no, code); if (r.ok) router.push(`/dispatch/${no}`); else setMsg(r.error); }}>{t("Add here")}</button>
-      {msg && <span className="text-xs text-ret">{msg}</span>}
+      <button className="btn btn-sm btn-go" disabled={busy} onClick={async () => { const r = await request(() => addToDeliveryAction(no, code, expected), true); if (r?.ok) router.push(`/dispatch/${no}`); else if (r) setMsg(r.error); }}>{t("Add here")}</button>
+      {(msg || banner?.text) && <span className="text-xs text-ret">{msg || banner?.text}</span>}
     </span>
   );
 }

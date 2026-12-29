@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import * as dlv from "@/lib/services/delivery";
+import type { DispositionExpectation } from "@/lib/services/tracking";
 import { run } from "./result";
 
 const fresh = (no?: string) => {
@@ -11,10 +12,9 @@ const fresh = (no?: string) => {
   if (no) revalidatePath(`/dispatch/${no}`);
 };
 
-export async function createDeliveryAction(input: dlv.DeliveryInput, addCode?: string) {
+export async function createDeliveryAction(input: dlv.DeliveryInput, addCode?: string, expected?: DispositionExpectation) {
   const u = await requireUser();
-  const r = await run(() => dlv.createDelivery(input, u.uid));
-  if (r.ok && addCode) await run(() => dlv.addToDelivery(r.deliveryNo, addCode, u.uid));
+  const r = await run(() => dlv.createDelivery(input, u.uid, addCode, expected));
   fresh();
   if (r.ok) redirect(`/dispatch/${r.deliveryNo}`);
   return r;
@@ -27,9 +27,9 @@ export async function updateDeliveryAction(no: string, input: dlv.DeliveryInput)
   return r;
 }
 
-export async function addToDeliveryAction(no: string, code: string) {
+export async function addToDeliveryAction(no: string, code: string, expected?: DispositionExpectation) {
   const u = await requireUser();
-  const r = await run(() => dlv.addToDelivery(no, code, u.uid));
+  const r = await run(() => dlv.addToDelivery(no, code, u.uid, expected));
   fresh(no);
   return r;
 }
