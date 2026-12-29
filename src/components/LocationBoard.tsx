@@ -37,7 +37,7 @@ export function LocationBoard({ groups, stores }: { groups: LocGroup[]; stores: 
         <section key={g.title}>
           <div className="section-title">{g.title} · {g.list.length}</div>
           {view === "grid" ? (
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+            <div className="location-grid grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
               {g.list.map((l) => (
                 <Link key={l.code} href={`/racks/${l.code}`} className={`rounded-xl border p-2.5 transition hover:border-slate-300 hover:shadow-sm ${l.pieces ? "border-slate-200 bg-white" : "border-dashed border-slate-200 bg-slate-50"}`}>
                   <div className="code truncate text-[0.9375rem]">{l.code}</div>

@@ -87,7 +87,7 @@ export function StockTable({ rows, owner, total, meters, excelHref, title }: { r
   };
 
   return (
-    <div className="space-y-3">
+    <div className="stock-table space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-auto text-sm"><b className="tabular-nums">{total}</b> {t("pieces")} · <b className="tabular-nums">{mtr(meters)}</b></div>
         <div role="group" aria-label={t("View")} className="flex overflow-hidden rounded-lg border border-slate-200 bg-white text-xs font-semibold shadow-sm">
@@ -112,7 +112,7 @@ export function StockTable({ rows, owner, total, meters, excelHref, title }: { r
         <button className="btn btn-sm" onClick={picture} disabled={busy || !rows.length}>{busy ? "…" : t("Picture for WhatsApp")}</button>
       </div>
       {view === "cards" ? (
-        <div ref={shot} className="grid max-h-[calc(100vh-15rem)] grid-cols-2 gap-2 overflow-auto rounded-xl bg-paper p-0.5 sm:grid-cols-3 lg:grid-cols-4">
+        <div ref={shot} className="stock-results stock-cards grid max-h-[calc(100vh-15rem)] grid-cols-2 gap-2 overflow-auto rounded-xl bg-paper p-0.5 sm:grid-cols-3 lg:grid-cols-4">
           {rows.map((r) => (
             <Link key={r.code} href={`/item/${r.code}`} className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
               <div className="flex items-baseline justify-between gap-2">
@@ -129,7 +129,7 @@ export function StockTable({ rows, owner, total, meters, excelHref, title }: { r
           {!rows.length && <div className="col-span-full p-6 text-center text-slate-500">{t("Nothing found.")}</div>}
         </div>
       ) : (
-      <div className="card max-h-[calc(100vh-15rem)] overflow-auto">
+      <div className="stock-results card max-h-[calc(100vh-15rem)] overflow-auto">
         <div ref={shot} className="bg-white">
           <table className="tbl text-[0.875rem]">
             <thead className="sticky top-0 z-10">

@@ -68,7 +68,7 @@ export function LocationsManage({ racks, spots }: { racks: Loc[]; spots: Loc[] }
       <div className="section-title !mb-1">{t("Open areas")} · {spots.length}</div>
       <div className="grid gap-1.5 sm:grid-cols-2">{spots.filter(match).map((l) => <Item key={l.id} l={l} />)}</div>
       <div className="section-title !mb-1">Racks · {racks.length}</div>
-      <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">{racks.filter(match).map((l) => <Item key={l.id} l={l} />)}</div>
+      <div className="manage-racks-grid grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">{racks.filter(match).map((l) => <Item key={l.id} l={l} />)}</div>
     </div>
   );
 }
