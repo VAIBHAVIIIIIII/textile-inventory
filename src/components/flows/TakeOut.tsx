@@ -30,6 +30,7 @@ export function TakeOut({ initialCode, destinations, owner }: { initialCode: str
   const [rows, setRows] = useState<Row[]>([]);
   const [next, setNext] = useState<Next | null>(null);
   const [action, setAction] = useState<"cut" | "move" | null>(null);
+  const [moveDone, setMoveDone] = useState(false);
   const request = useFloorRequest(setBusy, setBanner);
   const started = useRef(false);
 
@@ -47,6 +48,7 @@ export function TakeOut({ initialCode, destinations, owner }: { initialCode: str
     const inRack = r.status === "IN_RACK" || (r.status === "DAMAGED" && !!r.rack);
     setNext(null);
     setAction(null);
+    setMoveDone(false);
     if (!inRack) {
       if (["RECEIVED", "OUT_OF_RACK", "RETURNED", "AT_VADGAON", "DAMAGED"].includes(r.status)) {
         setPicked(null);
@@ -113,7 +115,7 @@ export function TakeOut({ initialCode, destinations, owner }: { initialCode: str
   }, [initialCode, pick]);
 
   const reset = () => {
-    setPicked(null); setMismatch(null); setNext(null); setAction(null); setBanner(null);
+    setPicked(null); setMismatch(null); setNext(null); setAction(null); setMoveDone(false); setBanner(null);
   };
   return (
     <div className="space-y-4 flow-workspace">
@@ -158,18 +160,18 @@ export function TakeOut({ initialCode, destinations, owner }: { initialCode: str
         <div className="space-y-3">
           <div className="card card-pad animate-in">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-sm font-semibold">{t("What next for {code}?", { code: next.code })}</div>
+              <div className="text-sm font-semibold">{moveDone ? t("Move completed for {code}", { code: next.code }) : t("What next for {code}?", { code: next.code })}</div>
               <button className="btn btn-sm" onClick={reset}>{t("Take out next roll")}</button>
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {!moveDone && <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {next.canCut && <button type="button" aria-pressed={action === "cut"} onClick={() => setAction("cut")} className={`btn btn-lg border-cut bg-cut text-white hover:brightness-95 ${action === "cut" ? "ring-4 ring-amber-300" : ""}`}>{t("cut")}</button>}
               <button type="button" aria-pressed={action === "move"} onClick={() => setAction("move")} className={`btn btn-lg border-mov bg-mov text-white hover:brightness-95 ${action === "move" ? "ring-4 ring-amber-300" : ""}`}>{t("move")}</button>
               <Link href={`/scan?code=${next.code}`} className="btn btn-lg">{t("More")}</Link>
               <button type="button" onClick={reset} className="btn btn-lg">{t("Keep out for now")}</button>
-            </div>
+            </div>}
           </div>
           {action === "cut" && <Cut key={next.code} initialCode={next.code} fixedCode={next.code} destinations={destinations} owner={owner} />}
-          {action === "move" && <PutAway key={next.code} initialRack="" initialCode={next.code} fixedCode={next.code} move />}
+          {action === "move" && <PutAway key={next.code} initialRack="" initialCode={next.code} fixedCode={next.code} move onPlaced={() => setMoveDone(true)} />}
         </div>
       )}
       {rows.length > 0 && (

@@ -263,13 +263,14 @@ async function setForm(t: Tx, item: { id: number; kind: ItemKind }, form: Form |
 export type PutAwayResult = { ok: true; code: string; rack: string; moved: string | null; already: boolean; message: string; msg: Msg };
 
 /** Put-away: rack first, then the roll. A roll already in another rack is moved. */
-export async function putAway(rackRaw: string, itemRaw: string, userId: number, form?: Form | null): Promise<PutAwayResult> {
+export async function putAway(rackRaw: string, itemRaw: string, userId: number, form?: Form | null, requireOut = false): Promise<PutAwayResult> {
   return withRetry(() =>
     tx(async (t) => {
       const s = await getSettings();
       const isStore = (k: string | null) => !!s.destinations.find((d) => d.key === k)?.store;
       const rack = await findRack(t, rackRaw);
       const item = await findItem(t, itemRaw);
+      if (requireOut && item.rackId !== null) fail("{code} is already in a location. Use Take out first.", { code: item.code });
       if (item.status === "FINISHED") fail("{code} is used up. Nothing is left on it", { code: item.code });
       // Older data marked warehouse pieces as sent; they can come back to a location too.
       if (item.status === "SENT" && !isStore(item.destination)) {
@@ -361,7 +362,7 @@ export async function takeOut(
 
 // ---------------------------------------------------------------- cutting
 
-export type CutInput = { parentCode: string; kind: "ROLL" | "TAGA" | "THAAN" | "CUT"; cm: number; destination?: string | null; leftForm?: Form | null };
+export type CutInput = { parentCode: string; kind: "ROLL" | "TAGA" | "THAAN" | "CUT"; cm: number; destination?: string | null; leftForm?: Form | null; requireOut?: boolean };
 
 /** A new child piece: takes the parent's code plus a two-digit number, and the meters off the parent. */
 export async function cut(input: CutInput, userId: number) {
@@ -369,6 +370,7 @@ export async function cut(input: CutInput, userId: number) {
   return withRetry(() =>
     tx(async (t) => {
       const parent = await findItem(t, input.parentCode);
+      if (input.requireOut && parent.rackId !== null) fail("{code} is already in a location. Use Take out first.", { code: parent.code });
       if (parent.status === "SENT") fail("{code} was sent out. It can't be cut", { code: parent.code });
       if (parent.status === "FINISHED" || parent.leftCm <= 0) fail("{code} is used up. Nothing is left to cut", { code: parent.code });
       if (parent.status === "DAMAGED") fail("{code} is on hold as damaged. Ask the supervisor first", { code: parent.code });

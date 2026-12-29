@@ -14,9 +14,9 @@ export async function lookupAction(raw: string) {
   return localize(await getLang(), await svc.lookup(raw));
 }
 
-export async function putAwayAction(rack: string, item: string, form?: svc.Form | null) {
+export async function putAwayAction(rack: string, item: string, form?: svc.Form | null, requireOut = false) {
   const u = await requireUser();
-  return run(() => svc.putAway(rack, item, u.uid, form));
+  return run(() => svc.putAway(rack, item, u.uid, form, requireOut));
 }
 
 export async function takeOutAction(item: string, rack: string, resolution?: "found_here" | "look_again") {

@@ -22,7 +22,7 @@ type Piece = Extract<ScanResult, { type: "item" }>;
  * In: scan the roll first, then the location (the client, Dec 26). Before it goes in, say how it
  * is stored: roll, lump or book fold. A roll already in another location is moved (and logged).
  */
-export function PutAway({ initialRack, initialCode, move, fixedCode }: { initialRack: string; initialCode: string; move: boolean; fixedCode?: string }) {
+export function PutAway({ initialRack, initialCode, move, fixedCode, onPlaced }: { initialRack: string; initialCode: string; move: boolean; fixedCode?: string; onPlaced?: () => void }) {
   const { lang, t } = useT();
   const [piece, setPiece] = useState<Piece | null>(null);
   const [form, setForm] = useState<FormKind | null>(null);
@@ -43,10 +43,15 @@ export function PutAway({ initialRack, initialCode, move, fixedCode }: { initial
       return;
     }
     setTakeOutFirst(null);
-    if (!fixedCode && r.rack && ["IN_RACK", "DAMAGED"].includes(r.status)) {
+    if (r.rack && ["IN_RACK", "DAMAGED"].includes(r.status)) {
       setPiece(null);
-      setTakeOutFirst(r.code);
+      setTakeOutFirst(fixedCode ? null : r.code);
       setBanner({ kind: "warn", text: t("{code} is already in {rack}", { code: r.code, rack: r.rack }), sub: t("Use Take out first if you want to move this piece.") });
+      return false;
+    }
+    if (fixedCode && ["SENT", "FINISHED"].includes(r.status)) {
+      setPiece(null);
+      setBanner({ kind: "warn", text: t("{code} cannot be moved now ({status})", { code: r.code, status: `@st_${r.status}` }) });
       return false;
     }
     setPiece(r);
@@ -57,7 +62,7 @@ export function PutAway({ initialRack, initialCode, move, fixedCode }: { initial
 
   const place = useCallback(async (rackCode: string) => {
     if (!piece) return;
-    const r = await request(() => putAwayAction(rackCode, piece.code, piece.kind === "SUITING" || piece.kind === "CUT" ? null : form), true);
+    const r = await request(() => putAwayAction(rackCode, piece.code, piece.kind === "SUITING" || piece.kind === "CUT" ? null : form, !!fixedCode), true);
     if (!r) return false;
     if (!r.ok) {
       setBanner({ kind: "error", text: r.error });
@@ -67,10 +72,10 @@ export function PutAway({ initialRack, initialCode, move, fixedCode }: { initial
     setBanner({ kind: "ok", text: r.message, sub: fixedCode ? t("Choose the next action") : t("Scan the next roll") });
     beep("ok");
     setPiece(null);
-    if (fixedCode) setCompleted(true);
+    if (fixedCode) { setCompleted(true); onPlaced?.(); }
     if (r.already) return;
     setRows((x) => [{ code: r.code, rack: r.rack, moved: r.moved, at: new Date().toLocaleTimeString(locale(lang), { hour: "numeric", minute: "2-digit" }) }, ...x]);
-  }, [piece, form, lang, t, request, fixedCode]);
+  }, [piece, form, lang, t, request, fixedCode, onPlaced]);
 
   const onScan = useCallback(
     async (raw: string) => {
@@ -111,7 +116,7 @@ export function PutAway({ initialRack, initialCode, move, fixedCode }: { initial
   const askForm = piece && piece.kind !== "SUITING" && piece.kind !== "CUT";
 
   return (
-    <div className="space-y-3 flow-workspace">
+    <div className={`space-y-3 ${fixedCode ? "" : "flow-workspace"}`}>
       <FlowHead icon={move ? <IconMove /> : <IconRackIn />} title={t(move ? "move" : "putAway")} sub={t("Roll first, then the location")} tone={tone} />
 
       {!completed && <>

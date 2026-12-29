@@ -217,6 +217,11 @@ test("manual picker locates torn labels without changing stock or revealing mill
   await svc.send({ codes: [child.code], destination: "retail" }, uid);
   assert.ok((await findManualItems("9090-01", "return", false)).rows.some((r) => r.code === child.code));
   assert.ok(!(await findManualItems("9090-01", "putAway", false)).rows.some((r) => r.code === child.code), "customer dispatch must return before storing");
-  await svc.putAway("K-A01-2", code, uid);
+  await svc.putAway("K-A01-2", code, uid, null, true);
   assert.equal((await prisma.item.findUniqueOrThrow({ where: { code }, include: { rack: true } })).rack?.code, "K-A01-2");
+  // A second operator may have placed the piece again after the first operator picked it.
+  await assert.rejects(svc.putAway("K-A01-1", code, uid, null, true), /Use Take out first/);
+  await assert.rejects(svc.cut({ parentCode: code, kind: "CUT", cm: 10, requireOut: true }, uid), /Use Take out first/);
+  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code }, include: { rack: true } })).rack?.code, "K-A01-2");
+  assert.equal((await prisma.item.findUniqueOrThrow({ where: { code } })).leftCm, 4200);
 });

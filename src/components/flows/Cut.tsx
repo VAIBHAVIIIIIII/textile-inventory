@@ -39,7 +39,12 @@ export function Cut({ initialCode, destinations, owner, fixedCode }: { initialCo
   const search = useCallback(async (q: string) => {
     const result = await request(() => findRollsToCut(q));
     if (!result) return false;
-    const rows = fixedCode ? result.filter((r) => r.code === fixedCode && r.status !== "IN_RACK") : result;
+    if (fixedCode && result.some((r) => r.code === fixedCode && r.rack)) {
+      setRoll(null); setList(null);
+      setBanner({ kind: "warn", text: t("{code} is already in a location. Use Take out first.", { code: fixedCode }) });
+      return false;
+    }
+    const rows = fixedCode ? result.filter((r) => r.code === fixedCode && r.status !== "IN_RACK" && !r.rack) : result;
     setDone(null);
     if (!rows.length) {
       setList(null);
@@ -78,7 +83,7 @@ export function Cut({ initialCode, destinations, owner, fixedCode }: { initialCo
 
   const confirm = async () => {
     if (!canGo) return;
-    const r = await request(() => cutAction({ parentCode: roll!.code, kind: kind!, cm: cm!, destination: dest || null, leftForm: roll!.kind === "SUITING" || roll!.kind === "CUT" ? null : leftForm }), true);
+    const r = await request(() => cutAction({ parentCode: roll!.code, kind: kind!, cm: cm!, destination: dest || null, requireOut: !!fixedCode, leftForm: roll!.kind === "SUITING" || roll!.kind === "CUT" ? null : leftForm }), true);
     if (!r) return false;
     if (!r.ok) {
       setBanner({ kind: "error", text: r.error });

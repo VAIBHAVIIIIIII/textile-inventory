@@ -23,6 +23,9 @@ export const TEXT: Record<string, { hi: string; mr: string }> = {
   "Cut or move": { hi: "काटें या जगह बदलें", mr: "कापा किंवा जागा बदला" },
   "Or type the location code": { hi: "या जगह का कोड लिखें", mr: "किंवा जागेचा कोड टाका" },
   "Use Take out first if you want to move this piece.": { hi: "इस पीस की जगह बदलनी है तो पहले निकालें।", mr: "हा पीस हलवायचा असेल तर आधी काढा." },
+  "{code} is already in a location. Use Take out first.": { hi: "{code} पहले से किसी जगह में है। पहले निकालें।", mr: "{code} आधीच एका जागेत आहे. आधी काढा." },
+  "{code} cannot be moved now ({status})": { hi: "{code} को अभी नहीं हिला सकते ({status})", mr: "{code} आत्ता हलवता येत नाही ({status})" },
+  "Move completed for {code}": { hi: "{code} की जगह बदल गई", mr: "{code} ची जागा बदलली" },
   "Retry lookup": { hi: "फिर खोजें", mr: "पुन्हा शोधा" },
 
   "+ Add another roll": { hi: "+ एक और रोल जोड़ें", mr: "+ आणखी एक रोल जोडा" },
