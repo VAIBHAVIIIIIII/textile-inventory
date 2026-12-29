@@ -1,4 +1,6 @@
 import { getT } from "@/lib/lang";
+import { getSettings } from "@/lib/settings";
+import { requireUser, isOwner } from "@/lib/auth";
 import { TakeOut } from "@/components/flows/TakeOut";
 
 export async function generateMetadata() {
@@ -8,5 +10,7 @@ export async function generateMetadata() {
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
   const sp = await searchParams;
-  return <TakeOut initialCode={sp.code ?? ""} />;
+  const user = await requireUser();
+  const s = await getSettings();
+  return <TakeOut initialCode={sp.code ?? ""} destinations={s.destinations.map((d) => ({ key: d.key, label: d.label }))} owner={isOwner(user)} />;
 }

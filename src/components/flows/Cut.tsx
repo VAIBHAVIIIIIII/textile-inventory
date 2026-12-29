@@ -10,6 +10,7 @@ import { beep } from "../feedback";
 import { useT } from "../lang";
 import { IconPrinter, IconRackIn, IconScissors, IconTruck } from "../icons";
 import { FormPick, type FormKind } from "../FormPick";
+import { useFloorRequest } from "../ConnectionNotice";
 
 type Roll = Awaited<ReturnType<typeof findRollsToCut>>[number];
 type Kind = "ROLL" | "TAGA" | "THAAN" | "CUT";
@@ -20,7 +21,7 @@ type Done = { code: string; rollNo: string | null; kind: Kind; parent: string; l
  * also type the mill's material no.),
  * choose what you're making and how many meters. The new piece gets its own code and label.
  */
-export function Cut({ initialCode, destinations, owner }: { initialCode: string; destinations: { key: string; label: string }[]; owner: boolean }) {
+export function Cut({ initialCode, destinations, owner, fixedCode }: { initialCode: string; destinations: { key: string; label: string }[]; owner: boolean; fixedCode?: string }) {
   const { t } = useT();
   const [list, setList] = useState<Roll[] | null>(null);
   const [roll, setRoll] = useState<Roll | null>(null);
@@ -31,13 +32,14 @@ export function Cut({ initialCode, destinations, owner }: { initialCode: string;
   const [banner, setBanner] = useState<BannerState>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
+  const request = useFloorRequest(setBusy, setBanner);
   const started = useRef(false);
   const metersRef = useRef<HTMLInputElement>(null);
 
   const search = useCallback(async (q: string) => {
-    setBusy(true);
-    const rows = await findRollsToCut(q);
-    setBusy(false);
+    const result = await request(() => findRollsToCut(q));
+    if (!result) return false;
+    const rows = fixedCode ? result.filter((r) => r.code === fixedCode && r.status !== "IN_RACK") : result;
     setDone(null);
     if (!rows.length) {
       setList(null);
@@ -56,7 +58,7 @@ export function Cut({ initialCode, destinations, owner }: { initialCode: string;
     setLeftForm(chosen && ["ROLL", "TAGA", "THAAN"].includes(chosen.kind) ? (chosen.kind as FormKind) : null);
     setKind(null);
     setMeters("");
-  }, []);
+  }, [fixedCode, request, t]);
 
   useEffect(() => {
     if (started.current || !initialCode) return;
@@ -76,9 +78,8 @@ export function Cut({ initialCode, destinations, owner }: { initialCode: string;
 
   const confirm = async () => {
     if (!canGo) return;
-    setBusy(true);
-    const r = await cutAction({ parentCode: roll!.code, kind: kind!, cm: cm!, destination: dest || null, leftForm: roll!.kind === "SUITING" || roll!.kind === "CUT" ? null : leftForm });
-    setBusy(false);
+    const r = await request(() => cutAction({ parentCode: roll!.code, kind: kind!, cm: cm!, destination: dest || null, leftForm: roll!.kind === "SUITING" || roll!.kind === "CUT" ? null : leftForm }), true);
+    if (!r) return false;
     if (!r.ok) {
       setBanner({ kind: "error", text: r.error });
       beep("error");
@@ -141,18 +142,19 @@ export function Cut({ initialCode, destinations, owner }: { initialCode: string;
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 flow-workspace">
       <Head />
-      <ScanBox prompt={t("stepRollOrRack")} sub={owner ? t("A rack shows every roll in it. You can also type the mill's material no.") : t("A rack shows every roll in it")} onScan={search} busy={busy} tone="bg-cut" autoFocus={!roll} />
+      {!fixedCode && <ScanBox prompt={t("stepRollOrRack")} sub={owner ? t("A rack shows every roll in it. You can also type the mill's material no.") : t("A rack shows every roll in it")} onScan={search} busy={busy} tone="bg-cut" autoFocus={!roll} manualScope="cut" />}
+      {fixedCode && !roll && !busy && <button className="btn btn-sm" onClick={() => search(fixedCode)}>{t("Retry lookup")}</button>}
       <Banner state={banner} />
 
-      {list && (
-        <section className="card card-pad">
+      {list && !fixedCode && (
+        <section className="card card-pad flow-history">
           <h2 className="mb-3">{t("1. Choose the roll")}</h2>
           {list.length > 1 && <div className="mb-2 text-base font-semibold text-slate-600">{t("{n} rolls and pieces with meters left. Tap the one on the table.", { n: list.length })}</div>}
           <div className="grid gap-2">
             {list.map((r) => (
-              <button key={r.code} onClick={() => { setRoll(r); setKind(null); setMeters(""); }} className={`flex flex-wrap items-center gap-x-5 gap-y-1 rounded-2xl border-2 p-3 text-left ${roll?.code === r.code ? "border-ink bg-ink text-white" : "border-slate-200 bg-white hover:border-slate-400"}`}>
+              <button key={r.code} onClick={() => { setRoll(r); setKind(null); setMeters(""); setLeftForm(["ROLL", "TAGA", "THAAN"].includes(r.kind) ? r.kind as FormKind : null); }} className={`flex flex-wrap items-center gap-x-5 gap-y-1 rounded-2xl border-2 p-3 text-left ${roll?.code === r.code ? "border-ink bg-ink text-white" : "border-slate-200 bg-white hover:border-slate-400"}`}>
                 <span className="code text-xl sm:text-2xl">{r.code}</span>
                 <span className="text-lg font-bold">{t(`k_${r.kind}`)}</span>
                 <span className="text-xl sm:text-2xl font-bold tabular-nums">{mtr(r.leftCm)} <span className="text-base font-semibold opacity-70">{t("left")}</span></span>

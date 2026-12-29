@@ -9,6 +9,7 @@ import { ScanBox } from "../ScanBox";
 import { Banner, type BannerState } from "../Banner";
 import { beep } from "../feedback";
 import { useT } from "../lang";
+import { useFloorRequest } from "../ConnectionNotice";
 import { IconTruck, IconX, IconRackIn } from "../icons";
 
 type Piece = { code: string; kind: string; leftCm: number; rack: string | null; status: string; suiting: boolean };
@@ -23,14 +24,14 @@ export function Send({ initialCode, destinations, platforms, dispatchTypes }: { 
   const [ref, setRef] = useState("");
   const [banner, setBanner] = useState<BannerState>(null);
   const [busy, setBusy] = useState(false);
+  const request = useFloorRequest(setBusy, setBanner);
   const [sent, setSent] = useState<{ codes: string[]; destination: string } | null>(null);
   const started = useRef(false);
 
   const add = useCallback(async (raw: string) => {
     setSent(null);
-    setBusy(true);
-    const r = await pieceInfo(raw);
-    setBusy(false);
+    const r = await request(() => pieceInfo(raw));
+    if (!r) return false;
     if (r.type === "error") { setBanner({ kind: "error", text: r.message }); beep("error"); return; }
     if (r.type === "rack") { setBanner({ kind: "error", text: `That is rack ${r.code}`, sub: t("stepPiece") }); beep("error"); return; }
     if (!SENDABLE.includes(r.status)) {
@@ -46,7 +47,7 @@ export function Send({ initialCode, destinations, platforms, dispatchTypes }: { 
     if (dup) { setBanner({ kind: "warn", text: t("{code} is already on the list", { code: r.code }) }); beep("warn"); return; }
     setBanner({ kind: "ok", text: t("{code} added · {m}", { code: r.code, m: mtr(r.leftCm) }), sub: r.rack ? t("It is still listed in rack {rack}. Sending takes it off the rack", { rack: r.rack }) : undefined });
     beep(r.rack ? "warn" : "ok");
-  }, [t]);
+  }, [t, request]);
 
   useEffect(() => {
     if (started.current || !initialCode) return;
@@ -62,9 +63,8 @@ export function Send({ initialCode, destinations, platforms, dispatchTypes }: { 
 
   const confirm = async () => {
     if (!ready) return;
-    setBusy(true);
-    const r = await sendAction({ codes: pieces.map((p) => p.code), destination: dest!.key, reference: ref, platform: platform || null });
-    setBusy(false);
+    const r = await request(() => sendAction({ codes: pieces.map((p) => p.code), destination: dest!.key, reference: ref, platform: platform || null }), true);
+    if (!r) return false;
     if (!r.ok) { setBanner({ kind: "error", text: r.error }); beep("error"); return; }
     beep("ok");
     setSent({ codes: r.codes, destination: r.destination });
@@ -78,7 +78,7 @@ export function Send({ initialCode, destinations, platforms, dispatchTypes }: { 
   const dLabel = (d: Destination) => t(d.label);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 flow-workspace">
       <FlowHead icon={<IconTruck />} title={t("send")} sub={t("sendSub")} tone="bg-send" />
 
       {sent && (
@@ -89,11 +89,11 @@ export function Send({ initialCode, destinations, platforms, dispatchTypes }: { 
         </div>
       )}
 
-      <ScanBox prompt={pieces.length ? "Scan the next piece" : t("stepPiece")} sub={t("Scan every piece that is going together")} onScan={add} busy={busy} tone="bg-send" />
+      <ScanBox prompt={pieces.length ? "Scan the next piece" : t("stepPiece")} sub={t("Scan every piece that is going together")} onScan={add} busy={busy} tone="bg-send" manualScope="send" />
       <Banner state={banner} />
 
       {pieces.length > 0 && (
-        <section className="card overflow-x-auto">
+        <section className="card overflow-x-auto flow-history">
           <div className="flex items-center justify-between px-4 pt-4">
             <h2>{t("piecesScanned")}: {pieces.length}</h2>
             <div className="text-xl font-bold">{mtr(total)}</div>

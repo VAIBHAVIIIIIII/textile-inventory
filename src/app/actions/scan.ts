@@ -7,6 +7,7 @@ import { MAX_DEPTH, parseScan } from "@/lib/codes";
 import * as svc from "@/lib/services/tracking";
 import { run, localize } from "./result";
 import { getLang } from "@/lib/lang";
+import { findManualItems, type ManualScope } from "@/lib/manualLookup";
 
 export async function lookupAction(raw: string) {
   await requireUser();
@@ -101,6 +102,13 @@ export async function findRollsToCut(query: string) {
     });
   }
   return items.map((i) => ({ code: i.code, rollNo: i.rollNo, kind: i.kind, leftCm: i.leftCm, usableCm: i.usableCm, rack: i.rack?.code ?? null, status: i.status, category: i.category, count: i.count }));
+}
+
+/** Manual entry uses the same canonical item codes and mutations as scanning. */
+export type { ManualScope } from "@/lib/manualLookup";
+export async function manualItemsAction(raw: string, scope: ManualScope = "any") {
+  const u = await requireUser();
+  return findManualItems(raw, scope, isOwner(u));
 }
 
 /** Every location, for picking one from a list when there is no scanner or the label is torn. */

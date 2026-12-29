@@ -26,7 +26,7 @@ const dict = {
   putAway: { en: "Put in rack", hi: "रैक में रखें", mr: "रॅकमध्ये ठेवा" },
   putAwaySub: { en: "Roll, then location", hi: "पहले रैक, फिर रोल", mr: "आधी रॅक, मग रोल" },
   takeOut: { en: "Take out", hi: "बाहर निकालें", mr: "बाहेर काढा" },
-  takeOutSub: { en: "Roll, then rack", hi: "पहले रोल, फिर रैक", mr: "आधी रोल, मग रॅक" },
+  takeOutSub: { en: "Take out, then cut or move", hi: "निकालें, फिर काटें या जगह बदलें", mr: "काढा, मग कापा किंवा जागा बदला" },
   cut: { en: "Cut", hi: "कटिंग", mr: "कटिंग" },
   cutSub: { en: "Make a piece", hi: "पीस बनाएँ", mr: "पीस बनवा" },
   send: { en: "Send", hi: "भेजें", mr: "पाठवा" },
