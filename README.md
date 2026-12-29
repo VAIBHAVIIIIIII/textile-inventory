@@ -20,6 +20,13 @@ Many people using it may not read much, so the floor screens are built around sc
 - Buttons and headings in **English, Hindi or Marathi** (switch at the top). The English word stays under the translated one, so supervisors and staff can talk about the same button.
 - Typing mistakes are caught: codes use no I, L, O or U, and the last character is a check character, so one wrong or swapped character is refused before anything is saved.
 
+## Putting it on Vercel
+
+1. In Vercel, link the project to `VAIBHAVIIIIIII/textile-inventory`, branch `main` (Settings > Git).
+2. Under Settings > Environment Variables, set `DATABASE_URL` to the demo's Postgres database, and `AUTH_SECRET` (any long random text). If the host gives a pooled and a direct address, use the direct one for `DATABASE_URL`, because migrations don't run through a pooler.
+3. Every deploy runs `vercel-build`: `prisma generate`, then `prisma migrate deploy` (brings the database up to date and never deletes data), then `next build`. Local `npm run build` is unchanged.
+4. Once, on an empty database, add the made-up demo data from your laptop: `DATABASE_URL="<the same address>" npm run db:seed`. Sign in as Rajesh Patil, PIN 1111.
+
 ## Second round, Dec 27
 
 - **Our roll no.:** each roll gets our own roll number. The owner can type it on New rolls, or leave it empty for the next number. Pieces cut from roll 1042 get 1042-01, 1042-02. Typing a roll no. anywhere a code is asked finds the piece. It is printed on the label.
