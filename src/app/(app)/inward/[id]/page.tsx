@@ -10,7 +10,7 @@ import { IconInward, IconPrinter } from "@/components/icons";
 
 export async function generateMetadata() {
   const { t } = await getT();
-  return { title: t("Delivery") };
+  return { title: t("Stock receipt") };
 }
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ new?: string }> }) {

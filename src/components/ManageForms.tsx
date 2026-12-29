@@ -47,13 +47,13 @@ export function LocationsManage({ racks, spots }: { racks: Loc[]; spots: Loc[] }
       <Banner state={banner} />
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="rounded-xl bg-slate-50 p-2.5 ring-1 ring-slate-200">
-          <div className="mb-1.5 text-sm font-semibold">Add racks by number</div>
+          <div className="mb-1.5 text-sm font-semibold">Add numbered locations</div>
           <div className="flex items-end gap-1.5">
             <label className="block w-20"><span className="label">{t("From")}</span><input value={from} onChange={(e) => setFrom(e.target.value.replace(/\D/g, ""))} inputMode="numeric" className="input input-sm" /></label>
             <label className="block w-20"><span className="label">{t("To")}</span><input value={to} onChange={(e) => setTo(e.target.value.replace(/\D/g, ""))} inputMode="numeric" className="input input-sm" /></label>
             <button disabled={busy} onClick={() => run(addNumberedRacks({ from: Number(from), to: Number(to) }), `Racks K-${from.padStart(2, "0")} to K-${to.padStart(2, "0")} are ready`)} className="btn btn-sm btn-primary">{t("Add")}</button>
           </div>
-          <p className="mt-1 text-xs text-slate-500">Makes racks K-01, K-02… Racks already there are kept.</p>
+          <p className="mt-1 text-xs text-slate-500">Creates locations K-01, K-02… Existing locations remain unchanged.</p>
         </div>
         <div className="rounded-xl bg-slate-50 p-2.5 ring-1 ring-slate-200">
           <div className="mb-1.5 text-sm font-semibold">{t("Add an open area")}</div>
@@ -67,7 +67,7 @@ export function LocationsManage({ racks, spots }: { racks: Loc[]; spots: Loc[] }
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Search a location")} className="input input-sm max-w-xs" />
       <div className="section-title !mb-1">{t("Open areas")} · {spots.length}</div>
       <div className="grid gap-1.5 sm:grid-cols-2">{spots.filter(match).map((l) => <Item key={l.id} l={l} />)}</div>
-      <div className="section-title !mb-1">Racks · {racks.length}</div>
+      <div className="section-title !mb-1">{t("Racks")} · {racks.length}</div>
       <div className="manage-racks-grid grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">{racks.filter(match).map((l) => <Item key={l.id} l={l} />)}</div>
     </div>
   );
