@@ -5,6 +5,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "../src/lib/db";
+import { getRecentActivity } from "../src/lib/activity";
 import * as svc from "../src/lib/services/tracking";
 import * as dlv from "../src/lib/services/delivery";
 
@@ -268,4 +269,24 @@ test("post-cut dispositions preserve meters and reject stale/duplicate actions",
   await svc.send({ codes: [roll], destination: "vadgaon", expected: rootExpected }, uid);
   assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: roll } })).status, "AT_VADGAON");
   assert.equal((await svc.kundli(roll, true))!.meterCheck.gapCm, 0);
+});
+
+
+test("recent activity is bounded, newest first, and scoped to the signed-in role", { skip }, async () => {
+  const member = await prisma.user.create({ data: { name: "Activity member", role: "STAFF", pinHash: "x" } });
+  const now = new Date(Date.now() + 60_000);
+  // More than a page of entries, with matching timestamps to exercise the id tie-break.
+  await prisma.event.createMany({ data: Array.from({ length: 21 }, (_, i) => ({
+    type: "LABEL_PRINTED" as const, userId: uid, at: now, note: `Activity owner ${i}`,
+  })) });
+  await prisma.event.create({ data: { type: "LABEL_PRINTED", userId: member.id, at: now, note: "Activity member entry" } });
+  const staff = await getRecentActivity({ uid: member.id, name: member.name, role: "STAFF" });
+  assert.deepEqual(staff.map((e) => e.note), ["Activity member entry"]);
+  for (const role of ["OWNER", "SUPERVISOR"] as const) {
+    const all = await getRecentActivity({ uid, name: "Tester", role });
+    assert.equal(all.length, 20);
+    assert.equal(all[0].note, "Activity member entry");
+    assert.equal(all[1].note, "Activity owner 20");
+    assert.ok(all.every(e => e.at.getTime() === now.getTime()));
+  }
 });

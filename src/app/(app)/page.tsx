@@ -2,14 +2,13 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser, isSupervisor } from "@/lib/auth";
 import { getT } from "@/lib/lang";
-import { dayRange, istDay, fmtTime, fmtDate } from "@/lib/dates";
+import { dayRange, istDay, fmtDate } from "@/lib/dates";
 import { FLOWS } from "@/lib/flows";
 import { mtr } from "@/lib/meters";
-import { EVENT_WORD } from "@/lib/eventWords";
 import { Notice } from "@/components/ui";
 import { HomeScan } from "@/components/HomeScan";
 import {
-  IconInward, IconRackIn, IconRackOut, IconScissors, IconTruck, IconReturn, IconMove, IconChevron, IconAlert, IconCheck, IconSearch, IconRacks,
+  IconInward, IconRackIn, IconRackOut, IconScissors, IconTruck, IconReturn, IconMove, IconChevron, IconCheck, IconSearch, IconRacks,
 } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
@@ -24,25 +23,23 @@ function greeting() {
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
   const user = await requireUser();
-  const { lang, t, tx } = await getT();
+  const { lang, t } = await getT();
   const sp = await searchParams;
   const sup = isSupervisor(user);
 
   let board: null | {
     pieces: number; meters: number; unracked: number; events: number; problems: number; received: number;
-    recent: { id: number; type: keyof typeof EVENT_WORD; at: Date; note: string | null; user: { name: string }; item: { code: string } | null }[];
   } = null;
   if (sup) {
     const { start, end } = dayRange(istDay());
-    const [stock, unracked, events, problems, received, recent] = await Promise.all([
+    const [stock, unracked, events, problems, received] = await Promise.all([
       prisma.item.aggregate({ where: { status: { in: [...IN_GODOWN] }, leftCm: { gt: 0 } }, _count: true, _sum: { leftCm: true } }),
       prisma.item.count({ where: { status: { in: ["RECEIVED", "OUT_OF_RACK", "RETURNED"] }, leftCm: { gt: 0 } } }),
       prisma.event.count({ where: { at: { gte: start, lt: end } } }),
       prisma.event.count({ where: { at: { gte: start, lt: end }, warning: true } }),
       prisma.item.count({ where: { createdAt: { gte: start, lt: end }, depth: 0 } }),
-      prisma.event.findMany({ orderBy: { at: "desc" }, take: 8, select: { id: true, type: true, at: true, note: true, user: { select: { name: true } }, item: { select: { code: true } } } }),
     ]);
-    board = { pieces: stock._count, meters: stock._sum.leftCm ?? 0, unracked, events, problems, received, recent };
+    board = { pieces: stock._count, meters: stock._sum.leftCm ?? 0, unracked, events, problems, received };
   }
 
   const Tile = ({ f }: { f: keyof typeof FLOWS }) => {
@@ -131,36 +128,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
           </Link>
         </div>
       </section>
-
-      {board && (
-        <section className="home-recent">
-          <div className="mb-3 flex items-center justify-between">
-            <div className="section-title mb-0">{t("Recent activity")}</div>
-            <Link href="/today" className="text-sm font-semibold text-brand hover:underline">{t("See all")}</Link>
-          </div>
-          {board.problems > 0 && (
-            <Link href="/today" className="mb-3 flex items-center gap-2 rounded-2xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 ring-1 ring-rose-200 ring-inset">
-              <IconAlert className="h-5 w-5" />{t("{n} to check", { n: board.problems })}
-            </Link>
-          )}
-          <div className="home-event-list card grid divide-y divide-slate-100 md:grid-cols-2 md:divide-y-0">
-            {board.recent.map((e, i) => (
-              <div key={e.id} className={`flex gap-3 px-5 py-4 ${i > 1 ? "md:border-t md:border-slate-100" : ""} ${i % 2 ? "md:border-l md:border-slate-100" : ""}`}>
-                <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${EVENT_WORD[e.type].dot}`} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-baseline gap-x-2 text-[0.9375rem]">
-                    <span className="font-semibold">{t(EVENT_WORD[e.type].text)}</span>
-                    {e.item && <Link href={`/item/${e.item.code}`} className="code text-sm text-brand hover:underline">{e.item.code}</Link>}
-                  </div>
-                  {e.note && <div className="truncate text-sm text-slate-500">{tx(e.note)}</div>}
-                  <div className="mt-0.5 text-xs text-slate-400">{e.user.name} · {fmtTime(e.at, lang)}</div>
-                </div>
-              </div>
-            ))}
-            {!board.recent.length && <div className="px-4 py-8 text-center text-slate-500">{t("Nothing yet.")}</div>}
-          </div>
-        </section>
-      )}
     </div>
   );
 }

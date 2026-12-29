@@ -104,7 +104,6 @@
   .rollcall-content .home-kpis a { padding: 10px 13px; }
   .rollcall-content .home-kpis a > div:nth-child(2) { margin-top: 5px; }
   .rollcall-content .home-kpis a > div:nth-child(3) { margin-top: 4px; }
-  .rollcall-content .home-event-list > div { padding: 8px 12px; }
   .rollcall-content .location-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
   .rollcall-content .location-grid > a { padding: 7px; }
   .rollcall-content .location-board > :not([hidden]) { margin-block: 0 9px; }
@@ -127,18 +126,12 @@
 
 @media screen and (min-width: 1280px) {
   .rollcall-content .dashboard-home { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: start; }
-  .rollcall-content .dashboard-home > :not(.home-intro, .home-scan, .home-jobs, .home-recent) { grid-column: 1 / -1; }
+  .rollcall-content .dashboard-home > :not(.home-intro, .home-scan) { grid-column: 1 / -1; }
   .rollcall-content .home-intro { align-self: center; }
   .rollcall-content .home-scan { grid-column: 2; }
   .rollcall-content .home-scan > div { padding: 12px; }
   .rollcall-content .home-scan form { margin-top: 7px; }
   .rollcall-content .home-scan form input { min-height: 40px; padding-block: 6px; }
-  .rollcall-content .home-jobs { grid-column: 1; }
-  .rollcall-content .home-recent { grid-column: 2; }
-  .rollcall-content .home-event-list { grid-template-columns: minmax(0, 1fr); }
-  .rollcall-content .home-event-list > div { border-left: none; }
-  .rollcall-content .home-event-list > div + div { border-top: 1px solid #f1f5f9; }
-  .rollcall-content .dashboard-home:not(:has(.home-recent)) .home-jobs { grid-column: 1 / -1; }
   .rollcall-content .flow-workspace:has(> .flow-history) {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, .8fr);
     column-gap: 16px; align-content: start; align-items: start;
@@ -177,5 +170,30 @@
 
 @media screen and (min-width: 1280px) and (max-height: 800px) {
   .rollcall-content .dashboard-home { gap: 10px; }
-  .rollcall-content .home-event-list > div { padding-block: 5px; }
+}
+
+/* Collapsible activity rail: the workspace remains unrestricted until the panel opens. */
+.activity-rail { display: none; }
+.activity-sidebar { flex: 0 0 40vw; width: 40vw; min-width: 0; border-left: 1px solid #e2e8f0; background: white; }
+.activity-drawer { position: fixed; inset: 0 0 0 auto; width: min(100%, 480px); max-width: 100%; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; color: var(--color-ink); box-shadow: -8px 0 32px #0b122026; }
+.activity-drawer::backdrop { background: #0b122060; }
+@media screen and (min-width: 1024px) {
+  .activity-rail { display: block; flex: 0 0 40px; width: 40px; border-left: 1px solid #e2e8f0; background: white; }
+  .activity-rail-hidden { display: none; }
+  .activity-toggle { position: sticky; top: 12px; display: flex; align-items: center; gap: 8px; flex-direction: column; width: 100%; min-height: 108px; padding: 12px 0; color: var(--color-brand); font-weight: 600; font-size: 12px; cursor: pointer; }
+  .activity-toggle span { writing-mode: vertical-rl; }
+  .activity-toggle:hover { background: #eef2ff; }
+  .activity-drawer { width: 40vw; }
+}
+@media screen and (min-width: 1440px) {
+  .activity-docked .rollcall-content .dashboard-home { grid-template-columns: minmax(0, 1fr); }
+  .activity-docked .rollcall-content .dashboard-home > * { grid-column: 1 / -1; }
+  .activity-docked .rollcall-content .home-kpis > .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .activity-docked .rollcall-content .flow-workspace:has(> .flow-history) { display: block; }
+  .activity-docked .rollcall-content .settings-page { display: block; }
+  .activity-docked .rollcall-content .settings-page > * + * { margin-top: 12px !important; }
+  .activity-docked .rollcall-content .stock-search form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .activity-docked .rollcall-content .stock-page { height: auto; min-height: calc(100dvh - 40px); }
+  .activity-docked .rollcall-content .stock-results { max-height: 60dvh; }
+  .activity-docked .rollcall-content .grid:is(.lg\:grid-cols-2, .md\:grid-cols-4, .md\:grid-cols-5, .sm\:grid-cols-4, .sm\:grid-cols-5) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
