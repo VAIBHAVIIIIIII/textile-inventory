@@ -1,4 +1,5 @@
 "use client";
+import { Step } from "../ProgressStep";
 import { FlowHead } from "../FlowHead";
 import { locale } from "@/lib/i18n";
 import Link from "next/link";
@@ -120,7 +121,7 @@ export function PutAway({ initialRack, initialCode, move, fixedCode, onPlaced }:
       <FlowHead icon={move ? <IconMove /> : <IconRackIn />} title={t(move ? "move" : "putAway")} sub={t("Roll first, then the location")} tone={tone} />
 
       {!completed && <>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="flow-stepper grid grid-cols-2 gap-2">
         <Step n={1} done={!!piece} active={!piece} title={t("Scan the roll")} value={piece?.code ?? null} />
         <Step n={2} done={false} active={!!piece} title={t("Then the location")} value={piece ? (piece.rack ? t("now in {rack}", { rack: piece.rack }) : null) : null} />
       </div>
@@ -159,18 +160,6 @@ export function PutAway({ initialRack, initialCode, move, fixedCode, onPlaced }:
         <button className="btn btn-sm" onClick={() => { setPiece(null); setTakeOutFirst(null); setBanner(null); }}>{t("startAgain")}</button>
         <Link href="/" className="btn btn-sm">{t("done")}</Link>
       </div>}
-    </div>
-  );
-}
-
-export function Step({ n, title, value, done, active }: { n: number; title: string; value: string | null; done: boolean; active: boolean }) {
-  return (
-    <div className={`rounded-xl border bg-white p-2.5 shadow-sm transition-all duration-200 ${done ? "border-emerald-300 bg-emerald-50/60" : active ? "border-slate-300 ring-4 ring-slate-900/5" : "border-slate-200 opacity-60"}`}>
-      <div className="flex items-center gap-2">
-        <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold transition ${done ? "bg-emerald-600 text-white" : active ? "bg-ink text-white" : "bg-slate-200 text-slate-600"}`}>{done ? "✓" : n}</span>
-        <span className="text-sm font-semibold leading-tight">{title}</span>
-      </div>
-      <div className="mt-1 min-h-6 truncate font-mono text-base font-semibold">{value ?? <span className="text-slate-300">—</span>}</div>
     </div>
   );
 }

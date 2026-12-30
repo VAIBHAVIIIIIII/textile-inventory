@@ -9,9 +9,9 @@ import { getSettings } from "@/lib/settings";
 import type { Lang } from "@/lib/i18n";
 import { translate } from "@/lib/i18n";
 import { EVENT_WORD } from "@/lib/eventWords";
-import { KindPill, StatusPill } from "@/components/ui";
 import { ItemFixes } from "@/components/ItemFixes";
-import { IconAlert, IconPrinter, IconScan, IconTree } from "@/components/icons";
+import { IconAlert, IconPrinter, IconScan, IconChevron } from "@/components/icons";
+import { ItemThumbnail } from "@/components/ItemThumbnail";
 
 export async function generateMetadata() {
   const { t } = await getT();
@@ -34,14 +34,18 @@ export default async function Page({ params }: { params: Promise<{ code: string 
 
   return (
     <div className="space-y-5">
-      <div className="card card-pad">
+      <div className="item-overview card card-pad">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="chip h-12 w-12 bg-slate-800"><IconTree className="h-6 w-6" /></span>
-          <span className="code text-3xl sm:text-4xl">{item.code}</span>
-          <KindPill k={item.kind} lang={lang} />
-          <StatusPill s={item.status} lang={lang} />
+          <ItemThumbnail kind={item.kind} className="item-thumbnail-lg" />
+          <div className="min-w-0">
+            <h1 className={`item-title ${item.status === "DAMAGED" ? "text-ret" : ""}`}>{t(`st_${item.status}`)}</h1>
+            <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
+              <span className="font-semibold">{t(`k_${item.kind}`)}{item.rollNo ? ` · ${t("Roll no.")} ${item.rollNo}` : ""}</span>
+              <span className="code text-slate-500">{item.code}</span>
+            </div>
+          </div>
           <div className="ml-auto flex flex-wrap gap-2">
-            <Link href={`/scan?code=${item.code}`} className="btn"><IconScan className="h-5 w-5" /> {t("What next?")}</Link>
+            <Link href={`/scan?code=${item.code}`} className="btn btn-primary"><IconScan className="h-5 w-5" /> {t("What next?")}</Link>
             <Link href={`/labels/print?codes=${item.code}`} className="btn"><IconPrinter className="h-5 w-5" /> {t("printLabel")}</Link>
           </div>
         </div>
@@ -158,11 +162,11 @@ function Tree({ node, current, lang, destLabel }: { node: KundliNode; current: s
   const where = node.status === "SENT" ? `→ ${destLabel(node.destination)}` : node.status === "AT_VADGAON" ? destLabel(node.destination ?? "vadgaon") : node.rack ? node.rack : null;
   return (
     <div>
-      <Link href={`/item/${node.code}`} className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2 ${here ? "bg-ink text-white" : "hover:bg-slate-100"}`}>
-        <span className="code text-lg">{node.code}</span>
-        <span className="text-sm font-bold opacity-80">{translate(lang, `k_${node.kind}`)}</span>
+      <Link href={`/item/${node.code}`} className={`lineage-row flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl px-3 py-2 ${here ? "bg-slate-100" : "hover:bg-slate-100"}`}>
+        <ItemThumbnail kind={node.kind} />
+        <span className="min-w-0"><span className="block text-sm font-bold">{translate(lang, `k_${node.kind}`)}</span><span className="code block text-xs text-slate-500">{node.code}</span></span>
         <span className="font-bold tabular-nums">{mtr(node.leftCm)}{node.children.length ? ` ${translate(lang, "left of {m}", { m: mtr(node.usableCm) })}` : ""}</span>
-        <span className="text-sm">{translate(lang, `st_${node.status}`)}{where ? ` · ${where}` : ""}</span>
+        <span className="text-sm">{translate(lang, `st_${node.status}`)}{where ? ` · ${where}` : ""}</span><IconChevron className="ml-auto h-4 w-4 shrink-0 text-slate-400" />
       </Link>
       {node.children.length > 0 && (
         <div className="ml-5 border-l-2 border-slate-300 pl-3">

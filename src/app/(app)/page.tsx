@@ -46,10 +46,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
     const F = FLOWS[f];
     const Icon = ICONS[f];
     return (
-      <Link href={F.href} className="tile group">
+      <Link href={F.href} className="tile action-row group">
         <div className="flex items-start justify-between">
           <span className={`chip h-12 w-12 ${F.tone}`}><Icon className="h-6 w-6" /></span>
-          <IconChevron className="h-5 w-5 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
+          <IconChevron className="action-chevron h-5 w-5 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
         </div>
         <span className="leading-tight">
           <span className="block text-lg font-bold tracking-tight sm:text-xl">{t(F.k)}</span>
@@ -99,30 +99,30 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
         <div className="section-title">{t("Floor jobs")}</div>
         <div className="home-job-grid grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
           {(Object.keys(FLOWS) as (keyof typeof FLOWS)[]).map((f) => <Tile key={f} f={f} />)}
-          <Link href="/dispatch" className="tile group">
+          <Link href="/dispatch" className="tile action-row group">
             <div className="flex items-start justify-between">
               <span className="chip h-12 w-12 bg-emerald-700"><IconTruck className="h-6 w-6" /></span>
-              <IconChevron className="h-5 w-5 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
+              <IconChevron className="action-chevron h-5 w-5 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
             </div>
             <span className="leading-tight">
               <span className="block text-lg font-bold tracking-tight sm:text-xl">{t("Dispatch")}</span>
               <span className="mt-1 block text-sm text-slate-500">{t("Customer, invoice, packing list")}</span>
             </span>
           </Link>
-          <Link href="/stock-now" className="tile group">
+          <Link href="/stock-now" className="tile action-row group">
             <div className="flex items-start justify-between">
               <span className="chip h-12 w-12 bg-put"><IconRacks className="h-6 w-6" /></span>
-              <IconChevron className="h-5 w-5 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
+              <IconChevron className="action-chevron h-5 w-5 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
             </div>
             <span className="leading-tight">
               <span className="block text-lg font-bold tracking-tight sm:text-xl">{t("Current stock")}</span>
               <span className="mt-1 block text-sm text-slate-500">{t("What's in stock now")}</span>
             </span>
           </Link>
-          <Link href="/stock" className="tile group">
+          <Link href="/stock" className="tile action-row group">
             <div className="flex items-start justify-between">
               <span className="chip h-12 w-12 bg-slate-700"><IconSearch className="h-6 w-6" /></span>
-              <IconChevron className="h-5 w-5 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
+              <IconChevron className="action-chevron h-5 w-5 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
             </div>
             <span className="leading-tight">
               <span className="block text-lg font-bold tracking-tight sm:text-xl">{t("find")}</span>

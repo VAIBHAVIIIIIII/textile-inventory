@@ -377,3 +377,108 @@
 @media (prefers-reduced-motion: reduce) {
   .rollcall-content .tile, .account-choice, .rollcall-content .btn { transition: none; transform: none !important; }
 }
+
+/* Loom + reference hybrid: keep the warm textile brand, apply the reference's
+ * clear actions and honest progress. These are screen treatments only. */
+@media screen {
+  :root {
+    --action-ink: #263b4e;
+    --action-hover: #344f64;
+    --action-soft: #edf1f3;
+    --action-line: #c7d2d9;
+    --action-copper: #e5c49d;
+    --action-copper-hover: #f1d3ad;
+    --quiet-text: #52616d;
+  }
+  :where(button,a,input,select,textarea,summary):focus-visible { outline-color: #3c6585; }
+  .workspace-menu-drawer { background: var(--loom-deep); }
+  /* Keep the PR5 navy sidebar and brass selected rail; quiet the job colors. */
+  .workspace-nav .nav-item .chip { background: #ffffff0a; color: #c9d2da; }
+  .workspace-nav .nav-item[aria-current="page"] .chip { background: #e4bf9024; color: #f0cfaa; }
+  .rollcall-content :is(.btn-primary,.btn-go) { background: var(--action-ink); border-color: var(--action-ink); color: #fff; }
+  .rollcall-content :is(.btn-primary,.btn-go):hover { background: var(--action-hover); border-color: var(--action-hover); color: #fff; }
+  .rollcall-content :is(.btn-primary,.btn-go):disabled { background: #d9e0e3; border-color: #d9e0e3; color: #60727d; opacity: 1; }
+  .rollcall-content .btn-danger { background: #a1434c; border-color: #a1434c; color: white; }
+  .rollcall-content .destructive-secondary { color: #a1434c !important; border-color: #ebced0 !important; }
+  .rollcall-content .destructive-secondary:hover { background: #fff0f1 !important; border-color: #c75f65 !important; }
+  .rollcall-content .action-choice-group .btn { background: var(--loom-surface); border-color: #d5dad8; color: #344655; box-shadow: none; }
+  .rollcall-content .action-choice-group .btn:hover { background: var(--action-soft); border-color: #a9bac3; }
+  .rollcall-content .action-choice-group .btn[aria-pressed="true"] { background: var(--action-soft); border-color: var(--action-ink); color: var(--action-ink); --tw-ring-color: #c4d0d8; }
+  .rollcall-content :is(.page-head,.flow-head) .chip { background: #e8e9e4; color: #425c6f; border: 1px solid #ddddd5; }
+  /* A familiar collection of warm cards, with consistent neutral thumbnails and
+   * right chevrons instead of multiple competing colored calls to action. */
+  .dashboard-metric:not([class*="border-rose"]) { border-top: 1px solid var(--loom-border); }
+  .dashboard-metric:not([class*="border-rose"]) .metric-icon { color: #8194a0; }
+  .rollcall-content .action-row { min-height: 80px; align-items: center; flex-direction: row; justify-content: flex-start; padding: 11px 32px 11px 12px; position: relative; }
+  .rollcall-content .action-row .chip { background: #eaece7; color: #425c6f; border-radius: 8px; width: 36px; height: 36px; }
+  .rollcall-content .action-row .chip svg { width: 20px; height: 20px; }
+  .rollcall-content .action-row > span { min-width: 0; }
+  .rollcall-content .action-row > span > span { font-size: 14px; }
+  .rollcall-content .action-row > span > span + span { font-size: 12px; color: #68747e; }
+  .rollcall-content .tile.action-row > div > svg.action-chevron { display: block; color: #8194a0; position: absolute; right: 9px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; }
+  .rollcall-content .action-row:hover > div > .action-chevron { color: #3c5b78; }
+  /* The characteristic woven scan station stays ink-blue; only submit is warm
+   * copper, so secondary camera and manual options are not visually equal. */
+  .scan-station { background: var(--loom-navy); }
+  .scan-title > span { background: #d5b28922; color: #f0cfaa; --tw-ring-color: #e4bf9038; border-radius: 8px; }
+  .scan-main-form input:not(.input) { border: 1px solid #ffffff40; }
+  .scan-main-form input:not(.input):focus { border-color: #e5c49d; box-shadow: 0 0 0 3px #e5c49d38; }
+  .scan-submit { background: var(--action-copper); color: #253442; border-radius: 7px; box-shadow: none; min-width: 48px; }
+  .scan-submit:hover { background: var(--action-copper-hover); color: #253442; }
+  .scan-submit:disabled { background: #c8b49b; color: #42515a; opacity: .75; }
+  .scan-camera { background: #ffffff13; color: #fff; --tw-ring-color: #ffffff28; border-radius: 7px; }
+  .scan-camera:hover { background: #ffffff25; }
+  .scan-station .manual-toggle { background: #ffffff10; --tw-ring-color: #ffffff23; border-radius: 7px; font-weight: 650; }
+  .scan-station .manual-toggle:hover, .scan-station .manual-toggle[aria-expanded="true"] { background: #ffffff1f; }
+  .manual-surface { border: 1px solid #d9dcd6; background: var(--loom-surface); }
+  .stock-toolbar button[aria-pressed="true"] { background: var(--action-ink); color: #fff; }
+  .stock-item-link { width: fit-content; }
+  /* Schematic textile forms are deliberately neutral and not product photos. */
+  .item-thumbnail { color: #637f92; background: #edede7; border: 1px solid #e1e1d9; width: 34px; height: 34px; display: inline-flex; flex: none; align-items: center; justify-content: center; border-radius: 7px; vertical-align: middle; }
+  .item-thumbnail svg { width: 28px; height: 28px; }
+  .stock-item-link .item-thumbnail { width: 28px; height: 28px; }
+  .stock-item-link .item-thumbnail svg { width: 24px; height: 24px; }
+  .item-thumbnail-lg { width: 58px; height: 58px; border-radius: 9px; }
+  .item-thumbnail-lg svg { width: 45px; height: 45px; }
+  .item-title { font-size: 1.9rem; line-height: 1.1; margin-bottom: 4px; }
+  .lineage-row { border: 1px solid transparent; }
+  .lineage-row.bg-slate-100 { border-color: #cbd7de; background: #eaf0f1; }
+  .delivery-link { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .delivery-state { font-size: 1.5rem; line-height: 1.2; margin-bottom: 10px; }
+  /* Connected steps express only actual task state, with copper on the current
+   * point, ink on completed, and neutral grey for future. */
+  .flow-stepper { padding: 10px 14px 8px; border: 1px solid var(--loom-border); border-radius: 10px; background: var(--loom-surface); gap: 0; min-width: 0; }
+  .flow-step { position: relative; min-width: 0; padding-right: 8px; color: #596979; }
+  .flow-step:last-child { padding-right: 0; text-align: right; }
+  .flow-step-track { position: relative; display: flex; align-items: center; height: 24px; }
+  .flow-step:last-child .flow-step-track { justify-content: flex-end; }
+  .flow-step:not(:last-child) .flow-step-track::after { content: ""; height: 2px; position: absolute; top: 11px; left: 16px; right: -8px; background: #d6d9d4; }
+  .flow-step:last-child .flow-step-track::before { content: ""; height: 2px; position: absolute; top: 11px; left: 0; right: 16px; background: #d6d9d4; }
+  .flow-step[data-step-state="done"]:not(:last-child) .flow-step-track::after, .flow-step[data-step-state="done"] + .flow-step:last-child .flow-step-track::before { background: var(--action-ink); }
+  .flow-step-point { z-index: 1; width: 22px; height: 22px; border-radius: 100px; display: inline-grid; place-items: center; font-size: .8rem; font-weight: 750; border: 1px solid #c7cecb; background: var(--loom-surface); color: #6c7984; }
+  .flow-step[data-step-state="done"] .flow-step-point { background: var(--action-ink); color: #fff; border-color: var(--action-ink); }
+  .flow-step[data-step-state="current"] .flow-step-point { background: #f5e4ce; color: #253442; border: 2px solid #a47d4e; box-shadow: 0 0 0 3px #f5e4ce; }
+  .flow-step-title { font-size: .92rem; line-height: 1.35; font-weight: 650; margin-top: 5px; }
+  .flow-step[data-step-state="current"] .flow-step-title { color: var(--loom-navy); font-weight: 750; }
+  .flow-step-value { font-size: .83rem; color: var(--quiet-text); overflow-wrap: anywhere; margin-top: 3px; }
+  .delivery-progress .flow-stepper { padding: 0; border: 0; }
+  .activity-event-dot { background: #8c9aa5 !important; box-shadow: 0 0 0 1px #d9dfdf; }
+}
+@media screen and (min-width: 1024px) {
+  .rollcall-content .action-row { min-height: 96px; }
+  .rollcall-content .stock-table .tbl td { padding-block: 5px; }
+}
+@media screen and (min-width: 1440px) {
+  .activity-docked .rollcall-content .action-row { min-height: 69px; }
+  .activity-docked .delivery-progress { min-width: 0; }
+  .activity-docked .dispatch-workspace { grid-template-columns: minmax(0,1fr); }
+}
+@media screen and (max-width: 639px) {
+  .rollcall-content .home-job-grid { grid-template-columns: minmax(0,1fr); gap: 6px; }
+  .rollcall-content .action-row { min-height: 64px; padding-block: 9px; }
+  .rollcall-content .action-row .chip { width: 32px; height: 32px; }
+  .item-thumbnail { width: 30px; height: 30px; }
+  .item-thumbnail svg { width: 25px; height: 25px; }
+  .item-thumbnail-lg { width: 48px; height: 48px; }
+  .item-thumbnail-lg svg { width: 37px; height: 37px; }
+}
