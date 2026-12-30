@@ -41,9 +41,9 @@ export function PinLogin({ users, next, demo }: { users: U[]; next: string; demo
       <div>
         <h1>{t("Who are you?")}</h1>
         <p className="mt-1 text-[0.9375rem] text-slate-500">{t("Tap your name, then type your PIN.")}</p>
-        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="account-grid mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {users.map((u) => (
-            <button key={u.id} onClick={() => setWho(u)} className="group flex min-h-20 items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md active:scale-[0.98]">
+            <button key={u.id} onClick={() => setWho(u)} className="account-choice group flex min-h-20 items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md active:scale-[0.98]">
               <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-lg font-bold ${AVATAR[u.role]}`}>{u.name.slice(0, 1).toUpperCase()}</span>
               <span className="min-w-0">
                 <span className="block truncate text-[1.0625rem] font-semibold">{u.name}</span>
@@ -59,7 +59,7 @@ export function PinLogin({ users, next, demo }: { users: U[]; next: string; demo
   }
 
   return (
-    <div className="mx-auto max-w-sm">
+    <div className="pin-sheet mx-auto max-w-sm">
       <button onClick={() => { setWho(null); setPin(""); setError(null); }} className="text-sm font-semibold text-slate-500 hover:text-ink">{t("← Not {name}?", { name: who.name })}</button>
       <div className="mt-4 flex items-center gap-4">
         <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-xl font-bold ${AVATAR[who.role]}`}>{who.name.slice(0, 1).toUpperCase()}</span>
@@ -74,7 +74,7 @@ export function PinLogin({ users, next, demo }: { users: U[]; next: string; demo
         ))}
       </div>
       {error && <div className="mt-5 rounded-xl bg-rose-50 p-3 text-center font-semibold text-rose-800 ring-1 ring-rose-200 ring-inset">{error}</div>}
-      <div className="mt-8 grid grid-cols-3 gap-3">
+      <div className="pin-keypad mt-8 grid grid-cols-3 gap-3">
         {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
           <button key={d} onClick={() => press(d)} className="h-[72px] rounded-2xl border border-slate-200 bg-white text-2xl font-semibold shadow-sm transition hover:bg-slate-50 active:scale-95">{d}</button>
         ))}

@@ -70,14 +70,14 @@ export function RecentActivity({ sup, onClose, modal }: { sup: boolean; onClose:
 
   const content = (
     <>
-      <header className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-4 py-4">
+      <header className="activity-header flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-4 py-4">
         <div className="min-w-0">
           <h2 id="activity-heading" className="flex items-center gap-2 text-base"><IconActivity className="h-5 w-5 text-brand" />{t("Recent activity")}</h2>
           <p className="mt-1 text-xs text-slate-500">{t(sup ? "Latest warehouse entries" : "Your latest entries")}</p>
         </div>
         <button ref={closeButton} type="button" onClick={onClose} aria-label={t("Close activity panel")} className="btn btn-sm shrink-0"><IconX className="h-4 w-4" /></button>
       </header>
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+      <div className="activity-toolbar flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
         <span className="text-xs text-slate-500">{t("Latest 20 entries")}</span>
         <button type="button" disabled={busy} onClick={refresh} className="btn btn-sm">{t("Refresh")}</button>
       </div>
@@ -85,10 +85,10 @@ export function RecentActivity({ sup, onClose, modal }: { sup: boolean; onClose:
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-busy={busy}>
         {events === null && !failed && <p role="status" className="px-4 py-8 text-center text-sm text-slate-500">{t("Loading activity…")}</p>}
         {events?.length === 0 && <p className="px-4 py-8 text-center text-sm text-slate-500">{t("Nothing yet.")}</p>}
-        <ol className="divide-y divide-slate-100">
+        <ol className="activity-timeline divide-y divide-slate-100">
           {events?.map((e) => (
-            <li key={e.id} className={`flex gap-3 px-4 py-3 ${e.warning ? "bg-rose-50/60" : ""}`}>
-              {e.warning ? <IconAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" /> : <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${EVENT_WORD[e.type].dot}`} />}
+            <li key={e.id} className={`activity-entry flex gap-3 px-4 py-3 ${e.warning ? "bg-rose-50/60" : ""}`}>
+              {e.warning ? <IconAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" /> : <span className={`activity-event-dot mt-1.5 h-2 w-2 shrink-0 rounded-full ${EVENT_WORD[e.type].dot}`} />}
               <div className="min-w-0 flex-1 break-words">
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm">
                   <span className="font-semibold">{t(EVENT_WORD[e.type].text)}</span>
@@ -101,7 +101,7 @@ export function RecentActivity({ sup, onClose, modal }: { sup: boolean; onClose:
           ))}
         </ol>
       </div>
-      {sup && <footer className="shrink-0 border-t border-slate-200 p-4"><Link href="/today" onClick={modal ? onClose : undefined} className="btn w-full">{t("View daily report")}</Link></footer>}
+      {sup && <footer className="activity-footer shrink-0 border-t border-slate-200 p-4"><Link href="/today" onClick={modal ? onClose : undefined} className="btn w-full">{t("View daily report")}</Link></footer>}
     </>
   );
   return modal ? (

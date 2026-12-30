@@ -88,8 +88,8 @@ export function StockTable({ rows, owner, total, meters, excelHref, title }: { r
 
   return (
     <div className="stock-table space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="mr-auto text-sm"><b className="tabular-nums">{total}</b> {t("pieces")} · <b className="tabular-nums">{mtr(meters)}</b></div>
+      <div className="stock-toolbar flex flex-wrap items-center gap-2">
+        <div className="stock-totals mr-auto text-sm"><b className="tabular-nums">{total}</b> {t("pieces")} · <b className="tabular-nums">{mtr(meters)}</b></div>
         <div role="group" aria-label={t("View")} className="flex overflow-hidden rounded-lg border border-slate-200 bg-white text-xs font-semibold shadow-sm">
           {(["list", "cards"] as const).map((v) => (
             <button key={v} onClick={() => pickView(v)} aria-pressed={view === v} className={`min-h-8 px-3 transition ${view === v ? "bg-ink text-white" : "hover:bg-slate-50"}`}>{t(v === "list" ? "List" : "Cards")}</button>
