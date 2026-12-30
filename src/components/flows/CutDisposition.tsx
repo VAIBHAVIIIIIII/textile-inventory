@@ -153,7 +153,7 @@ export function CutDisposition({ code, title, meters, newPiece, settings, onReso
       ) : eligible ? (
         <>
           <div className="text-sm font-semibold">{t("Select the next action for this piece")}</div>
-          <div className="flex flex-wrap gap-2">
+          <div className="action-choice-group flex flex-wrap gap-2">
             <button type="button" disabled={busy} onClick={() => chooseMode("send")} aria-pressed={mode === "send"} className={`btn btn-sm whitespace-normal min-w-0 leading-tight ${mode === "send" ? "bg-send border-send text-white" : ""}`}><IconTruck className="h-5 w-5" />{t("Send")}</button>
             <button type="button" disabled={busy} onClick={() => chooseMode("move")} aria-pressed={mode === "move"} className={`btn btn-sm whitespace-normal min-w-0 leading-tight ${mode === "move" ? "bg-mov border-mov text-white" : ""}`}><IconMove className="h-5 w-5" />{t("Transfer to a new location")}</button>
             <button type="button" disabled={busy} onClick={() => chooseMode("assign")} aria-pressed={mode === "assign"} className={`btn btn-sm whitespace-normal min-w-0 leading-tight ${mode === "assign" ? "bg-put border-put text-white" : ""}`}><IconRackIn className="h-5 w-5" />{t("Assign location")}</button>

@@ -11,7 +11,8 @@ import { Banner, type BannerState } from "../Banner";
 import { beep } from "../feedback";
 import { useT } from "../lang";
 import { IconAlert, IconRackOut } from "../icons";
-import { Step, PutAway } from "./PutAway";
+import { PutAway } from "./PutAway";
+import { Step } from "../ProgressStep";
 import { Cut } from "./Cut";
 import type { CutHandlingSettings } from "./CutDisposition";
 import { ConnectionNotice, useFloorRequest } from "../ConnectionNotice";
@@ -127,7 +128,7 @@ export function TakeOut({ initialCode, settings, owner }: { initialCode: string;
       <FlowHead icon={<IconRackOut />} title={t("takeOut")} sub={t("takeOutSub")} tone="bg-out" />
       {(mismatch || next) && <ConnectionNotice />}
       {!next && (<>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="flow-stepper grid grid-cols-2 gap-3">
         <Step n={1} done={!!picked} active={!picked} title={t("stepRoll")} value={picked?.code ?? null} />
         <Step n={2} done={false} active={!!picked} title={t("stepRackOut")} value={picked ? `${picked.rack}?` : null} />
       </div>
@@ -168,7 +169,7 @@ export function TakeOut({ initialCode, settings, owner }: { initialCode: string;
               <div className="text-sm font-semibold">{moveDone ? t("Move completed for {code}", { code: next.code }) : cutSaved ? t("Cut recorded. Handle the resulting pieces below.") : t("What next for {code}?", { code: next.code })}</div>
               {!cutSaved && <button className="btn btn-sm" disabled={cutBusy} onClick={reset}>{t("Take out next roll")}</button>}
             </div>
-            {!moveDone && !cutSaved && <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {!moveDone && !cutSaved && <div className="action-choice-group mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {next.canCut && <button type="button" disabled={cutBusy} aria-pressed={action === "cut"} onClick={() => setAction("cut")} className={`btn btn-lg border-cut bg-cut text-white hover:brightness-95 ${action === "cut" ? "ring-4 ring-amber-300" : ""}`}>{t("cut")}</button>}
               <button type="button" disabled={cutBusy} aria-pressed={action === "move"} onClick={() => setAction("move")} className={`btn btn-lg border-mov bg-mov text-white hover:brightness-95 ${action === "move" ? "ring-4 ring-amber-300" : ""}`}>{t("move")}</button>
               <Link href={`/scan?code=${next.code}`} className="btn btn-lg">{t("More")}</Link>
