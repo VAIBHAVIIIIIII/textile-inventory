@@ -7,6 +7,7 @@ import {
 } from "@/app/actions/dispatch";
 import type { DispositionExpectation } from "@/lib/services/tracking";
 import { mtr } from "@/lib/meters";
+import { ItemThumbnail } from "./ItemThumbnail";
 import { ScanBox } from "./ScanBox";
 import { Banner, type BannerState } from "./Banner";
 import { beep } from "./feedback";
@@ -40,8 +41,8 @@ function CustomerPick({ value, onChange }: { value: { id?: number; name: string;
         {hits.length > 0 && (
           <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
             {hits.map((c) => (
-              <button type="button" key={c.id} onClick={() => onChange({ id: c.id, name: c.name, phone: c.phone ?? "", label: `${c.customerNo} · ${c.name}${c.phone ? ` · ${c.phone}` : ""}` })} className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50">
-                <b className="font-mono">{c.customerNo}</b> {c.name} <span className="text-slate-500">{c.phone}</span>
+              <button type="button" key={c.id} onClick={() => onChange({ id: c.id, name: c.name, phone: c.phone ?? "", label: `${c.name} · ${c.customerNo}${c.phone ? ` · ${c.phone}` : ""}` })} className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50">
+                <b>{c.name}</b> <span className="code text-xs text-slate-500">{c.customerNo}</span> <span className="text-slate-500">{c.phone}</span>
               </button>
             ))}
           </div>
@@ -162,12 +163,12 @@ export function DeliveryDesk({ no, open, lines, header, dispatchTypes }: {
           <tbody>
             {lines.map((l) => (
               <tr key={l.code}>
-                <td><Link href={`/item/${l.code}`} className="code text-brand hover:underline">{l.code}</Link> <span className="text-xs text-slate-500">{t(`k_${l.kind}`)}</span></td>
+                <td><Link href={`/item/${l.code}`} className="flex items-center gap-2 text-brand hover:underline"><ItemThumbnail kind={l.kind} /><span><span className="block text-sm font-semibold text-ink">{t(`k_${l.kind}`)}</span><span className="code text-xs">{l.code}</span></span></Link></td>
                 <td className="font-mono">{l.rollNo ?? "—"}</td>
                 <td className="num font-semibold">{mtr(l.leftCm)}</td>
                 <td>{l.category}</td>
                 <td className="font-mono text-xs">{l.where || "—"}</td>
-                {open && <td className="text-right"><button onClick={() => remove(l.code)} disabled={busy} className="btn btn-sm whitespace-nowrap">{t("Take off")}</button></td>}
+                {open && <td className="text-right"><button onClick={() => remove(l.code)} disabled={busy} className="btn btn-sm destructive-secondary whitespace-nowrap">{t("Take off")}</button></td>}
               </tr>
             ))}
             {!lines.length && <tr><td colSpan={6} className="p-6 text-center text-slate-500">{t("No pieces yet.")}</td></tr>}
@@ -188,7 +189,7 @@ export function DeliveryDesk({ no, open, lines, header, dispatchTypes }: {
           ) : (
             <div className="flex flex-wrap gap-2">
               <button onClick={() => setSure("dispatch")} disabled={!lines.length || !header.customer} className="btn btn-go flex-1">{t("Dispatch now")}</button>
-              <button onClick={() => setSure("cancel")} className="btn">{t("Cancel delivery")}</button>
+              <button onClick={() => setSure("cancel")} className="btn destructive-secondary">{t("Cancel delivery")}</button>
             </div>
           )}
           {!header.customer && <p className="text-xs text-slate-500">{t("Add the customer and save details before dispatching.")}</p>}

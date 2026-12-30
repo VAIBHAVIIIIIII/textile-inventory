@@ -5,7 +5,8 @@ import type { ItemKind, ItemStatus } from "@prisma/client";
 import { KindPill, StatusPill } from "./ui";
 import { useT } from "./lang";
 import { mtr } from "@/lib/meters";
-import { IconDownload } from "./icons";
+import { IconDownload, IconChevron } from "./icons";
+import { ItemThumbnail } from "./ItemThumbnail";
 
 export type StockRow = {
   code: string; kind: ItemKind; status: ItemStatus; category: string; count: number | null; leftCm: number; usableCm: number;
@@ -72,7 +73,7 @@ export function StockTable({ rows, owner, total, meters, excelHref, title }: { r
 
   const cell = (r: StockRow, k: ColKey) => {
     switch (k) {
-      case "code": return <Link href={`/item/${r.code}`} className="code text-brand hover:underline">{r.code}</Link>;
+      case "code": return <Link href={`/item/${r.code}`} className="stock-item-link flex items-center gap-2 text-brand hover:underline"><ItemThumbnail kind={r.kind} /><span className="code">{r.code}</span><IconChevron className="h-4 w-4 shrink-0 text-slate-400" /></Link>;
       case "rollNo": return <span className="font-mono font-semibold">{r.rollNo || "—"}</span>;
       case "millRollNo": return <span className="font-mono text-slate-600">{r.millRollNo || "—"}</span>;
       case "materialNo": return <span className="font-mono">{r.materialNo || "—"}</span>;
@@ -116,10 +117,10 @@ export function StockTable({ rows, owner, total, meters, excelHref, title }: { r
           {rows.map((r) => (
             <Link key={r.code} href={`/item/${r.code}`} className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="code truncate text-[0.8125rem] text-brand">{r.code}</span>
+                <span className="flex items-center gap-1.5 min-w-0"><ItemThumbnail kind={r.kind} /><span className="truncate font-semibold">{r.rollNo ? `${t("Roll no.")} ${r.rollNo}` : t(`k_${r.kind}`)}</span></span>
                 <span className="shrink-0 text-sm font-bold tabular-nums">{mtr(r.leftCm)}</span>
               </div>
-              <div className="mt-0.5 text-xs text-slate-500">{r.rollNo ? `${t("Roll no.")} ${r.rollNo}` : "\u00a0"}</div>
+              <div className="mt-0.5 text-xs text-slate-500 code">{r.code}</div>
               <div className="mt-1.5 flex flex-wrap items-center gap-1">
                 <KindPill k={r.kind} lang={lang} />
                 <span className="truncate font-mono text-[0.6875rem] text-slate-600">{r.where || t("No location yet")}</span>

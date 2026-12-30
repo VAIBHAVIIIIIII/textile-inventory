@@ -148,7 +148,7 @@ export function AppShell({ name, role, sup, owner, shop, logout, children }: {
       {open && (
         <div className="no-print fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
           <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" onClick={() => setOpen(false)} />
-          <div className="absolute inset-y-0 right-0 flex w-[82%] max-w-xs flex-col bg-ink shadow-2xl">
+          <div className="workspace-menu-drawer absolute inset-y-0 right-0 flex w-[82%] max-w-xs flex-col bg-ink shadow-2xl">
             <div className="flex items-center justify-between px-5 pt-5 pb-5">
               <Brand />
               <button onClick={() => setOpen(false)} className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-300 hover:bg-white/10" aria-label={t("Close")}><IconX className="h-5 w-5" /></button>

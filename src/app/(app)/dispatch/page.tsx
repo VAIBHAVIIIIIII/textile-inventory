@@ -6,7 +6,7 @@ import type { DispositionExpectation } from "@/lib/services/tracking";
 import { getSettings } from "@/lib/settings";
 import { fmtDate } from "@/lib/dates";
 import { PageHead } from "@/components/ui";
-import { IconTruck } from "@/components/icons";
+import { IconTruck, IconChevron } from "@/components/icons";
 import { NewDelivery, AddToOpen } from "@/components/DeliveryForms";
 
 export async function generateMetadata() {
@@ -34,16 +34,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   const sum = (d: (typeof open)[number]) => d.items.reduce((a, i) => a + i.leftCm, 0) / 100;
   const Row = ({ d }: { d: (typeof open)[number] }) => (
     <tr>
-      <td><Link href={`/dispatch/${d.deliveryNo}`} className="code text-brand hover:underline">{d.deliveryNo}</Link></td>
-      <td>{d.customer ? <Link href={`/dispatch?customer=${d.customer.customerNo}`} className="hover:underline"><b className="font-mono text-xs">{d.customer.customerNo}</b> {d.customer.name}</Link> : <span className="text-slate-400">—</span>}</td>
+      <td>{d.customer ? <Link href={`/dispatch?customer=${d.customer.customerNo}`} className="hover:underline"><b className="block">{d.customer.name}</b><span className="code text-xs text-slate-500">{d.customer.customerNo}</span></Link> : <span className="text-slate-400">—</span>}</td>
+      <td><Link href={`/dispatch/${d.deliveryNo}`} className="delivery-link code text-brand hover:underline">{d.deliveryNo}<IconChevron className="h-4 w-4 text-slate-400" /></Link></td>
       <td>{d.invoiceNo ?? "—"}</td>
       <td className="num">{d._count.items}</td>
       <td className="num">{sum(d).toFixed(1)} m</td>
       <td className="whitespace-nowrap text-xs text-slate-500">{fmtDate(d.dispatchedAt ?? d.createdAt, lang)}</td>
-      <td>{d.status === "OPEN" ? (addCode ? <AddToOpen no={d.deliveryNo} code={addCode} expected={expected} /> : <span className="pill bg-amber-100 text-amber-900">{t("Getting ready")}</span>) : d.status === "DISPATCHED" ? <span className="pill bg-emerald-100 text-emerald-900">{t("Dispatched")}</span> : <span className="pill bg-slate-100 text-slate-600">{t("Cancelled")}</span>}</td>
+      <td>{d.status === "OPEN" ? (addCode ? <AddToOpen no={d.deliveryNo} code={addCode} expected={expected} /> : <span className="pill bg-slate-100 text-slate-700">{t("Getting ready")}</span>) : d.status === "DISPATCHED" ? <span className="pill bg-slate-100 text-slate-700">{t("Dispatched")}</span> : <span className="pill bg-slate-100 text-slate-600">{t("Cancelled")}</span>}</td>
     </tr>
   );
-  const head = <thead><tr><th>{t("Delivery no.")}</th><th>{t("Customer")}</th><th>{t("Invoice no.")}</th><th className="num">{t("Pieces")}</th><th className="num">{t("Meters")}</th><th>{t("Date")}</th><th /></tr></thead>;
+  const head = <thead><tr><th>{t("Customer")}</th><th>{t("Delivery no.")}</th><th>{t("Invoice no.")}</th><th className="num">{t("Pieces")}</th><th className="num">{t("Meters")}</th><th>{t("Date")}</th><th /></tr></thead>;
 
   return (
     <div className="space-y-4">
