@@ -252,6 +252,7 @@
   .rollcall-content .tbl tbody tr:nth-child(even) { background: #fafaf7; }
   .rollcall-content .tbl tbody tr:hover td { background: #edf1f3; }
   .rollcall-content .tbl .num { font-variant-numeric: tabular-nums; }
+  .rollcall-content .tbl th.num { text-align: right; }
   .rollcall-content h1 { letter-spacing: -.04em; font-weight: 750; }
   .rollcall-content h2 { letter-spacing: -.025em; }
   .rollcall-content .section-title { color: #53616d; display: flex; align-items: center; gap: .65rem; letter-spacing: .085em; font-size: .76rem; }
@@ -282,6 +283,7 @@
   .dashboard-metric[class*="border-rose"] { border-top-color: #a1434c; }
   .dashboard-metric .metric-top { min-height: 1.4rem; align-items: center; font-size: .83rem; color: #52616e; }
   .dashboard-metric .metric-icon { color: #8194a0; }
+  .dashboard-metric[class*="border-rose"] .metric-icon { color: #a1434c; }
   .dashboard-metric > div:nth-child(2) { font-size: 2.15rem; font-weight: 750; letter-spacing: -.05em; color: #263b4e; }
   .dashboard-metric > div:nth-child(2).text-rose-700 { color: #a1434c; }
   .dashboard-metric > div:nth-child(3) { font-size: .9rem; line-height: 1.35; color: #66727a; }
@@ -351,7 +353,14 @@
 }
 @media screen and (min-width: 1440px) {
   .activity-docked .rollcall-content .home-overview { grid-template-columns: minmax(0,1fr); }
-  .activity-docked .rollcall-content .home-job-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .activity-docked .rollcall-content .home-job-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
+  .activity-docked .rollcall-content .dashboard-home { gap: 9px; }
+  .activity-docked .home-intro { min-height: 84px; padding: 12px 15px; }
+  .activity-docked .home-intro h1 { font-size: 1.95rem; margin-block: .35rem .25rem; }
+  .activity-docked .rollcall-content .home-kpis a { padding: 9px 11px; }
+  .activity-docked .dashboard-metric > div:nth-child(2) { font-size: 1.85rem; }
+  .activity-docked .rollcall-content .tile { min-height: 72px; padding: 9px 10px; }
+  .activity-docked .rollcall-content .tile .chip { width: 34px; height: 34px; }
 }
 @media screen and (min-width: 1920px) {
   .rollcall-content .home-overview { grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); }

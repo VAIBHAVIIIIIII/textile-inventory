@@ -8,7 +8,7 @@ import { mtr } from "@/lib/meters";
 import { Notice } from "@/components/ui";
 import { HomeScan } from "@/components/HomeScan";
 import {
-  IconInward, IconRackIn, IconRackOut, IconScissors, IconTruck, IconReturn, IconMove, IconChevron, IconCheck, IconSearch, IconRacks,
+  IconInward, IconRackIn, IconRackOut, IconScissors, IconTruck, IconReturn, IconMove, IconChevron, IconAlert, IconCheck, IconSearch, IconRacks,
 } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
@@ -90,7 +90,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
             <Kpi Icon={IconRacks} href="/stock" label={t("Pieces in the godown")} value={board.pieces} sub={t("{m} in stock", { m: mtr(board.meters) })} />
             <Kpi Icon={IconRackIn} href="/stock?status=RECEIVED" label={t("Waiting for a rack")} value={board.unracked} sub={t("Not racked, out or returned")} />
             <Kpi Icon={IconInward} href="/today" label={t("Today's entries")} value={board.events} sub={t("{n} rolls came in", { n: board.received })} />
-            <Kpi Icon={IconCheck} href="/today" label={t("To check today")} value={board.problems ? board.problems : <span className="inline-flex items-center gap-2 text-emerald-600"><IconCheck className="h-7 w-7" />0</span>} sub={board.problems ? t("Wrong racks and short returns") : t("No problems")} warn={board.problems > 0} />
+            <Kpi Icon={board.problems ? IconAlert : IconCheck} href="/today" label={t("To check today")} value={board.problems ? board.problems : <span className="inline-flex items-center gap-2 text-emerald-600"><IconCheck className="h-7 w-7" />0</span>} sub={board.problems ? t("Wrong racks and short returns") : t("No problems")} warn={board.problems > 0} />
           </div>
         </section>
       )}
