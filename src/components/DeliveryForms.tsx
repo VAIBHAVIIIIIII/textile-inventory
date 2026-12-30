@@ -151,7 +151,7 @@ export function DeliveryDesk({ no, open, lines, header, dispatchTypes }: {
       {open && <ScanBox prompt={t("Scan or type each piece for this delivery")} sub={t("Pieces wait in the open area until the delivery goes")} onScan={add} busy={busy} tone="bg-send" manualScope="send" />}
 
       <div className="card overflow-x-auto">
-        <div className="flex items-center justify-between px-3 py-2 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
           <b>{t("Packing list")} · {lines.length} {t("pieces")} · {mtr(total)}</b>
           <span className="flex gap-1.5">
             <Link href={`/dispatch/${no}/packing`} className="btn btn-sm">{t("Print")}</Link>

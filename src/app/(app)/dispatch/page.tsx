@@ -53,8 +53,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
       </PageHead>
       {addCode && <div className="rounded-xl bg-emerald-50 px-3 py-2 text-sm ring-1 ring-emerald-200">{t("Choose a delivery for {code}, or start a new one.", { code: addCode })}</div>}
       {cutState && !validCut && <div className="rounded-xl bg-amber-50 px-3 py-2 text-sm ring-1 ring-amber-200">{t("Return to the cut result and refresh its status before dispatching.")}</div>}
-      <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-4">
+      <div className="dispatch-workspace grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
+        <div className="min-w-0 space-y-4">
           <section>
             <div className="section-title">{t("Getting ready")} · {open.length}</div>
             <div className="card overflow-x-auto"><table className="tbl">{head}<tbody>{open.map((d) => <Row key={d.id} d={d} />)}{!open.length && <tr><td colSpan={7} className="p-5 text-center text-slate-500">{t("No delivery is being got ready.")}</td></tr>}</tbody></table></div>

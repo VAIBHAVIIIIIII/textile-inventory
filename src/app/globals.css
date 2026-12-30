@@ -535,6 +535,7 @@
   .activity-docked .rollcall-content .home-job-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1px; }
   .activity-docked .rollcall-content .action-row { min-height: 65px; }
   .activity-docked .delivery-progress { min-width: 0; }
+  .activity-docked .dispatch-workspace { grid-template-columns: minmax(0,1fr); }
 }
 @media screen and (max-width: 639px) {
   .home-intro { min-height: 76px; padding: 8px 8px 4px; }
