@@ -429,6 +429,8 @@ export const TEXT: Record<string, { hi: string; mr: string }> = {
   "of {m} left": { hi: "{m} बचे में से", mr: "{m} उरलेल्यापैकी" },
   "of {m} usable": { hi: "{m} काम के में से", mr: "{m} वापरण्याजोग्यापैकी" },
   "off by {m}": { hi: "{m} का फ़र्क", mr: "{m} चा फरक" },
+  "Pause silk animation": { hi: "रेशम का एनीमेशन रोकें", mr: "रेशमाचे अ‍ॅनिमेशन थांबवा" },
+  "Resume silk animation": { hi: "रेशम का एनीमेशन फिर से चलाएं", mr: "रेशमाचे अ‍ॅनिमेशन पुन्हा सुरू करा" },
   "roll tracking": { hi: "रोल ट्रैकिंग", mr: "रोल ट्रॅकिंग" },
   "to {rack}": { hi: "{rack} में", mr: "{rack} मध्ये" },
   "went out with {m}": { hi: "{m} के साथ गया", mr: "{m} घेऊन गेला" },
