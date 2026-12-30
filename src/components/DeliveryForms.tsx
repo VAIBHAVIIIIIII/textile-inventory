@@ -27,7 +27,7 @@ function CustomerPick({ value, onChange }: { value: { id?: number; name: string;
   }, [value.name, value.id]);
   if (value.id) {
     return (
-      <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm">
+      <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
         <span className="font-semibold">{value.label}</span>
         <button type="button" className="ml-auto text-xs font-semibold text-slate-500 hover:text-ink" onClick={() => onChange({ name: "", phone: "" })}>{t("Change")}</button>
       </div>
