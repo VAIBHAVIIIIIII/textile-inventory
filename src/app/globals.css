@@ -469,7 +469,7 @@
   .rollcall-content .stock-table .tbl td { padding-block: 5px; }
 }
 @media screen and (min-width: 1440px) {
-  .activity-docked .rollcall-content .action-row { min-height: 69px; }
+  .activity-docked .rollcall-content .action-row { min-height: 69px; padding-right: 30px; }
   .activity-docked .delivery-progress { min-width: 0; }
   .activity-docked .dispatch-workspace { grid-template-columns: minmax(0,1fr); }
 }
