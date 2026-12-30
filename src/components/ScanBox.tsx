@@ -144,9 +144,8 @@ export function ScanBox({
   submitRef.current = submit;
 
   return (
-    <div className={`relative overflow-hidden rounded-2xl p-3.5 text-white shadow-lg shadow-slate-900/10 sm:p-5 ${tone}`}>
-      <div aria-hidden className="pointer-events-none absolute -top-16 -right-12 h-48 w-48 rounded-full bg-white/10" />
-      <div aria-hidden className="pointer-events-none absolute -bottom-20 right-24 h-40 w-40 rounded-full bg-white/5" />
+    <div className={`scan-station relative overflow-hidden rounded-2xl p-3.5 text-white shadow-lg shadow-slate-900/10 sm:p-5 ${tone}`}>
+      <div aria-hidden className="scan-weave pointer-events-none absolute inset-0" />
       <div className="relative flex items-center gap-3">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20 sm:h-11 sm:w-11"><IconScan className="h-5 w-5 sm:h-6 sm:w-6" /></span>
         <div>
@@ -181,7 +180,7 @@ export function ScanBox({
           <span>{t("camera")}</span>
         </button>
       </form>
-      <button type="button" aria-expanded={manual} onClick={() => { setManual((v) => !v); setManualError(""); }} className="relative mt-2 flex min-h-10 w-full items-center justify-between rounded-xl bg-white/10 px-3 py-2 text-left text-sm font-bold ring-1 ring-white/25 hover:bg-white/20">
+      <button type="button" aria-expanded={manual} onClick={() => { setManual((v) => !v); setManualError(""); }} className="manual-toggle relative mt-2 flex min-h-10 w-full items-center justify-between rounded-xl bg-white/10 px-3 py-2 text-left text-sm font-bold ring-1 ring-white/25 hover:bg-white/20">
         {t("Manual entry (no scanner / torn label)")} <span aria-hidden>{manual ? "−" : "+"}</span>
       </button>
       {manual && (

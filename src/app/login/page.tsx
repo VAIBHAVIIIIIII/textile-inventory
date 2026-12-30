@@ -23,18 +23,29 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   ];
   return (
     <LangProvider lang={lang}>
-      <main className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <section className="relative hidden overflow-hidden bg-ink p-12 text-white lg:flex lg:flex-col lg:justify-between">
-          <div aria-hidden className="pointer-events-none absolute inset-0 opacity-60" style={{ background: "radial-gradient(60% 50% at 20% 10%, rgba(99,102,241,.35), transparent 60%), radial-gradient(50% 40% at 90% 90%, rgba(16,185,129,.25), transparent 60%)" }} />
-          <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: "repeating-linear-gradient(115deg, #fff 0 1px, transparent 1px 14px)" }} />
+      <main className="login-shell grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <section className="login-editorial relative hidden overflow-hidden bg-ink p-12 text-white lg:flex lg:flex-col lg:justify-between">
+          <svg className="login-loom" aria-hidden="true" viewBox="0 0 580 360" fill="none">
+            <defs>
+              <pattern id="loom-grid" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 3H12M3 0V12" stroke="currentColor" strokeWidth=".7" opacity=".43" /></pattern>
+              <clipPath id="loom-fabric"><path d="M115 52h354c37 0 70 33 70 81 0 46-33 81-70 81H293c-54 0-76 33-110 86H34c35-52 62-86 81-86z" /></clipPath>
+            </defs>
+            <path d="M115 52h354c37 0 70 33 70 81 0 46-33 81-70 81H293c-54 0-76 33-110 86H34c35-52 62-86 81-86z" fill="currentColor" opacity=".08" />
+            <g clipPath="url(#loom-fabric)"><path fill="url(#loom-grid)" d="M0 0h580v360H0z" /><path d="M57 274h149M75 250h162M94 226h166M115 68h353M115 83h353M115 186h353M115 201h353" stroke="currentColor" opacity=".6" /></g>
+            <path d="M115 52h354c37 0 70 33 70 81 0 46-33 81-70 81H293c-54 0-76 33-110 86H34c35-52 62-86 81-86" stroke="currentColor" strokeWidth="1.4" />
+            <ellipse cx="115" cy="133" rx="55" ry="81" fill="#263544" stroke="currentColor" strokeWidth="1.6" />
+            <ellipse cx="115" cy="133" rx="36" ry="55" stroke="currentColor" opacity=".8" />
+            <ellipse cx="115" cy="133" rx="15" ry="24" fill="currentColor" opacity=".65" />
+            <path d="M115 23V5M60 19h110M60 15v8M170 15v8M537 242h-68M469 238v8M537 238v8M34 325h149M34 319v12M183 319v12" stroke="currentColor" opacity=".45" strokeDasharray="3 3" />
+          </svg>
           <div className="relative flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-400 to-violet-600 shadow-lg shadow-indigo-900/40"><IconRoll className="h-6 w-6" /></span>
+            <span className="rollcall-mark flex h-11 w-11 items-center justify-center rounded-2xl"><IconRoll className="h-6 w-6" /></span>
             <span className="leading-tight">
-              <span className="block text-xl font-bold tracking-tight">RollCall</span>
+              <span className="brand-word block text-xl font-bold tracking-tight">RollCall</span>
               <span className="block text-sm text-slate-400">{shop}</span>
             </span>
           </div>
-          <div className="relative max-w-md">
+          <div className="login-editorial-copy relative max-w-md">
             <h1 className="text-4xl leading-[1.1] font-bold tracking-tight xl:text-5xl">{t("Every roll, from the mill to the customer.")}</h1>
             <ul className="mt-8 space-y-4">
               {points.map(({ Icon, text }) => (
@@ -45,18 +56,18 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               ))}
             </ul>
           </div>
-          <div className="relative text-sm text-slate-500">{t("roll tracking")}</div>
+          <div className="login-footnote relative text-sm text-slate-400">{t("roll tracking")}</div>
         </section>
 
-        <section className="flex flex-col bg-paper px-5 py-8 sm:px-10 lg:justify-center lg:px-16">
+        <section className="login-access flex flex-col bg-paper px-5 py-8 sm:px-10 lg:justify-center lg:px-16">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md"><IconRoll className="h-5 w-5" /></span>
+            <span className="rollcall-mark flex h-10 w-10 items-center justify-center rounded-xl text-white"><IconRoll className="h-5 w-5" /></span>
             <span className="leading-tight">
               <span className="block text-lg font-bold tracking-tight">RollCall</span>
               <span className="block text-sm text-slate-500">{shop}</span>
             </span>
           </div>
-          <div className="mx-auto w-full max-w-lg">
+          <div className="login-access-card mx-auto w-full max-w-lg">
             <PinLogin users={users} next={next} demo={process.env.DEMO_MODE !== "0"} />
           </div>
         </section>

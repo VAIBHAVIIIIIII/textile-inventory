@@ -63,13 +63,13 @@ export function AppShell({ name, role, sup, owner, shop, logout, children }: {
   ].filter((r) => r.show);
 
   const Menu = () => (
-    <nav className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 pb-4">
+    <nav className="workspace-nav flex flex-1 flex-col gap-6 overflow-y-auto px-3 pb-4">
       <div className="space-y-1">
         <Link href="/" className="nav-item" aria-current={here("/") ? "page" : undefined}><IconHome className="h-5 w-5" />{t("home")}</Link>
         <Link href="/scan" className="nav-item" aria-current={here("/scan") ? "page" : undefined}><IconScan className="h-5 w-5" />{t("scanAnything")}</Link>
       </div>
       <div>
-        <div className="mb-2 px-3 text-[0.6875rem] font-semibold tracking-widest text-slate-500 uppercase">{t("Floor jobs")}</div>
+        <div className="nav-section mb-2 px-3 text-[0.6875rem] font-semibold tracking-widest text-slate-500 uppercase">{t("Floor jobs")}</div>
         <div className="space-y-1">
           {(Object.keys(FLOWS) as (keyof typeof FLOWS)[]).map((k) => {
             const F = FLOWS[k];
@@ -85,7 +85,7 @@ export function AppShell({ name, role, sup, owner, shop, logout, children }: {
         </div>
       </div>
       <div>
-        <div className="mb-2 px-3 text-[0.6875rem] font-semibold tracking-widest text-slate-500 uppercase">{t("Records")}</div>
+        <div className="nav-section mb-2 px-3 text-[0.6875rem] font-semibold tracking-widest text-slate-500 uppercase">{t("Records")}</div>
         <div className="space-y-1">
           {records.map(({ href, label, Icon }) => (
             <Link key={href} href={href} className="nav-item" aria-current={here(href) ? "page" : undefined}><Icon className="h-5 w-5" />{label}</Link>
@@ -96,18 +96,18 @@ export function AppShell({ name, role, sup, owner, shop, logout, children }: {
   );
 
   const Brand = () => (
-    <Link href="/" className="flex items-center gap-3">
-      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-400 to-violet-600 text-white shadow-lg shadow-indigo-900/40"><IconRoll className="h-5 w-5" /></span>
-      <span className="leading-tight">
-        <span className="block text-[1.0625rem] font-bold tracking-tight text-white">RollCall</span>
-        <span className="block text-xs text-slate-400">{shop}</span>
+    <Link href="/" className="workspace-brand flex items-center gap-3">
+      <span className="rollcall-mark flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white"><IconRoll className="h-5 w-5" /></span>
+      <span className="min-w-0 leading-tight">
+        <span className="brand-word block text-[1.0625rem] font-bold tracking-tight text-white">RollCall</span>
+        <span className="brand-shop block truncate text-xs text-slate-400">{shop}</span>
       </span>
     </Link>
   );
 
   const Me = () => (
-    <div className="m-3 flex items-center gap-3 rounded-2xl bg-white/5 p-3 ring-1 ring-white/10">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-500/20 text-sm font-bold text-indigo-200 ring-1 ring-indigo-400/30">{name.slice(0, 1).toUpperCase()}</span>
+    <div className="workspace-user m-3 flex items-center gap-3 rounded-2xl bg-white/5 p-3 ring-1 ring-white/10">
+      <span className="workspace-avatar flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold">{name.slice(0, 1).toUpperCase()}</span>
       <span className="min-w-0 flex-1 leading-tight">
         <span className="block truncate text-sm font-semibold text-white">{name}</span>
         <span className="block truncate text-xs text-slate-400">{t(ROLE[role])}</span>
@@ -126,18 +126,18 @@ export function AppShell({ name, role, sup, owner, shop, logout, children }: {
   ];
 
   return (
-    <div className={`min-h-screen lg:flex ${activityOpen && dockActivity ? "activity-docked" : ""}`}>
+    <div className={`workspace-shell min-h-screen lg:flex ${activityOpen && dockActivity ? "activity-docked" : ""}`}>
       {/* Side menu on computers */}
       <aside className="desktop-sidebar no-print hidden w-64 shrink-0 bg-ink lg:block">
         <div className="sticky top-0 flex h-screen flex-col">
-          <div className="px-5 pt-6 pb-6 lg:pt-4 lg:pb-4"><Brand /></div>
+          <div className="workspace-brand-wrap px-5 pt-6 pb-6 lg:pt-4 lg:pb-4"><Brand /></div>
           <Menu />
           <Me />
         </div>
       </aside>
 
       {/* Top bar on phones */}
-      <header className="no-print sticky top-0 z-30 flex items-center justify-between bg-ink px-4 py-3 lg:hidden">
+      <header className="workspace-mobile-header no-print sticky top-0 z-30 flex items-center justify-between bg-ink px-4 py-3 lg:hidden">
         <Brand />
         <div className="flex items-center gap-2">
         <button ref={mobileActivityToggle} type="button" onClick={() => setActivityOpen(true)} className="flex h-10 items-center justify-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold text-white ring-1 ring-white/15 hover:bg-white/10" aria-expanded={activityOpen} aria-controls={activityOpen ? "recent-activity-panel" : undefined} aria-label={t("Recent activity")}><IconActivity className="h-5 w-5" />{t("Activity")}</button>
@@ -159,7 +159,7 @@ export function AppShell({ name, role, sup, owner, shop, logout, children }: {
         </div>
       )}
 
-      <main className="min-w-0 flex-1 pb-24 lg:pb-4">
+      <main className="workspace-main min-w-0 flex-1 pb-24 lg:pb-4">
         <div className="rollcall-content mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-5 lg:max-w-[1700px] lg:px-5 lg:py-4">{children}</div>
       </main>
 
@@ -172,7 +172,7 @@ export function AppShell({ name, role, sup, owner, shop, logout, children }: {
       {activityOpen && <RecentActivity sup={sup} onClose={closeActivity} modal={!dockActivity} />}
 
       {/* Bottom bar on phones */}
-      <nav className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+      <nav className="workspace-mobile-nav no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
         {tabs.map(({ href, label, Icon }) => (
           <Link key={href} href={href} aria-current={here(href) ? "page" : undefined} className="flex min-h-16 flex-col items-center justify-center gap-1 text-[0.6875rem] font-semibold text-slate-500 aria-[current=page]:text-brand">
             <Icon className="h-6 w-6" />{label}

@@ -8,7 +8,7 @@ import { mtr } from "@/lib/meters";
 import { Notice } from "@/components/ui";
 import { HomeScan } from "@/components/HomeScan";
 import {
-  IconInward, IconRackIn, IconRackOut, IconScissors, IconTruck, IconReturn, IconMove, IconChevron, IconCheck, IconSearch, IconRacks,
+  IconInward, IconRackIn, IconRackOut, IconScissors, IconTruck, IconReturn, IconMove, IconChevron, IconAlert, IconCheck, IconSearch, IconRacks,
 } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
@@ -59,9 +59,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
     );
   };
 
-  const Kpi = ({ label, value, sub, href, warn }: { label: string; value: React.ReactNode; sub?: React.ReactNode; href: string; warn?: boolean }) => (
-    <Link href={href} className={`card group p-4 transition hover:border-slate-300 sm:p-5 ${warn ? "border-rose-200 bg-rose-50/60" : ""}`}>
-      <div className={`text-[0.8125rem] font-medium ${warn ? "text-rose-700" : "text-slate-500"}`}>{label}</div>
+  const Kpi = ({ label, value, sub, href, warn, Icon }: { label: string; value: React.ReactNode; sub?: React.ReactNode; href: string; warn?: boolean; Icon: typeof IconRacks }) => (
+    <Link href={href} className={`dashboard-metric card group p-4 transition hover:border-slate-300 sm:p-5 ${warn ? "border-rose-200 bg-rose-50/60" : ""}`}>
+      <div className="metric-top flex items-start justify-between gap-2"><span className={`text-[0.8125rem] font-medium ${warn ? "text-rose-700" : "text-slate-500"}`}>{label}</span><Icon className="metric-icon h-5 w-5 shrink-0" /></div>
       <div className={`mt-2 text-[1.75rem] font-bold leading-none tracking-tight tabular-nums ${warn ? "text-rose-700" : ""}`}>{value}</div>
       {sub && <div className="mt-1.5 text-sm text-slate-500">{sub}</div>}
     </Link>
@@ -71,23 +71,26 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
     <div className="dashboard-home space-y-8">
       {sp.denied && <Notice kind="error">{t("That page is for the owner or supervisor.")}</Notice>}
 
-      <div className="home-intro flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <div className="text-sm font-medium text-slate-500">{fmtDate(new Date(), lang)}</div>
-          <h1 className="mt-1">{t(`${greeting()}, {name}`, { name: user.name.split(" ")[0] })}</h1>
+      <section className="home-overview">
+        <div className="home-intro">
+          <div className="home-intro-inner">
+            <div className="home-date">{fmtDate(new Date(), lang)}</div>
+            <h1>{t(`${greeting()}, {name}`, { name: user.name.split(" ")[0] })}</h1>
+            <p>{t("Every roll, from the mill to the customer.")}</p>
+          </div>
+          <div className="home-weave" aria-hidden="true" />
         </div>
-      </div>
-
-      <div className="home-scan"><HomeScan /></div>
+        <div className="home-scan"><HomeScan /></div>
+      </section>
 
       {board && (
         <section className="home-kpis">
           <div className="section-title">{t("At a glance")}</div>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Kpi href="/stock" label={t("Pieces in the godown")} value={board.pieces} sub={t("{m} in stock", { m: mtr(board.meters) })} />
-            <Kpi href="/stock?status=RECEIVED" label={t("Waiting for a rack")} value={board.unracked} sub={t("Not racked, out or returned")} />
-            <Kpi href="/today" label={t("Today's entries")} value={board.events} sub={t("{n} rolls came in", { n: board.received })} />
-            <Kpi href="/today" label={t("To check today")} value={board.problems ? board.problems : <span className="inline-flex items-center gap-2 text-emerald-600"><IconCheck className="h-7 w-7" />0</span>} sub={board.problems ? t("Wrong racks and short returns") : t("No problems")} warn={board.problems > 0} />
+            <Kpi Icon={IconRacks} href="/stock" label={t("Pieces in the godown")} value={board.pieces} sub={t("{m} in stock", { m: mtr(board.meters) })} />
+            <Kpi Icon={IconRackIn} href="/stock?status=RECEIVED" label={t("Waiting for a rack")} value={board.unracked} sub={t("Not racked, out or returned")} />
+            <Kpi Icon={IconInward} href="/today" label={t("Today's entries")} value={board.events} sub={t("{n} rolls came in", { n: board.received })} />
+            <Kpi Icon={board.problems ? IconAlert : IconCheck} href="/today" label={t("To check today")} value={board.problems ? board.problems : <span className="inline-flex items-center gap-2 text-emerald-600"><IconCheck className="h-7 w-7" />0</span>} sub={board.problems ? t("Wrong racks and short returns") : t("No problems")} warn={board.problems > 0} />
           </div>
         </section>
       )}
