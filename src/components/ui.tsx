@@ -3,12 +3,12 @@ import type { ItemStatus, ItemKind } from "@prisma/client";
 import { translate, type Key, type Lang } from "@/lib/i18n";
 
 export const STATUS_STYLE: Record<ItemStatus, string> = {
-  RECEIVED: "bg-sky-100 text-sky-900 ring-1 ring-inset ring-sky-200",
-  IN_RACK: "bg-emerald-100 text-emerald-900 ring-1 ring-inset ring-emerald-200",
-  OUT_OF_RACK: "bg-violet-100 text-violet-900 ring-1 ring-inset ring-violet-200",
-  SENT: "bg-slate-800 text-white",
-  AT_VADGAON: "bg-cyan-100 text-cyan-900 ring-1 ring-inset ring-cyan-200",
-  RETURNED: "bg-amber-100 text-amber-900 ring-1 ring-inset ring-amber-200",
+  RECEIVED: "bg-slate-100 text-slate-700",
+  IN_RACK: "bg-slate-100 text-slate-700",
+  OUT_OF_RACK: "bg-slate-100 text-slate-700",
+  SENT: "bg-slate-100 text-slate-700",
+  AT_VADGAON: "bg-slate-100 text-slate-700",
+  RETURNED: "bg-slate-100 text-slate-700",
   DAMAGED: "bg-rose-100 text-rose-900 ring-1 ring-inset ring-rose-200",
   FINISHED: "bg-slate-200 text-slate-600",
 };
@@ -22,7 +22,7 @@ export function StatusPill({ s, lang }: { s: ItemStatus; lang: Lang }) {
 }
 
 export function KindPill({ k, lang }: { k: ItemKind; lang: Lang }) {
-  const c = { ROLL: "bg-indigo-50 text-indigo-800", SUITING: "bg-fuchsia-50 text-fuchsia-800", TAGA: "bg-amber-50 text-amber-800", THAAN: "bg-orange-50 text-orange-800", CUT: "bg-teal-50 text-teal-800" }[k];
+  const c = "bg-slate-100 text-slate-700";
   return <span className={`pill ${c}`}>{translate(lang, `k_${k}`)}</span>;
 }
 
