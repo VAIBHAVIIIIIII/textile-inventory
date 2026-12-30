@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useT } from "./lang";
+import { RecentActivity } from "./RecentActivity";
 import { FLOWS } from "@/lib/flows";
 import {
   IconHome, IconScan, IconInward, IconRackIn, IconRackOut, IconScissors, IconTruck, IconReturn, IconMove,
-  IconSearch, IconRacks, IconCalendar, IconTag, IconGear, IconMenu, IconLogout, IconX, IconRoll, IconAlert,
+  IconSearch, IconRacks, IconCalendar, IconTag, IconGear, IconMenu, IconLogout, IconX, IconRoll, IconAlert, IconActivity,
 } from "./icons";
 
 type Role = "OWNER" | "SUPERVISOR" | "STAFF";
@@ -24,6 +25,24 @@ export function AppShell({ name, role, sup, owner, shop, logout, children }: {
   const { t } = useT();
   const path = usePathname();
   const [open, setOpen] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
+  const [dockActivity, setDockActivity] = useState(false);
+  const activityToggle = useRef<HTMLButtonElement>(null);
+  const mobileActivityToggle = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 1440px)");
+    const sync = () => setDockActivity(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+  const closeActivity = () => {
+    setActivityOpen(false);
+    requestAnimationFrame(() => {
+      const button = window.matchMedia("(min-width: 1024px)").matches ? activityToggle.current : mobileActivityToggle.current;
+      button?.focus();
+    });
+  };
   useEffect(() => setOpen(false), [path]);
 
   const here = (href: string) => {
@@ -107,7 +126,7 @@ export function AppShell({ name, role, sup, owner, shop, logout, children }: {
   ];
 
   return (
-    <div className="min-h-screen lg:flex">
+    <div className={`min-h-screen lg:flex ${activityOpen && dockActivity ? "activity-docked" : ""}`}>
       {/* Side menu on computers */}
       <aside className="desktop-sidebar no-print hidden w-64 shrink-0 bg-ink lg:block">
         <div className="sticky top-0 flex h-screen flex-col">
@@ -120,7 +139,10 @@ export function AppShell({ name, role, sup, owner, shop, logout, children }: {
       {/* Top bar on phones */}
       <header className="no-print sticky top-0 z-30 flex items-center justify-between bg-ink px-4 py-3 lg:hidden">
         <Brand />
+        <div className="flex items-center gap-2">
+        <button ref={mobileActivityToggle} type="button" onClick={() => setActivityOpen(true)} className="flex h-10 items-center justify-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold text-white ring-1 ring-white/15 hover:bg-white/10" aria-expanded={activityOpen} aria-controls={activityOpen ? "recent-activity-panel" : undefined} aria-label={t("Recent activity")}><IconActivity className="h-5 w-5" />{t("Activity")}</button>
         <button onClick={() => setOpen(true)} className="flex h-10 w-10 items-center justify-center rounded-xl text-white ring-1 ring-white/15 hover:bg-white/10" aria-label={t("Menu")}><IconMenu className="h-5 w-5" /></button>
+        </div>
       </header>
 
       {open && (
@@ -140,6 +162,14 @@ export function AppShell({ name, role, sup, owner, shop, logout, children }: {
       <main className="min-w-0 flex-1 pb-24 lg:pb-4">
         <div className="rollcall-content mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-5 lg:max-w-[1700px] lg:px-5 lg:py-4">{children}</div>
       </main>
+
+      {/* On a wide desktop the right panel docks; on smaller screens it is a modal drawer. */}
+      <div className={`activity-rail no-print ${activityOpen && dockActivity ? "activity-rail-hidden" : ""}`}>
+        <button ref={activityToggle} type="button" onClick={() => setActivityOpen(true)} className="activity-toggle" aria-expanded={activityOpen} aria-controls={activityOpen ? "recent-activity-panel" : undefined} aria-label={t("Recent activity")} title={t("Recent activity")}>
+          <IconActivity className="h-5 w-5" /><span>{t("Activity")}</span>
+        </button>
+      </div>
+      {activityOpen && <RecentActivity sup={sup} onClose={closeActivity} modal={!dockActivity} />}
 
       {/* Bottom bar on phones */}
       <nav className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
