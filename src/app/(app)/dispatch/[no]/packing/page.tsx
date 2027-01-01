@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { requireUser } from "@/lib/auth";
+import { requireUser, isOwner } from "@/lib/auth";
 import { getT } from "@/lib/lang";
 import { fmtDate } from "@/lib/dates";
 import { mtr } from "@/lib/meters";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 /** The packing list to print or save as PDF: unique no., roll no., meters and category. */
 export default async function Page({ params }: { params: Promise<{ no: string }> }) {
-  await requireUser();
+  const owner = isOwner(await requireUser());
   const { lang, t } = await getT();
   const { no } = await params;
   const d = await packingList(decodeURIComponent(no));
@@ -22,8 +22,7 @@ export default async function Page({ params }: { params: Promise<{ no: string }>
       <h1 className="text-xl font-bold">{t("Packing list")} · {d.deliveryNo}</h1>
       <div className="grid grid-cols-2 gap-1">
         <div>{t("Customer")}: <b>{d.customer ? `${d.customer.name} (${d.customer.customerNo})` : "—"}</b></div>
-        <div>{t("Phone")}: {d.customer?.phone ?? "—"}</div>
-        <div>{t("Invoice no.")}: <b>{d.invoiceNo ?? "—"}</b></div>
+        {owner && <div>{t("Phone")}: {d.customer?.phone ?? "—"}</div>}
         <div>{t("Date")}: {fmtDate(d.dispatchedAt ?? d.createdAt, lang)}</div>
         <div>{t("Dispatch type")}: {d.dispatchType ? t(d.dispatchType) : "—"}</div>
       </div>
@@ -36,6 +35,12 @@ export default async function Page({ params }: { params: Promise<{ no: string }>
         </tbody>
         <tfoot><tr className="font-bold"><td colSpan={3} className="py-1">{t("{n} pieces", { n: d.items.length })}</td><td className="text-right">{mtr(total)}</td><td /></tr></tfoot>
       </table>
+      {d.notes.length > 0 && (
+        <div className="space-y-0.5">
+          <div className="font-bold">{t("Comments")}</div>
+          {d.notes.map((n, i) => <div key={i}>{n.text} <span className="text-slate-500">({n.user.name})</span></div>)}
+        </div>
+      )}
     </div>
   );
 }

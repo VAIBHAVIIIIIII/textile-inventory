@@ -18,9 +18,13 @@ async function nextNo(t: Tx, prefix: "C" | "D") {
   return `${prefix}-${String(n).padStart(4, "0")}`;
 }
 
-export type CustomerInput = { customerId?: number | null; name?: string | null; phone?: string | null; city?: string | null };
+export type CustomerInput = { customerId?: number | null; customerNo?: string | null; name?: string | null; phone?: string | null; city?: string | null };
 
-/** Finds the customer by id, then by phone, then by exact name; otherwise adds them with the next customer no. */
+/**
+ * The customer is known by name and/or customer code (the client, Jan 1). The phone is optional.
+ * Finds by id, then by code, then by phone, then by exact name; otherwise adds the customer,
+ * with the code typed or the next free one (C-0001).
+ */
 async function customerFor(t: Tx, c: CustomerInput) {
   if (c.customerId) {
     const found = await t.customer.findUnique({ where: { id: c.customerId } });
@@ -29,6 +33,14 @@ async function customerFor(t: Tx, c: CustomerInput) {
   }
   const name = c.name?.trim().replace(/\s+/g, " ");
   const phone = c.phone?.replace(/[^\d+]/g, "") || null;
+  const code = c.customerNo?.trim().toUpperCase().replace(/\s+/g, "") || null;
+  if (code) {
+    const byCode = await t.customer.findUnique({ where: { customerNo: code } });
+    if (byCode) return byCode;
+    if (!name) fail("No customer with code {code}. Type the name too to add them", { code });
+    if (code.length > 20) fail("Customer code: up to 20 letters or numbers");
+    return t.customer.create({ data: { customerNo: code, name: name!, phone, city: c.city?.trim() || null } });
+  }
   if (!name) return null;
   const found =
     (phone ? await t.customer.findFirst({ where: { phone } }) : null) ??
@@ -37,7 +49,8 @@ async function customerFor(t: Tx, c: CustomerInput) {
   return t.customer.create({ data: { customerNo: await nextNo(t, "C"), name, phone, city: c.city?.trim() || null } });
 }
 
-export type DeliveryInput = CustomerInput & { invoiceNo?: string | null; dispatchType?: string | null; note?: string | null };
+/** No invoice no. here: the invoice is made after the delivery, and goes in as a comment. */
+export type DeliveryInput = CustomerInput & { dispatchType?: string | null; note?: string | null };
 
 export async function createDelivery(input: DeliveryInput, userId: number, addCode?: string, expected?: DispositionExpectation) {
   return withRetry(() =>
@@ -45,7 +58,7 @@ export async function createDelivery(input: DeliveryInput, userId: number, addCo
       const customer = await customerFor(t, input);
       const d = await t.delivery.create({
         data: {
-          deliveryNo: await nextNo(t, "D"), invoiceNo: input.invoiceNo?.trim() || null, customerId: customer?.id ?? null,
+          deliveryNo: await nextNo(t, "D"), customerId: customer?.id ?? null,
           dispatchType: input.dispatchType?.trim() || null, note: input.note?.trim() || null, createdById: userId,
         },
       });
@@ -67,11 +80,11 @@ export async function updateDelivery(no: string, input: DeliveryInput, userId: n
   return withRetry(() =>
     tx(async (t) => {
       const d = await openDelivery(t, no);
-      const customer = input.customerId || input.name?.trim() ? await customerFor(t, input) : null;
+      const customer = input.customerId || input.name?.trim() || input.customerNo?.trim() ? await customerFor(t, input) : null;
       await t.delivery.update({
         where: { id: d.id },
         data: {
-          invoiceNo: input.invoiceNo?.trim() || null, dispatchType: input.dispatchType?.trim() || null, note: input.note?.trim() || null,
+          dispatchType: input.dispatchType?.trim() || null, note: input.note?.trim() || null,
           ...(customer ? { customerId: customer.id } : {}),
         },
       });
@@ -132,23 +145,23 @@ export async function cancelDelivery(no: string, userId: number) {
   );
 }
 
-/** Everything on the delivery goes out: each piece is marked sent to dispatch with the delivery no. */
+/** The delivery is made: each piece leaves stock, marked with the delivery no. Dispatch and invoice come after. */
 export async function dispatchDelivery(no: string, userId: number) {
   return withRetry(() =>
     tx(async (t) => {
       const d = await openDelivery(t, no);
-      if (!d.customerId) fail("Add the customer before dispatching");
+      if (!d.customerId) fail("Add the customer's name or code first");
       const items = await t.item.findMany({ where: { deliveryId: d.id } });
       if (!items.length) fail("Add at least one piece");
       const now = new Date();
-      const ref = [d.deliveryNo, d.invoiceNo].filter(Boolean).join(" · ");
+      const ref = d.deliveryNo;
       for (const i of items) {
         if (i.status === "SENT" || i.status === "FINISHED") fail("{code} can't go: it is {status}", { code: i.code, status: `@st_${i.status}` });
         await t.item.update({ where: { id: i.id }, data: { status: "SENT", destination: "dispatch", destRef: ref, platform: d.dispatchType, sentAt: now, rackId: null } });
         await t.event.create({ data: { type: "SENT", itemId: i.id, destination: "dispatch", reference: ref, cm: i.leftCm, fromRackId: i.rackId, userId, note: `Delivery ${d.deliveryNo}` } });
       }
       await t.delivery.update({ where: { id: d.id }, data: { status: "DISPATCHED", dispatchedAt: now } });
-      return { deliveryNo: d.deliveryNo, pieces: items.length, ...say("Delivery {no} dispatched: {n} pieces", { no: d.deliveryNo, n: items.length }) };
+      return { deliveryNo: d.deliveryNo, pieces: items.length, ...say("Delivery {no} made: {n} pieces left stock", { no: d.deliveryNo, n: items.length }) };
     }),
   );
 }
@@ -160,8 +173,23 @@ export async function packingList(no: string) {
     include: {
       customer: true,
       createdBy: { select: { name: true } },
+      notes: { include: { user: { select: { name: true } } }, orderBy: { at: "asc" } },
       items: { select: { code: true, rollNo: true, kind: true, category: true, leftCm: true, status: true, rack: { select: { code: true } } }, orderBy: { code: "asc" } },
     },
   });
   return d;
+}
+
+/**
+ * A comment on a delivery, at any time, even after it was made or cancelled: invoice no.,
+ * challan no., "delivery cancelled", anything. Kept with who wrote it and when; never edited.
+ */
+export async function addDeliveryNote(no: string, text: string, userId: number) {
+  const v = text.trim().replace(/\s+/g, " ");
+  if (!v) fail("Write the comment first");
+  if (v.length > 300) fail("A comment can be up to 300 letters");
+  const d = await prisma.delivery.findUnique({ where: { deliveryNo: no.trim().toUpperCase() } });
+  if (!d) fail("No delivery {no}", { no });
+  await prisma.deliveryNote.create({ data: { deliveryId: d!.id, text: v, userId } });
+  return { deliveryNo: d!.deliveryNo, ...say("Comment added to {no}", { no: d!.deliveryNo }) };
 }

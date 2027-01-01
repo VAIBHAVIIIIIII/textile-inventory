@@ -29,6 +29,9 @@ async function stamp(dayOffset: number, hh: number, mm: number) {
   await prisma.item.updateMany({ where: { id: { gt: lastItem } }, data: { createdAt: t0 } });
   await prisma.item.updateMany({ where: { sentAt: { gt: new Date(Date.now() - 60000) } }, data: { sentAt: t0 } });
   await prisma.label.updateMany({ where: { printedAt: { gt: new Date(Date.now() - 600000) } }, data: { printedAt: t0 } });
+  await prisma.delivery.updateMany({ where: { createdAt: { gt: new Date(Date.now() - 60000) } }, data: { createdAt: t0 } });
+  await prisma.delivery.updateMany({ where: { dispatchedAt: { gt: new Date(Date.now() - 60000) } }, data: { dispatchedAt: t0 } });
+  await prisma.deliveryNote.updateMany({ where: { at: { gt: new Date(Date.now() - 60000) } }, data: { at: t0 } });
   lastEvent = events.at(-1)?.id ?? lastEvent;
   lastItem = (await prisma.item.findFirst({ orderBy: { id: "desc" }, select: { id: true } }))?.id ?? lastItem;
 }
@@ -110,17 +113,19 @@ async function main() {
   await svc.logLabels([t1.code, t2.code, th1.code, th2.code], ganesh.id);
   await svc.putAway("K-07", t2.code, ganesh.id);
   await svc.putAway("K-01", d1.codes[1], ganesh.id);
-  const dv1 = await dlv.createDelivery({ name: "Balaji Cloth Stores", phone: "90000 11111", invoiceNo: "2231", dispatchType: "Transport" }, sup.id);
+  const dv1 = await dlv.createDelivery({ name: "Balaji Cloth Stores", phone: "90000 11111", dispatchType: "Transport" }, sup.id);
   for (const c of [th1.code, th2.code]) await dlv.addToDelivery(dv1.deliveryNo, c, sup.id);
   await dlv.dispatchDelivery(dv1.deliveryNo, sup.id);
+  await dlv.addDeliveryNote(dv1.deliveryNo, "Invoice no. 2231", sup.id);
   await stamp(-5, 10, 15);
 
   await svc.takeOut(d2.codes[0], "K-12", imran.id);
   const c1 = await svc.cut({ parentCode: d2.codes[0], kind: "CUT", cm: 1250, destination: "dispatch" }, imran.id);
   await svc.logLabels([c1.code], imran.id);
-  const dv2 = await dlv.createDelivery({ name: "Sai Fashion", phone: "90000 22222", invoiceNo: "2232", dispatchType: "Courier" }, imran.id);
+  const dv2 = await dlv.createDelivery({ name: "Sai Fashion", phone: "90000 22222", dispatchType: "Courier" }, imran.id);
   await dlv.addToDelivery(dv2.deliveryNo, c1.code, imran.id);
   await dlv.dispatchDelivery(dv2.deliveryNo, imran.id);
+  await dlv.addDeliveryNote(dv2.deliveryNo, "Cash, no invoice. Challan 118", imran.id);
   await svc.putAway("K-12", d2.codes[0], imran.id);
   await stamp(-5, 14, 40);
 
@@ -196,7 +201,7 @@ async function main() {
   // A delivery being got ready for tomorrow, with one roll taken off at the last minute.
   await svc.putAway("K-OPEN-1", d4.codes[3], ganesh.id);
   await svc.putAway("K-OPEN-1", d4.codes[4], ganesh.id);
-  const dv3 = await dlv.createDelivery({ name: "Mehta Garments", phone: "90000 33333", invoiceNo: "2240", dispatchType: "Transport" }, sup.id);
+  const dv3 = await dlv.createDelivery({ name: "Mehta Garments", phone: "90000 33333", dispatchType: "Transport" }, sup.id);
   for (const c of [d4.codes[3], d4.codes[4], d3.codes[1]]) await dlv.addToDelivery(dv3.deliveryNo, c, sup.id);
   await dlv.removeFromDelivery(dv3.deliveryNo, d3.codes[1], sup.id);
   await stamp(0, 16, 10);

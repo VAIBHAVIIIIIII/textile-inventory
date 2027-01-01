@@ -25,7 +25,7 @@ export async function salesReport(ch: Channel, from: string, to: string, q?: str
   const where: Prisma.EventWhereInput = {
     type: "SENT", destination: ch, at: { gte: start, lt: end },
     ...(needle
-      ? { OR: [{ item: { code: { startsWith: needle.toUpperCase() } } }, { item: { rollNo: needle.toUpperCase() } }, { reference: { contains: needle, mode: "insensitive" } }, { item: { delivery: { customer: { OR: [{ name: { contains: needle, mode: "insensitive" } }, { customerNo: needle.toUpperCase() }, { phone: { contains: needle } }] } } } }] }
+      ? { OR: [{ item: { code: { startsWith: needle.toUpperCase() } } }, { item: { rollNo: needle.toUpperCase() } }, { reference: { contains: needle, mode: "insensitive" } }, { item: { delivery: { customer: { OR: [{ name: { contains: needle, mode: "insensitive" } }, { customerNo: needle.toUpperCase() }] } } } }, { item: { delivery: { notes: { some: { text: { contains: needle, mode: "insensitive" } } } } } }] }
       : {}),
   };
   const events = await prisma.event.findMany({

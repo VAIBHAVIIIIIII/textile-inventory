@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireUser, isOwner } from "@/lib/auth";
 import * as dlv from "@/lib/services/delivery";
 import type { DispositionExpectation } from "@/lib/services/tracking";
 import { run } from "./result";
@@ -57,12 +57,21 @@ export async function cancelDeliveryAction(no: string) {
 
 /** Customers matching a name, phone or customer no., for picking one when starting a delivery. */
 export async function findCustomers(q: string) {
-  await requireUser();
+  const u = await requireUser();
+  const owner = isOwner(u);
   const v = q.trim();
   if (!v) return [];
   const digits = v.replace(/\D/g, "");
   return prisma.customer.findMany({
-    where: { OR: [{ name: { contains: v, mode: "insensitive" } }, { customerNo: { equals: v.toUpperCase() } }, ...(digits.length >= 4 ? [{ phone: { contains: digits } }] : [])] },
-    take: 8, orderBy: { name: "asc" }, select: { id: true, customerNo: true, name: true, phone: true },
-  });
+    // The phone is seen and searched by the owner only (the client, Jan 1).
+    where: { OR: [{ name: { contains: v, mode: "insensitive" } }, { customerNo: { startsWith: v.toUpperCase() } }, ...(owner && digits.length >= 4 ? [{ phone: { contains: digits } }] : [])] },
+    take: 8, orderBy: { name: "asc" }, select: { id: true, customerNo: true, name: true, phone: owner },
+  }).then((rows) => rows.map((c) => ({ id: c.id, customerNo: c.customerNo, name: c.name, phone: owner ? c.phone ?? null : null })));
+}
+
+export async function addDeliveryNoteAction(no: string, text: string) {
+  const u = await requireUser();
+  const r = await run(() => dlv.addDeliveryNote(no, text, u.uid));
+  fresh(no);
+  return r;
 }

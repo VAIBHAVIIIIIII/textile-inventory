@@ -20,6 +20,12 @@ Many people using it may not read much, so the floor screens are built around sc
 - Buttons and headings in **English, Hindi or Marathi** (switch at the top). The English word stays under the translated one, so supervisors and staff can talk about the same button.
 - Typing mistakes are caught: codes use no I, L, O or U, and the last character is a check character, so one wrong or swapped character is refused before anything is saved.
 
+## Client notes, Jan 1
+
+- **A delivery ends at the delivery no.** It no longer asks for an invoice no., because the invoice is made after the delivery (and cash sales have none). "Delivery made" takes the pieces out of stock.
+- **Comments on a delivery**, at any time, even after it is made or cancelled: invoice no., challan no., "delivery cancelled". Each keeps who wrote it and when, shows on the packing list and its Excel file, and can be searched in the sales report. Invoice nos. typed before this change became the delivery's first comment.
+- **Customers** are known by name and/or customer code. A new customer gets the code typed, or the next one (C-0001). The phone is optional and only the owner sees it.
+
 ## Putting it on Vercel
 
 1. In Vercel, link the project to `VAIBHAVIIIIIII/textile-inventory`, branch `main` (Settings > Git).

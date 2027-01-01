@@ -164,11 +164,19 @@ test("a typo in a scanned code is caught before anything is saved", { skip }, as
 test("dispatch: a delivery gathers pieces, a cancelled piece stays in stock, then it goes with a delivery no.", { skip }, async () => {
   const inw = await svc.createInward({ merchantName: "Test Mills", invoiceNo: "INV-20", inwardDate: new Date(), kind: "ROLL", rows: [1, 2, 3].map(() => ({ category: "C", millCm: 3000 })) }, uid);
   const [x, y, z] = inw.codes;
-  const d = await dlv.createDelivery({ name: "Shah Fabrics", phone: "98765 43210", invoiceNo: "B-77", dispatchType: "Transport" }, uid);
+  const d = await dlv.createDelivery({ name: "Shah Fabrics", phone: "98765 43210", dispatchType: "Transport" }, uid);
   assert.match(d.deliveryNo, /^D-\d{4}$/);
   assert.match(d.customerNo!, /^C-\d{4}$/);
   const again = await dlv.createDelivery({ name: "shah fabrics", phone: "9876543210" }, uid);
   assert.equal(again.customerNo, d.customerNo, "the same phone finds the same customer");
+  const byCode = await dlv.createDelivery({ customerNo: d.customerNo }, uid);
+  assert.equal(byCode.customerNo, d.customerNo, "the customer code alone finds the customer");
+  const own = await dlv.createDelivery({ name: "Patel Stores", customerNo: "pat-7" }, uid);
+  assert.equal(own.customerNo, "PAT-7", "a new customer can get the code typed for them");
+  const noPhone = await dlv.createDelivery({ name: "No Phone Traders" }, uid);
+  assert.match(noPhone.customerNo!, /^C-\d{4}$/, "the phone is not needed");
+  for (const x of [byCode, own, noPhone]) await dlv.cancelDelivery(x.deliveryNo, uid);
+  await dlv.addDeliveryNote(own.deliveryNo, "Delivery cancelled by the customer", uid);
   await dlv.cancelDelivery(again.deliveryNo, uid);
   for (const c of [x, y, z]) await dlv.addToDelivery(d.deliveryNo, c, uid);
   await assert.rejects(dlv.addToDelivery(d.deliveryNo, "zzz", uid), /not a roll or piece/);
@@ -177,6 +185,10 @@ test("dispatch: a delivery gathers pieces, a cancelled piece stays in stock, the
   const list = await dlv.packingList(d.deliveryNo);
   assert.deepEqual(list!.items.map((i) => i.code).sort(), [x, y].sort());
   const sent = await dlv.dispatchDelivery(d.deliveryNo, uid);
+  await dlv.addDeliveryNote(d.deliveryNo, "Invoice no. B-77", uid);
+  const notes = (await dlv.packingList(d.deliveryNo))!.notes;
+  assert.equal(notes.at(-1)?.text, "Invoice no. B-77", "a comment is kept after the delivery is made");
+  assert.equal(notes.at(-1)?.user.name, "Tester");
   assert.equal(sent.pieces, 2);
   assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: x } })).status, "SENT");
   assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: z } })).status, "RECEIVED", "the cancelled roll is still in stock");
@@ -254,14 +266,14 @@ test("post-cut dispositions preserve meters and reject stale/duplicate actions",
   }, uid);
   const piece = await svc.cut({ parentCode: roll, kind: "CUT", cm: 1000, requireOut: true }, uid);
   const expected = { status: "OUT_OF_RACK" as const, leftCm: 1000, destination: null };
-  const delivery = await dlv.createDelivery({ name: "Cut Test Customer", invoiceNo: "D-CUT-1", dispatchType: "Transport" }, uid, piece.code, expected);
+  const delivery = await dlv.createDelivery({ name: "Cut Test Customer", dispatchType: "Transport" }, uid, piece.code, expected);
   const staged = await prisma.item.findUniqueOrThrow({ where: { code: piece.code }, include: { delivery: true } });
   assert.equal(staged.delivery?.deliveryNo, delivery.deliveryNo, "the preselected piece is added atomically");
   assert.equal(staged.status, "OUT_OF_RACK", "reservation is not dispatch");
   await dlv.addToDelivery(delivery.deliveryNo, piece.code, uid, expected);
   assert.equal(await prisma.event.count({ where: { item: { code: piece.code }, type: "DELIVERY_ADDED" } }), 1, "refresh/retry cannot add a duplicate");
   const deliveries = await prisma.delivery.count();
-  await assert.rejects(dlv.createDelivery({ name: "Other", invoiceNo: "D-CUT-2" }, uid, piece.code, expected), /changed since the cut/);
+  await assert.rejects(dlv.createDelivery({ name: "Other" }, uid, piece.code, expected), /changed since the cut/);
   assert.equal(await prisma.delivery.count(), deliveries, "a stale selected piece leaves no orphan delivery");
   await dlv.dispatchDelivery(delivery.deliveryNo, uid);
   assert.equal((await prisma.item.findUniqueOrThrow({ where: { code: piece.code } })).status, "SENT");

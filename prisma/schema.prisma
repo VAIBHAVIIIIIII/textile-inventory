@@ -77,11 +77,12 @@ model User {
   lockedUntil DateTime?
   createdAt   DateTime  @default(now())
 
-  events     Event[]
-  labels     Label[]
-  inwards    Inward[]
-  items      Item[]
-  deliveries Delivery[]
+  events        Event[]
+  labels        Label[]
+  inwards       Inward[]
+  items         Item[]
+  deliveries    Delivery[]
+  deliveryNotes DeliveryNote[]
 }
 
 model Merchant {
@@ -109,7 +110,7 @@ model Customer {
 model Delivery {
   id           Int            @id @default(autoincrement())
   deliveryNo   String         @unique
-  invoiceNo    String?
+  invoiceNo    String? // no longer asked (the client, Jan 1): the invoice comes after, as a comment
   customerId   Int?
   customer     Customer?      @relation(fields: [customerId], references: [id])
   dispatchType String?
@@ -120,8 +121,22 @@ model Delivery {
   createdAt    DateTime       @default(now())
   dispatchedAt DateTime?
   items        Item[]
+  notes        DeliveryNote[]
 
   @@index([status])
+}
+
+/// A comment added to a delivery afterwards: invoice no., challan no., cancelled, anything. Never edited.
+model DeliveryNote {
+  id         Int      @id @default(autoincrement())
+  deliveryId Int
+  delivery   Delivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  text       String
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id])
+  at         DateTime @default(now())
+
+  @@index([deliveryId])
 }
 
 model Inward {
